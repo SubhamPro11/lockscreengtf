@@ -5,7 +5,7 @@
 <h1 align="center">LockscreenGif</h1>
 
 <p align="center">
-  <strong>Next-Generation Windows 11 Lock Screen & Live Desktop Wallpaper Suite</strong><br>
+  <strong>Next-Generation Windows 11 Animated Lock Screen & Live Desktop Wallpaper Suite</strong><br>
   <em>Breathe life into your lock screen and desktop with silky-smooth video loops, animated GIFs, and interactive web wallpapers.</em>
 </p>
 
@@ -23,29 +23,35 @@
   <a href="https://github.com/SubhamPro11/lockscreengtf/releases/latest"><b>🚀 Download Installer</b></a> •
   <a href="https://github.com/SubhamPro11/lockscreengtf/releases/latest"><b>📦 Portable ZIP</b></a> •
   <a href="https://lockscreen-gtf-web.morbius.workers.dev"><b>🌐 Official Website</b></a> •
+  <a href="#-screenshots"><b>🖼️ Screenshots</b></a> •
   <a href="#-quick-start"><b>⚡ Quick Start</b></a> •
   <a href="docs/DESKTOP_WALLPAPER.md"><b>📖 Developer Guide</b></a>
 </p>
 
 ---
 
-<p align="center">
-  <img src="docs/preview.png" alt="LockscreenGif Redesigned Lock Screen Interface" width="760" />
-  <br>
-  <em>Next-generation Material 3 interface with pill buttons, Editorial typography, and Mica backdrop</em>
-</p>
+## 🖼️ Screenshots
 
 <p align="center">
-  <img src="docs/trimmer-preview.png" alt="LockscreenGif Frame-Accurate Video Trimmer" width="760" />
+  <img src="docs/preview.png" alt="LockscreenGif Main Interface" width="820" />
   <br>
-  <em>Precise frame-accurate video editor with dual-handle trimming and realtime previews</em>
+  <sub><b>Main Lockscreen Studio</b> — Material 3 pill controls, Bricolage Grotesque typography, Mica glass backdrop, and smooth navigation transitions.</sub>
 </p>
 
-<p align="center">
-  <img src="docs/wallpaper-preview.png" alt="LockscreenGif Live Desktop Wallpaper Engine" width="760" />
-  <br>
-  <em>Hardware-accelerated live desktop wallpaper engine with multi-display and audio visualization</em>
-</p>
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/trimmer-preview.png" alt="Frame-Accurate Video Trimmer" width="100%" />
+      <br>
+      <sub><b>Frame-Accurate Video Trimmer</b><br>Dual-handle timeline scrubbing, speed control, and real-time preview before encoding.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/wallpaper-preview.png" alt="Live Desktop Wallpaper Engine" width="100%" />
+      <br>
+      <sub><b>Live Desktop Wallpaper <i>(In Development)</i></b><br>Isolated out-of-process engine with multi-monitor layouts and event-driven power rules.</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -53,50 +59,50 @@
 
 | Feature | Description |
 |---|---|
-| 🔒 **Native Animated Lock Screen** | Converts high-fps clips into Windows lock-screen cache animations. Plays via the native Windows Desktop Window Manager (`dwm.exe`) — the app closes with **0% ongoing CPU and 0 MB RAM usage**. |
-| 🖥️ **Live Desktop Wallpaper Engine** | Smooth, hardware-accelerated video loops and interactive web applications rendered directly behind Windows desktop icons. |
-| ⚡ **Intelligent Power, Game & EcoQoS Guard** | Runs with Windows Efficiency Mode (EcoQoS) power throttling, auto-pauses when fullscreen games or apps are focused, when desktop is covered, or when Windows enters Energy Saver mode. Supports adaptive frame pacing up to 144Hz. |
-| 🎵 **Audio-Reactive Visuals** | Real-time WASAPI audio loopback streaming with spectrum frequency analysis, allowing web wallpapers to react dynamically to music and system sound. |
-| 🛡️ **Fail-Safe Restoration** | Automatically backs up your current Windows static wallpaper. Restores cleanly when stopping, closing the app, or if `explorer.exe` restarts. |
-| 💎 **Windows 11 Fluent Glass UI** | Polished WinUI 3 interface with Mica material, Segoe UI Variable typography, sharp rendering, and complete Light, Dark, and High Contrast support. |
+| 🔒 **Native Animated Lock Screen** | Converts high-FPS videos and GIFs into Windows lock-screen cache animations via **FFmpeg + Gifski**. Rendered natively by `dwm.exe` — the app closes with **0% ongoing CPU and 0 MB RAM usage**. |
+| 🖥️ **Live Desktop Wallpaper** *(In Dev)* | Isolated out-of-process player rendering behind Windows desktop icons (supports Windows 10/11 classic `WorkerW` and Windows 11 24H2+/26H2 raised-desktop `Progman`). |
+| 🎞️ **Dual Playback Engines** | Hardware-accelerated **WebView2** (`D3D11VideoDecoder`) with zero-copy streaming for large videos (`> 64 MB`), plus optional **mpv** (`--wid` + JSON IPC) support for `.avi`, `.wmv`, `.flv`, and exotic containers. |
+| ⚡ **Event-Driven Power & Game Guard** | Zero idle polling timers. Automatically pauses on fullscreen apps/games, battery power, Energy Saver, workstation lock, display off, and RDP sessions. |
+| 🎵 **Audio-Reactive Visuals** | Real-time WASAPI audio loopback streaming with spectrum analysis for interactive web wallpapers. |
+| 🛡️ **Fail-Safe Restoration** | Backs up your static desktop wallpaper and restores cleanly on stop, exit, parent crash, or `explorer.exe` restart. |
+| 💎 **Windows 11 Fluent Glass UI** | WinUI 3 Material 3 pill buttons, **Bricolage Grotesque** typography, Mica backdrop, and Light, Dark, and High Contrast themes. |
 
 ---
 
 ## 🎯 Dual Experience: Lock Screen vs. Desktop Wallpaper
 
-| Capability | 🔒 Animated Lock Screen | 🖥️ Live Desktop Wallpaper |
+| Capability | 🔒 Animated Lock Screen | 🖥️ Live Desktop Wallpaper *(In Dev)* |
 |---|---|---|
-| **Rendering Host** | Windows System Compositor (`dwm.exe`) | Isolated `WorkerW` Desktop Layer |
-| **Ongoing Resource Usage** | **0% CPU / 0 MB RAM** (App exits cleanly) | GPU hardware decoded (~0.5–1.5% CPU) |
-| **Supported Formats** | Videos (`mp4`, `webm`, `mkv`), GIFs | Videos, GIFs, HTML5, WebGL, Web URLs, Shaders |
-| **Multi-Monitor Modes** | Primary Lock Display | Span across all, Duplicate, or Target specific display |
+| **Rendering Host** | Windows System Compositor (`dwm.exe`) | Isolated player (`WebView2` / optional `mpv`) behind `SHELLDLL_DefView` |
+| **Ongoing Resource Usage** | **0% CPU / 0 MB RAM** (App exits cleanly) | GPU hardware decoded; event-driven auto-pause |
+| **Supported Formats** | Videos (`.mp4`, `.webm`, `.mkv`), GIFs | Videos, GIFs, HTML5, WebGL, Web URLs, Static Graphics |
+| **Multi-Monitor Modes** | Primary Lock Display | Span all displays, Duplicate, or Single display |
 | **Audio Playback** | Silent (Windows Lock Screen standard) | Volume control, Mute toggle, WASAPI Audio Reactivity |
-| **Application State** | One-time setup, then closes | Runs quietly in Windows system tray |
+| **Process Isolation** | Dedicated elevated helper (`SystemData` only) | Separate `wallpaper-cache` and isolated player process |
 
 ---
 
 ## 🚀 Quick Start
 
 ### 1. Animated Lock Screen in 3 Steps
-1. **Choose Animation**: Drag and drop any video (`.mp4`, `.webm`, `.mov`, `.mkv`) or animated `.gif` into the Lockscreen tab.
-2. **Trim & Customize**: Scrub through the timeline, set precise Start/End points, adjust playback speed, and fine-tune target frame rate.
-3. **Apply**: Click **Set Animated Lockscreen**. LockscreenGif uses high-efficiency FFmpeg and Gifski pipelines to build pixel-perfect cache frames. Once applied, test it immediately with the in-app **Live Smoke Test**!
+1. **Choose Animation**: Drag and drop any video (`.mp4`, `.webm`, `.mov`, `.mkv`) or animated `.gif` into the **Lockscreen** tab.
+2. **Trim & Customize**: Scrub through the timeline, set Start/End points, adjust playback speed, and pick your target resolution and frame rate.
+3. **Apply**: Click **Set Animated Lockscreen**. LockscreenGif uses FFmpeg and Gifski to generate crisp cache frames, then lets you verify immediately with the in-app **Live Smoke Test**.
 
-### 2. Live Desktop Wallpaper
-1. Switch to the **Desktop Wallpaper** tab.
-2. Choose a video file or enter an interactive web URL/HTML page.
-3. Configure your display layout (Per-monitor, Duplicate, or Span) and audio preferences.
-4. Click **Apply Wallpaper** — your live wallpaper begins running behind desktop icons instantly. Control playback at any time from the top **Now Playing** card or the Windows system tray.
-
+### 2. Live Desktop Wallpaper *(In Development)*
+1. Switch to the **Desktop wallpaper** tab.
+2. Select a video/GIF or enter a web URL/HTML file.
+3. Pick your display layout (**Span**, **Duplicate**, or **Single**) and power rules (auto-pause on battery & fullscreen enabled by default; optional **Prefer mpv for videos** toggle).
+4. Click **Apply** — your wallpaper runs behind desktop icons and can be controlled from the app or Windows system tray.
 
 ---
 
 ## 📂 Supported Formats
 
-- 🎬 **Video**: `.mp4`, `.webm`, `.mkv`, `.avi`, `.mov`, `.wmv` *(Hardware-accelerated GPU decoding via Media Foundation)*
+- 🎬 **Video**: `.mp4`, `.webm`, `.mkv`, `.mov` *(Hardware-accelerated `D3D11VideoDecoder`)*, plus `.avi`, `.wmv`, `.flv` *(via fast remux or optional `mpv.exe`)*
 - 🎞️ **Animation**: Animated `.gif`, animated `.webp`
-- 🌐 **Interactive Web**: `.html` files, WebGL shaders, Canvas animations, remote HTTP/HTTPS URLs *(Rendered via Microsoft Edge WebView2)*
-- 🖼️ **Static Graphics**: High-resolution `.png`, `.jpg`, `.jpeg`, `.bmp` with per-monitor scaling
+- 🌐 **Interactive Web**: Local `.html` files, WebGL shaders, Canvas animations, HTTP/HTTPS URLs *(Microsoft Edge WebView2)*
+- 🖼️ **Static Graphics**: `.png`, `.jpg`, `.jpeg`, `.bmp`
 
 ---
 
@@ -104,7 +110,7 @@
 
 | Specification | Minimum | Recommended |
 |---|---|---|
-| **OS** | Windows 11 24H2 (Build 26100+) 64-bit | Windows 11 24H2 or newer (x64) |
+| **OS** | Windows 11 24H2 (Build 26100+) 64-bit | Windows 11 24H2 / 25H2 / 26H2 (x64) |
 | **Architecture** | x64 (AMD64 / Intel 64) | Multi-core x64 processor |
 | **Runtime** | [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) | Bundled / Automated |
 | **UI Framework** | Windows App SDK 1.8+ | Bundled with installer |
@@ -117,15 +123,14 @@
 Choose your preferred installation method from [GitHub Releases](https://github.com/SubhamPro11/lockscreengtf/releases):
 
 ### Option A: MSI Installer (Recommended)
-Download `LockscreenGif-*-x64.msi`. Run the installer for full Start menu integration, desktop shortcuts, and seamless update support.
+Download `LockscreenGif-*-x64.msi` and run it for Start menu integration, desktop shortcuts, and clean upgrades.
 
 ### Option B: Portable Package
-Download `LockscreenGif-*-win-x64.zip`. Extract the archive anywhere on your machine and run `LockscreenGif.exe` with zero installation required.
+Download `LockscreenGif-*-win-x64.zip`, extract anywhere, and run `LockscreenGif.exe` with no installation required.
 
 > [!NOTE]
 > **Windows SmartScreen / Smart App Control Notice:**  
-> Because LockscreenGif is an independent open-source project without an enterprise EV certificate, Windows SmartScreen may show an initial advisory: *"Windows protected your PC — Unknown publisher"*.  
-> To continue installation, click **More info** and then select **Run anyway**. All source code is 100% public, automated builds run via GitHub Actions, and releases are scanned for malware.
+> Because LockscreenGif is an independent open-source project without an enterprise EV certificate, Windows SmartScreen may show *"Windows protected your PC — Unknown publisher"*. Click **More info** → **Run anyway**. All source code is public, builds are automated via GitHub Actions, and releases are scanned for malware.
 
 ---
 
@@ -136,51 +141,48 @@ Download `LockscreenGif-*-win-x64.zip`. Extract the archive anywhere on your mac
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - PowerShell 7+ (`pwsh`)
 
-### Build Steps
+### Build & Test Steps
 
 ```powershell
 # 1. Clone repository
 git clone https://github.com/SubhamPro11/lockscreengtf.git
 cd lockscreengtf
 
-# 2. Restore tools and project dependencies
+# 2. Restore tools and dependencies
 dotnet tool restore
 dotnet restore
 
 # 3. Build in Release mode for x64
 dotnet build LockScreenGif/LockScreenGif.csproj -c Release -p:Platform=x64
 
-# 4. Run test suites to ensure 100% pass rate
-Get-ChildItem Tests -Recurse -Filter *.csproj | ForEach-Object {
-    dotnet run --project $_.FullName -c Release
-}
+# 4. Run all regression test suites
+pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/run-all-tests.ps1
 
-# 5. Publish unpackaged distribution folder
-cd LockScreenGif
-dotnet publish -c Release -p:PublishProfile=FolderProfile.pubxml -p:Platform=x64
+# 5. Publish distribution folder
+dotnet publish LockScreenGif/LockscreenGif.csproj -c Release -p:PublishProfile=FolderProfile.pubxml
 ```
 
 ---
 
 ## 🔒 Security, Diagnostics & Privacy
 
-- **Safe Privilege Boundary**: Writing to protected Windows lock-screen cache (`SystemData`) is isolated to a standalone elevated helper (`LockscreenGif.Privileged.Helper.exe`) invoked only when setting or removing the lock screen.
-- **Privacy First**: Anonymous telemetry strictly records basic operational counts via PostHog (EU cluster). **No file paths, media names, or personal identifiers are ever collected.** Telemetry can be instantly toggled off anytime under **Settings > Share anonymous usage analytics**. See [docs/analytics.md](docs/analytics.md).
-- **Diagnostics & ETW Logs**: In-app Event Tracing for Windows (ETW) capture and sanitized diagnostic ZIP export allow easy troubleshooting without leaking sensitive system data.
+- **Safe Privilege Boundary**: Writing to the protected Windows lock-screen cache (`SystemData`) is isolated to `LockscreenGif.Privileged.Helper.exe`, invoked only when setting or removing the lock screen.
+- **Privacy First**: Anonymous telemetry records only basic operational counts via PostHog (EU cluster). **No file paths, media names, or personal identifiers are ever collected.** Toggle off anytime under **Settings > Analytics**. See [docs/analytics.md](docs/analytics.md).
+- **Diagnostics & ETW Logs**: In-app ETW capture and sanitized diagnostic ZIP exports simplify troubleshooting without leaking sensitive paths or media.
 
 ---
 
 ## 👨‍💻 Author & Maintainer
 
-LockscreenGif is created and actively maintained by **Subham Kumar ([SubhamPro11](https://github.com/SubhamPro11))**.
+Created and maintained by **Subham Kumar ([SubhamPro11](https://github.com/SubhamPro11))**.
 
-Complete third-party notices, license texts, and dependency disclosures are documented in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and inside the app via **Settings > About > Open-source licenses**.
+Third-party notices and license disclosures (FFmpeg, Gifski, Bricolage Grotesque, optional mpv, Windows App SDK, etc.) are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and inside the app under **Settings > About > Open-source licenses**.
 
 ---
 
 ## 📄 License
 
-This software is released under the [MIT License](LICENSE.txt).
+Released under the [MIT License](LICENSE.txt).
 
 ```text
 Copyright (c) 2026 Subham Kumar (SubhamPro11)

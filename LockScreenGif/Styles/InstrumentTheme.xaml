@@ -689,11 +689,11 @@
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
-    <!-- Font Families (Editorial Serif Fallback + Windows 11 UI Optical Sizing) -->
-    <FontFamily x:Key="GlassFontHeading">Fraunces, Georgia, Times New Roman, serif</FontFamily>
-    <FontFamily x:Key="GlassFontDisplay">Fraunces, Georgia, Times New Roman, serif</FontFamily>
-    <FontFamily x:Key="GlassFontUI">Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
-    <FontFamily x:Key="GlassFontUi">Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
+    <!-- Font Families (Bricolage Grotesque + Windows 11 UI Fallback) -->
+    <FontFamily x:Key="GlassFontHeading">ms-appx:///Assets/Fonts/BricolageGrotesque.ttf#Bricolage Grotesque, Bricolage Grotesque, Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
+    <FontFamily x:Key="GlassFontDisplay">ms-appx:///Assets/Fonts/BricolageGrotesque.ttf#Bricolage Grotesque, Bricolage Grotesque, Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
+    <FontFamily x:Key="GlassFontUI">ms-appx:///Assets/Fonts/BricolageGrotesque.ttf#Bricolage Grotesque, Bricolage Grotesque, Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
+    <FontFamily x:Key="GlassFontUi">ms-appx:///Assets/Fonts/BricolageGrotesque.ttf#Bricolage Grotesque, Bricolage Grotesque, Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
     <FontFamily x:Key="GlassFontMonospace">Cascadia Mono, Consolas, Courier New, monospace</FontFamily>
     <FontFamily x:Key="InstrumentMonoFont">Cascadia Mono, Consolas, Courier New, monospace</FontFamily>
 

@@ -80,4 +80,14 @@ A collection of window manager helpers and system backdrop extensions for WinUI 
 
 When `Wallpaper\mpv\mpv.exe` is present, LockscreenGif can optionally invoke the standalone, unmodified `mpv.exe` binary as an out-of-process Desktop Wallpaper renderer (`--wid` + JSON IPC) for video formats that WebView2 cannot decode natively.
 
+---
+
+## 8. Bricolage Grotesque
+
+- **Project**: [https://github.com/ateliertriay/bricolage](https://github.com/ateliertriay/bricolage)
+- **License**: SIL Open Font License 1.1 (OFL-1.1)
+
+Bundled as `Assets\Fonts\BricolageGrotesque.ttf` for application UI typography.
+
+
 
