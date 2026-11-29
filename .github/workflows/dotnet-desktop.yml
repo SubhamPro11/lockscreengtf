@@ -186,8 +186,8 @@ jobs:
           title="Lockscreen Gif build $GITHUB_RUN_NUMBER (${GITHUB_SHA::12})"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
-            gh release edit "$RELEASE_TAG" --prerelease --latest=false --title "$title" --notes-file "$notes"
+            gh release edit "$RELEASE_TAG" --prerelease=false --latest --title "$title" --notes-file "$notes"
           else
-            gh release create "$RELEASE_TAG" "${assets[@]}" --prerelease --latest=false \
+            gh release create "$RELEASE_TAG" "${assets[@]}" --latest \
               --target "$GITHUB_SHA" --title "$title" --notes-file "$notes"
           fi

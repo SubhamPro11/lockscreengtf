@@ -92,17 +92,54 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private static readonly System.Net.Http.HttpClient UpdateHttpClient = CreateUpdateHttpClient();
+
+    private static System.Net.Http.HttpClient CreateUpdateHttpClient()
+    {
+        var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("LockscreenGif");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return client;
+    }
+
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
     {
         CheckUpdatesButton.IsEnabled = false;
         UpdateStatusInfoBar.IsOpen = false;
         try
         {
-            await Task.Delay(800);
-            var channel = ReleaseChannelComboBox.SelectedIndex == 1 ? "Beta" : "Stable";
-            UpdateStatusInfoBar.Title = "You are on the latest version";
-            UpdateStatusInfoBar.Message = $"LockscreenGif v{AppVersion} is currently up to date on the {channel} channel.";
-            UpdateStatusInfoBar.Severity = InfoBarSeverity.Success;
+            var isBeta = ReleaseChannelComboBox.SelectedIndex == 1;
+            var channel = isBeta ? "Beta" : "Stable";
+            var endpoint = isBeta
+                ? "https://api.github.com/repos/SubhamPro11/lockscreengtf/releases?per_page=1"
+                : "https://api.github.com/repos/SubhamPro11/lockscreengtf/releases/latest";
+
+            var json = await UpdateHttpClient.GetStringAsync(endpoint);
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var release = doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array ? doc.RootElement[0] : doc.RootElement;
+
+            var tagName = release.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() : null;
+            var releaseVersion = ExtractReleaseVersion(release, tagName);
+            var currentRaw = LockscreenGif.Helpers.BuildInfo.ShortVersion.Split('-')[0];
+
+            var hasUpdate =
+                Version.TryParse(releaseVersion, out var latestVer)
+                && Version.TryParse(currentRaw, out var currentVer)
+                && latestVer > currentVer;
+
+            if (hasUpdate)
+            {
+                UpdateStatusInfoBar.Title = $"Update available: v{releaseVersion}";
+                UpdateStatusInfoBar.Message =
+                    $"A newer {channel} release ({tagName ?? $"v{releaseVersion}"}) is available. Current: v{currentRaw}.";
+                UpdateStatusInfoBar.Severity = InfoBarSeverity.Informational;
+            }
+            else
+            {
+                UpdateStatusInfoBar.Title = "You are on the latest version";
+                UpdateStatusInfoBar.Message = $"LockscreenGif v{currentRaw} is currently up to date on the {channel} channel.";
+                UpdateStatusInfoBar.Severity = InfoBarSeverity.Success;
+            }
             UpdateStatusInfoBar.IsOpen = true;
         }
         catch (Exception ex)
@@ -117,5 +154,35 @@ public sealed partial class SettingsPage : Page
         {
             CheckUpdatesButton.IsEnabled = true;
         }
+    }
+
+    private static string? ExtractReleaseVersion(System.Text.Json.JsonElement release, string? tagName)
+    {
+        if (release.TryGetProperty("assets", out var assets) && assets.ValueKind == System.Text.Json.JsonValueKind.Array)
+        {
+            foreach (var asset in assets.EnumerateArray())
+            {
+                var name = asset.TryGetProperty("name", out var n) ? n.GetString() : null;
+                if (!string.IsNullOrWhiteSpace(name))
+                {
+                    var match = System.Text.RegularExpressions.Regex.Match(name, @"LockscreenGif-(\d+\.\d+\.\d+)");
+                    if (match.Success)
+                    {
+                        return match.Groups[1].Value;
+                    }
+                }
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(tagName))
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(tagName, @"(\d+\.\d+\.\d+)");
+            if (match.Success)
+            {
+                return match.Groups[1].Value;
+            }
+        }
+
+        return null;
     }
 }
