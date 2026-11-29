@@ -141,10 +141,19 @@
                                 CornerRadius="15"
                                 BorderThickness="0"
                                 Style="{StaticResource MaterialTextButtonStyle}"
-                                AutomationProperties.Name="Desktop Wallpaper tab">
+                                ToolTipService.ToolTip="Desktop wallpaper is in development and may contain issues."
+                                AutomationProperties.Name="Desktop Wallpaper tab (In development)">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon x:Name="WallpaperNavIcon" Glyph="&#xE7F8;" FontSize="14" VerticalAlignment="Center" />
                                 <TextBlock x:Name="WallpaperNavText" Text="Desktop wallpaper" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+                                <Border Background="{ThemeResource GlassSecondaryContainerBrush}"
+                                        BorderBrush="{ThemeResource GlassOutlineVariantBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="6,1"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="In dev" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource GlassPrimaryBrush}" />
+                                </Border>
                             </StackPanel>
                         </Button>
                         <Button x:Name="DiagnosticsNavButton"
