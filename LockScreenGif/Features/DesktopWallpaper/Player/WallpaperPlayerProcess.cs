@@ -45,6 +45,7 @@ public static class WallpaperPlayerProcess
     private static bool _isAutoPaused;
     private static bool _preferMpv;
     private static bool _mpvRestartAttempted;
+    private static bool _keepRunningOnClose;
     private static bool _isSessionLocked;
     private static bool _isDisplayOff;
     private static bool _isSuspended;
@@ -340,6 +341,13 @@ public static class WallpaperPlayerProcess
                         _preferMpv = preferMpv;
                     }
                 }
+                else if (string.Equals(arg, "--keep-running-on-close", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (bool.TryParse(args[++i], out var keepRunning))
+                    {
+                        _keepRunningOnClose = keepRunning;
+                    }
+                }
                 else if (string.Equals(arg, "--speed", StringComparison.OrdinalIgnoreCase))
                 {
                     if (double.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out var speed))
@@ -475,39 +483,37 @@ public static class WallpaperPlayerProcess
                 var width = rc.Right - rc.Left;
                 var height = rc.Bottom - rc.Top;
 
-                // Dock into desktop layer behind icons first so --wid / WebView2 renders into the attached HWND
-                bool attached;
-                if (_layoutMode == WallpaperLayoutMode.SpanAllMonitors || monitors.Count == 0)
+                bool AttachHostWindow()
                 {
-                    var (left, top, spanW, spanH) = DesktopAttachHelper.GetVirtualScreenBounds();
-                    attached = hostWin.AttachToDesktop(hostTarget, left, top, spanW, spanH);
-                }
-                else
-                {
+                    if (_layoutMode == WallpaperLayoutMode.SpanAllMonitors || monitors.Count == 0)
+                    {
+                        var (left, top, spanW, spanH) = DesktopAttachHelper.GetVirtualScreenBounds();
+                        return hostWin.AttachToDesktop(hostTarget, left, top, spanW, spanH);
+                    }
                     var monitor = monitors[Math.Min(i, monitors.Count - 1)];
-                    attached = hostWin.AttachToDesktop(hostTarget, monitor.Left, monitor.Top, monitor.Width, monitor.Height);
-                }
-
-                if (!attached)
-                {
-                    await CleanRenderersAsync();
-                    CleanHostWindows();
-                    DesktopAttachHelper.RestoreWallpaper(_originalWallpaperPath);
-                    Console.WriteLine("ERROR Failed to attach wallpaper host window to the desktop layer.");
-                    Console.Out.Flush();
-                    return;
+                    return hostWin.AttachToDesktop(hostTarget, monitor.Left, monitor.Top, monitor.Width, monitor.Height);
                 }
 
                 var useMpv = WallpaperEngineSelector.ShouldUseMpv(path, _preferMpv, webViewFailed: false);
                 IWallpaperRenderer renderer;
                 if (useMpv)
                 {
+                    if (!AttachHostWindow())
+                    {
+                        await CleanRenderersAsync();
+                        CleanHostWindows();
+                        DesktopAttachHelper.RestoreWallpaper(_originalWallpaperPath);
+                        Console.WriteLine("ERROR Failed to attach wallpaper host window to the desktop layer.");
+                        Console.Out.Flush();
+                        return;
+                    }
                     renderer = await CreateAndStartMpvRendererAsync(hostWin.Hwnd, item);
                 }
                 else
                 {
                     try
                     {
+                        // Initialize and load WebView2 on the top-level HWND BEFORE cross-process SetParent(Progman).
                         var webRenderer = new WebView2WallpaperRenderer();
                         await webRenderer.InitializeAsync(hostWin.Hwnd, 0, 0, width, height);
                         await webRenderer.LoadAsync(item);
@@ -515,6 +521,26 @@ public static class WallpaperPlayerProcess
                         await webRenderer.SetVolumeAsync(_volume);
                         await webRenderer.SetMutedAsync(_isMuted);
                         await webRenderer.SetPlaybackRateAsync(_playbackSpeed);
+                        DesktopAttachHelper.LogAttach("WebView2 init completed before attach");
+
+                        if (!AttachHostWindow())
+                        {
+                            await webRenderer.DisposeAsync();
+                            await CleanRenderersAsync();
+                            CleanHostWindows();
+                            DesktopAttachHelper.RestoreWallpaper(_originalWallpaperPath);
+                            Console.WriteLine("ERROR Failed to attach wallpaper host window to the desktop layer.");
+                            Console.Out.Flush();
+                            return;
+                        }
+
+                        DesktopNativeMethods.GetClientRect(hostWin.Hwnd, out var postAttachRc);
+                        await webRenderer.SetBoundsAsync(
+                            0,
+                            0,
+                            postAttachRc.Right - postAttachRc.Left,
+                            postAttachRc.Bottom - postAttachRc.Top
+                        );
                         renderer = webRenderer;
                     }
                     catch (Exception webEx) when (WallpaperEngineSelector.ShouldUseMpv(path, _preferMpv, webViewFailed: true))
@@ -522,10 +548,23 @@ public static class WallpaperPlayerProcess
                         DesktopAttachHelper.LogAttach($"WebView2 playback failed ({webEx.Message}); falling back to mpv.");
                         Console.WriteLine("NOTICE WebView2 could not play this file; switched to mpv.");
                         Console.Out.Flush();
+                        if (!hostWin.IsAttached && !AttachHostWindow())
+                        {
+                            await CleanRenderersAsync();
+                            CleanHostWindows();
+                            DesktopAttachHelper.RestoreWallpaper(_originalWallpaperPath);
+                            Console.WriteLine("ERROR Failed to attach wallpaper host window to the desktop layer.");
+                            Console.Out.Flush();
+                            return;
+                        }
                         renderer = await CreateAndStartMpvRendererAsync(hostWin.Hwnd, item);
                     }
                 }
 
+                hostWin.SizeChanged += (newW, newH) =>
+                {
+                    _syncContext?.Post(async _ => await renderer.SetBoundsAsync(0, 0, newW, newH), null);
+                };
                 _renderers.Add(renderer);
             }
 
@@ -534,10 +573,13 @@ public static class WallpaperPlayerProcess
             _isAutoPaused = false;
 
             HookWorkerWDestroy(hostTarget);
-            EvaluatePerformanceRules();
 
             Console.WriteLine("READY");
             Console.Out.Flush();
+
+            // Allow initial frame paint before evaluating auto-pause rules.
+            await Task.Delay(350);
+            EvaluatePerformanceRules();
         }
         catch (Exception ex)
         {
@@ -571,6 +613,14 @@ public static class WallpaperPlayerProcess
                     _preferMpv = preferMpv;
                 }
                 await responseWriter.WriteLineAsync("OK PREFER_MPV");
+                break;
+
+            case "KEEP_RUNNING":
+                if (bool.TryParse(arg, out var keepRunning))
+                {
+                    _keepRunningOnClose = keepRunning;
+                }
+                await responseWriter.WriteLineAsync("OK KEEP_RUNNING");
                 break;
 
             case "PAUSE":
@@ -778,7 +828,7 @@ public static class WallpaperPlayerProcess
         }
         catch { }
 
-        if (!_isExiting)
+        if (!_isExiting && !_keepRunningOnClose)
         {
             DesktopAttachHelper.LogAttach($"Parent process {parentPid} exited unexpectedly; restoring desktop and exiting player.");
             RequestExit();

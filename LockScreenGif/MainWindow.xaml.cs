@@ -38,6 +38,15 @@ public sealed partial class MainWindow : WindowEx
     {
         try
         {
+            if (
+                AppWindow.Presenter
+                    is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Maximized }
+                || AppWindow.Presenter.Kind == Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen
+            )
+            {
+                return;
+            }
+
             var displayArea = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(
                 AppWindow.Id,
                 Microsoft.UI.Windowing.DisplayAreaFallback.Nearest

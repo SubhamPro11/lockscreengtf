@@ -461,6 +461,23 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
         }
     }
 
+    public bool KeepRunningOnAppClose
+    {
+        get => _engineService.PerformanceMonitor.Rules.KeepRunningOnAppClose;
+        set
+        {
+            if (_engineService.PerformanceMonitor.Rules.KeepRunningOnAppClose != value)
+            {
+                _engineService.PerformanceMonitor.Rules.KeepRunningOnAppClose = value;
+                OnPropertyChanged();
+                if (_engineService.IsRunning && _engineService is Services.WallpaperEngineService engineSvc)
+                {
+                    RunBackgroundTask(() => engineSvc.SetKeepRunningOnAppCloseAsync(value), "KeepRunningOnAppClose");
+                }
+            }
+        }
+    }
+
     public static readonly string[] PerformancePresets = ["Max Quality", "Balanced", "Energy Saver", "Ultra Light"];
     public string[] AvailablePresets => PerformancePresets;
 

@@ -19,6 +19,7 @@ internal sealed class WallpaperHostWindow : IDisposable
 
     public nint Hwnd => _hwnd;
     public bool IsAttached => _hwnd != 0;
+    public event Action<int, int>? SizeChanged;
 
     public WallpaperHostWindow()
     {
@@ -265,6 +266,14 @@ internal sealed class WallpaperHostWindow : IDisposable
                 }
                 DesktopNativeMethods.EndPaint(hWnd, ref ps);
                 return 0;
+
+            case DesktopNativeMethods.WM_SIZE:
+            case DesktopNativeMethods.WM_DPICHANGED:
+                if (DesktopNativeMethods.GetClientRect(hWnd, out var sizeRc))
+                {
+                    SizeChanged?.Invoke(sizeRc.Right - sizeRc.Left, sizeRc.Bottom - sizeRc.Top);
+                }
+                return DesktopNativeMethods.DefWindowProc(hWnd, msg, wParam, lParam);
 
             case DesktopNativeMethods.WM_DESTROY:
                 _hwnd = 0;

@@ -128,147 +128,161 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
 
         _currentItem = item;
         var source = item.SourcePathOrUrl;
-
-        if (item.Type == WallpaperType.Web)
+        var navTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnNavCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
         {
-            if (
-                source.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-                || source.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-            )
+            navTcs.TrySetResult(args.IsSuccess);
+        }
+        _controller.CoreWebView2.NavigationCompleted += OnNavCompleted;
+        try
+        {
+            if (item.Type == WallpaperType.Web)
             {
-                _controller.CoreWebView2.Navigate(source);
+                if (
+                    source.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                    || source.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                )
+                {
+                    _controller.CoreWebView2.Navigate(source);
+                }
+                else if (File.Exists(source))
+                {
+                    var folder = Path.GetDirectoryName(Path.GetFullPath(source)) ?? string.Empty;
+                    var fileName = Path.GetFileName(source);
+                    var encodedFileName = Uri.EscapeDataString(fileName);
+
+                    _controller.CoreWebView2.SetVirtualHostNameToFolderMapping(
+                        "wallpaper.local",
+                        folder,
+                        CoreWebView2HostResourceAccessKind.Allow
+                    );
+
+                    _controller.CoreWebView2.Navigate($"https://wallpaper.local/{encodedFileName}");
+                }
+                else
+                {
+                    throw new FileNotFoundException($"Web wallpaper file not found: {source}");
+                }
             }
-            else if (File.Exists(source))
+            else if (item.Type == WallpaperType.Image)
             {
+                if (!File.Exists(source))
+                {
+                    throw new FileNotFoundException($"Image wallpaper file not found: {source}");
+                }
+
                 var folder = Path.GetDirectoryName(Path.GetFullPath(source)) ?? string.Empty;
                 var fileName = Path.GetFileName(source);
                 var encodedFileName = Uri.EscapeDataString(fileName);
 
-                _controller.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                    "wallpaper.local",
-                    folder,
-                    CoreWebView2HostResourceAccessKind.Allow
-                );
+                _controller.CoreWebView2.SetVirtualHostNameToFolderMapping("image.local", folder, CoreWebView2HostResourceAccessKind.Allow);
 
-                _controller.CoreWebView2.Navigate($"https://wallpaper.local/{encodedFileName}");
+                var fitCss = GetFitCss(item.FitMode);
+                var html = $$"""
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                      <meta charset="utf-8">
+                      <style>
+                        * { margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; }
+                        html, body { width: 100%; height: 100%; background: #000; }
+                        img {
+                          width: 100vw;
+                          height: 100vh;
+                          object-fit: {{fitCss}};
+                          display: block;
+                        }
+                      </style>
+                    </head>
+                    <body>
+                      <img id="media" src="https://image.local/{{encodedFileName}}" alt="Wallpaper" />
+                      <script>
+                        window.setFitMode = function(mode) {
+                          const media = document.getElementById('media');
+                          if (!media) return;
+                          if (mode === 'Fill') media.style.objectFit = 'cover';
+                          else if (mode === 'Fit') media.style.objectFit = 'contain';
+                          else if (mode === 'Stretch') media.style.objectFit = 'fill';
+                          else media.style.objectFit = 'none';
+                        };
+                      </script>
+                    </body>
+                    </html>
+                    """;
+
+                _controller.CoreWebView2.NavigateToString(html);
             }
-            else
+            else // WallpaperType.Video (mp4, webm, mkv, avi, mov)
             {
-                throw new FileNotFoundException($"Web wallpaper file not found: {source}");
+                var playbackSource = await WallpaperMediaHelper.PrepareMediaForPlaybackAsync(source);
+                if (!File.Exists(playbackSource))
+                {
+                    throw new FileNotFoundException($"Media file not found: {playbackSource}");
+                }
+
+                var folder = Path.GetDirectoryName(Path.GetFullPath(playbackSource)) ?? string.Empty;
+                var fileName = Path.GetFileName(playbackSource);
+                var encodedFileName = Uri.EscapeDataString(fileName);
+
+                _controller.CoreWebView2.SetVirtualHostNameToFolderMapping("video.local", folder, CoreWebView2HostResourceAccessKind.Allow);
+
+                var fitCss = GetFitCss(item.FitMode);
+                var isMutedAttr = item.IsMuted ? "muted" : string.Empty;
+                var isLoopAttr = item.Loop ? "loop" : string.Empty;
+                var volumeVal = item.Volume.ToString("F2", CultureInfo.InvariantCulture);
+                var speedVal = item.PlaybackSpeed.ToString("F2", CultureInfo.InvariantCulture);
+
+                var html = $$"""
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                      <meta charset="utf-8">
+                      <style>
+                        * { margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; }
+                        html, body { width: 100%; height: 100%; background: #000; }
+                        video {
+                          width: 100vw;
+                          height: 100vh;
+                          object-fit: {{fitCss}};
+                          display: block;
+                        }
+                      </style>
+                    </head>
+                    <body>
+                      <video id="media" src="https://video.local/{{encodedFileName}}" autoplay {{isLoopAttr}} {{isMutedAttr}} playsinline></video>
+                      <script>
+                        const media = document.getElementById('media');
+                        if (media) {
+                          media.volume = {{volumeVal}};
+                          media.playbackRate = {{speedVal}};
+                          media.play().catch(function(e) { console.warn('Autoplay error:', e); });
+                        }
+
+                        window.setVolume = function(v) { if (media) media.volume = v; };
+                        window.setMuted = function(m) { if (media) media.muted = m; };
+                        window.setPlaybackRate = function(r) { if (media) media.playbackRate = r; };
+                        window.setFitMode = function(mode) {
+                          if (!media) return;
+                          if (mode === 'Fill') media.style.objectFit = 'cover';
+                          else if (mode === 'Fit') media.style.objectFit = 'contain';
+                          else if (mode === 'Stretch') media.style.objectFit = 'fill';
+                          else media.style.objectFit = 'none';
+                        };
+                        window.playMedia = function() { if (media && media.play) media.play().catch(function() {}); };
+                        window.pauseMedia = function() { if (media && media.pause) media.pause(); };
+                      </script>
+                    </body>
+                    </html>
+                    """;
+
+                _controller.CoreWebView2.NavigateToString(html);
             }
+
+            await Task.WhenAny(navTcs.Task, Task.Delay(5000));
         }
-        else if (item.Type == WallpaperType.Image)
+        finally
         {
-            if (!File.Exists(source))
-            {
-                throw new FileNotFoundException($"Image wallpaper file not found: {source}");
-            }
-
-            var folder = Path.GetDirectoryName(Path.GetFullPath(source)) ?? string.Empty;
-            var fileName = Path.GetFileName(source);
-            var encodedFileName = Uri.EscapeDataString(fileName);
-
-            _controller.CoreWebView2.SetVirtualHostNameToFolderMapping("image.local", folder, CoreWebView2HostResourceAccessKind.Allow);
-
-            var fitCss = GetFitCss(item.FitMode);
-            var html = $$"""
-                <!DOCTYPE html>
-                <html>
-                <head>
-                  <meta charset="utf-8">
-                  <style>
-                    * { margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; }
-                    html, body { width: 100%; height: 100%; background: #000; }
-                    img {
-                      width: 100vw;
-                      height: 100vh;
-                      object-fit: {{fitCss}};
-                      display: block;
-                    }
-                  </style>
-                </head>
-                <body>
-                  <img id="media" src="https://image.local/{{encodedFileName}}" alt="Wallpaper" />
-                  <script>
-                    window.setFitMode = function(mode) {
-                      const media = document.getElementById('media');
-                      if (!media) return;
-                      if (mode === 'Fill') media.style.objectFit = 'cover';
-                      else if (mode === 'Fit') media.style.objectFit = 'contain';
-                      else if (mode === 'Stretch') media.style.objectFit = 'fill';
-                      else media.style.objectFit = 'none';
-                    };
-                  </script>
-                </body>
-                </html>
-                """;
-
-            _controller.CoreWebView2.NavigateToString(html);
-        }
-        else // WallpaperType.Video (mp4, webm, mkv, avi, mov)
-        {
-            var playbackSource = await WallpaperMediaHelper.PrepareMediaForPlaybackAsync(source);
-            if (!File.Exists(playbackSource))
-            {
-                throw new FileNotFoundException($"Media file not found: {playbackSource}");
-            }
-
-            var folder = Path.GetDirectoryName(Path.GetFullPath(playbackSource)) ?? string.Empty;
-            var fileName = Path.GetFileName(playbackSource);
-            var encodedFileName = Uri.EscapeDataString(fileName);
-
-            _controller.CoreWebView2.SetVirtualHostNameToFolderMapping("video.local", folder, CoreWebView2HostResourceAccessKind.Allow);
-
-            var fitCss = GetFitCss(item.FitMode);
-            var isMutedAttr = item.IsMuted ? "muted" : string.Empty;
-            var isLoopAttr = item.Loop ? "loop" : string.Empty;
-            var volumeVal = item.Volume.ToString("F2", CultureInfo.InvariantCulture);
-            var speedVal = item.PlaybackSpeed.ToString("F2", CultureInfo.InvariantCulture);
-
-            var html = $$"""
-                <!DOCTYPE html>
-                <html>
-                <head>
-                  <meta charset="utf-8">
-                  <style>
-                    * { margin: 0; padding: 0; box-sizing: border-box; overflow: hidden; }
-                    html, body { width: 100%; height: 100%; background: #000; }
-                    video {
-                      width: 100vw;
-                      height: 100vh;
-                      object-fit: {{fitCss}};
-                      display: block;
-                    }
-                  </style>
-                </head>
-                <body>
-                  <video id="media" src="https://video.local/{{encodedFileName}}" autoplay {{isLoopAttr}} {{isMutedAttr}} playsinline></video>
-                  <script>
-                    const media = document.getElementById('media');
-                    if (media) {
-                      media.volume = {{volumeVal}};
-                      media.playbackRate = {{speedVal}};
-                      media.play().catch(function(e) { console.warn('Autoplay error:', e); });
-                    }
-
-                    window.setVolume = function(v) { if (media) media.volume = v; };
-                    window.setMuted = function(m) { if (media) media.muted = m; };
-                    window.setPlaybackRate = function(r) { if (media) media.playbackRate = r; };
-                    window.setFitMode = function(mode) {
-                      if (!media) return;
-                      if (mode === 'Fill') media.style.objectFit = 'cover';
-                      else if (mode === 'Fit') media.style.objectFit = 'contain';
-                      else if (mode === 'Stretch') media.style.objectFit = 'fill';
-                      else media.style.objectFit = 'none';
-                    };
-                    window.playMedia = function() { if (media && media.play) media.play().catch(function() {}); };
-                    window.pauseMedia = function() { if (media && media.pause) media.pause(); };
-                  </script>
-                </body>
-                </html>
-                """;
-
-            _controller.CoreWebView2.NavigateToString(html);
+            _controller.CoreWebView2.NavigationCompleted -= OnNavCompleted;
         }
 
         _isPlaying = true;
@@ -278,7 +292,10 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
     {
         if (_controller != null)
         {
-            _controller.Bounds = new Windows.Foundation.Rect(0, 0, Math.Max(1, width), Math.Max(1, height));
+            var w = Math.Max(1, width);
+            var h = Math.Max(1, height);
+            _controller.Bounds = new Windows.Foundation.Rect(0, 0, w, h);
+            DesktopAttachHelper.LogAttach($"Bounds applied=(0,0,{w},{h})");
         }
         return Task.CompletedTask;
     }
@@ -297,15 +314,9 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
                 // Best effort
             }
 
-            try
-            {
-                _controller.IsVisible = false;
-                await _controller.CoreWebView2.TrySuspendAsync();
-            }
-            catch
-            {
-                // Best effort
-            }
+            // Keep controller visible so the paused frame stays on screen instead of exposing the blank host fill.
+            _controller.IsVisible = true;
+            DesktopAttachHelper.LogAttach("Pause: media paused, controller stays visible");
         }
     }
 
@@ -316,16 +327,7 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
             _isPlaying = true;
             try
             {
-                _controller.CoreWebView2.Resume();
                 _controller.IsVisible = true;
-            }
-            catch
-            {
-                // Best effort
-            }
-
-            try
-            {
                 await _controller.CoreWebView2.ExecuteScriptAsync("if (window.playMedia) { window.playMedia(); }");
             }
             catch

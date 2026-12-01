@@ -21,6 +21,7 @@ public sealed class WallpaperPerformanceRules
         };
     public bool LowerDecodeQuality { get; set; }
     public bool PreferMpvForVideos { get; set; }
+    public bool KeepRunningOnAppClose { get; set; }
 
     // Extended rules for smart power & process management
     public bool PauseWhenIdle { get; set; }

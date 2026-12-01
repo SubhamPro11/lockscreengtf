@@ -269,6 +269,11 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
                     3000,
                     cancellationToken
                 );
+                await SendCommandAsync(
+                    $"KEEP_RUNNING {(_performanceMonitor.Rules.KeepRunningOnAppClose ? "true" : "false")}",
+                    3000,
+                    cancellationToken
+                );
                 var response = await SendCommandAsync($"LOAD {effectiveSource}", timeoutMs: 5000, cancellationToken);
                 if (response != null && !response.StartsWith("ERROR", StringComparison.OrdinalIgnoreCase))
                 {
@@ -311,6 +316,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
                 + $"--speed {item.PlaybackSpeed.ToString("F2", CultureInfo.InvariantCulture)} "
                 + $"--layout {_layoutMode} "
                 + $"--prefer-mpv {(_performanceMonitor.Rules.PreferMpvForVideos ? "true" : "false")} "
+                + $"--keep-running-on-close {(_performanceMonitor.Rules.KeepRunningOnAppClose ? "true" : "false")} "
                 + $"--parent-pid {Environment.ProcessId}";
 
             var psi = new ProcessStartInfo
@@ -548,6 +554,8 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
 
         DesktopAttachHelper.RestoreWallpaper(DesktopAttachHelper.GetCurrentWallpaperPath());
     }
+
+    public Task SetKeepRunningOnAppCloseAsync(bool keepRunning) => SendCommandAsync($"KEEP_RUNNING {(keepRunning ? "true" : "false")}");
 
     private async Task TerminateExistingPlayerAsync()
     {
