@@ -61,6 +61,16 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    public int CloseBehaviorIndex
+    {
+        get => WallpaperTrayService.GetCloseToTray() ? 0 : 1;
+        set
+        {
+            WallpaperTrayService.SetCloseToTray(value == 0);
+            OnPropertyChanged(nameof(CloseBehaviorIndex));
+        }
+    }
+
     public SettingsViewModel(LockscreenPreferences preferences, IThemeSelectorService themeSelectorService)
     {
         Preferences = preferences;

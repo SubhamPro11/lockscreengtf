@@ -27,6 +27,42 @@ public sealed class WallpaperTrayService : IDisposable
     private bool _isIconVisible;
     private bool _disposed;
 
+    private static readonly string AppDataDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "LockscreenGif"
+    );
+    private static readonly string CloseToTrayFilePath = Path.Combine(AppDataDir, "close-to-tray.txt");
+    private static readonly string TrayHintShownFilePath = Path.Combine(AppDataDir, "tray-hint-shown.flag");
+
+    public bool IsIconVisible => _isIconVisible;
+
+    public static bool GetCloseToTray()
+    {
+        try
+        {
+            if (File.Exists(CloseToTrayFilePath))
+            {
+                var raw = File.ReadAllText(CloseToTrayFilePath).Trim();
+                if (bool.TryParse(raw, out var val))
+                {
+                    return val;
+                }
+            }
+        }
+        catch { }
+        return true;
+    }
+
+    public static void SetCloseToTray(bool closeToTray)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppDataDir);
+            File.WriteAllText(CloseToTrayFilePath, closeToTray ? "true" : "false");
+        }
+        catch { }
+    }
+
     public WallpaperTrayService(IWallpaperEngineService engineService, IWallpaperLibraryService libraryService)
     {
         _engineService = engineService;
@@ -101,6 +137,49 @@ public sealed class WallpaperTrayService : IDisposable
         };
 
         _isIconVisible = DesktopNativeMethods.Shell_NotifyIcon(DesktopNativeMethods.NIM_ADD, ref nid);
+    }
+
+    public bool EnsureTrayIcon()
+    {
+        if (!_isIconVisible)
+        {
+            ShowTrayIcon();
+        }
+        return _isIconVisible;
+    }
+
+    public void ShowMinimizeBalloonOnce()
+    {
+        if (!_isIconVisible || _messageHwnd == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            if (File.Exists(TrayHintShownFilePath))
+            {
+                return;
+            }
+
+            var nid = new DesktopNativeMethods.NOTIFYICONDATA
+            {
+                cbSize = (uint)Marshal.SizeOf(typeof(DesktopNativeMethods.NOTIFYICONDATA)),
+                hWnd = _messageHwnd,
+                uID = TrayIconId,
+                uFlags = DesktopNativeMethods.NIF_INFO,
+                szInfoTitle = "LockscreenGif",
+                szInfo = "LockscreenGif is still running in the tray",
+                dwInfoFlags = DesktopNativeMethods.NIIF_INFO,
+            };
+
+            if (DesktopNativeMethods.Shell_NotifyIcon(DesktopNativeMethods.NIM_MODIFY, ref nid))
+            {
+                Directory.CreateDirectory(AppDataDir);
+                File.WriteAllText(TrayHintShownFilePath, DateTime.UtcNow.ToString("O"));
+            }
+        }
+        catch { }
     }
 
     public void HideTrayIcon()
@@ -204,13 +283,12 @@ public sealed class WallpaperTrayService : IDisposable
             var pauseResumeText = isPaused ? "Resume Wallpaper" : "Pause Wallpaper";
             var muteText = isMuted ? "Unmute Audio" : "Mute Audio";
 
+            DesktopNativeMethods.AppendMenu(hMenu, DesktopNativeMethods.MF_STRING, new nint(3), "Open LockscreenGif");
+            DesktopNativeMethods.AppendMenu(hMenu, DesktopNativeMethods.MF_STRING, new nint(4), "Exit");
+            DesktopNativeMethods.AppendMenu(hMenu, DesktopNativeMethods.MF_SEPARATOR, 0, string.Empty);
             DesktopNativeMethods.AppendMenu(hMenu, DesktopNativeMethods.MF_STRING, new nint(1), pauseResumeText);
             DesktopNativeMethods.AppendMenu(hMenu, DesktopNativeMethods.MF_STRING, new nint(2), "Next Wallpaper");
             DesktopNativeMethods.AppendMenu(hMenu, DesktopNativeMethods.MF_STRING, new nint(5), muteText);
-            DesktopNativeMethods.AppendMenu(hMenu, DesktopNativeMethods.MF_SEPARATOR, 0, string.Empty);
-            DesktopNativeMethods.AppendMenu(hMenu, DesktopNativeMethods.MF_STRING, new nint(3), "Open LockscreenGif");
-            DesktopNativeMethods.AppendMenu(hMenu, DesktopNativeMethods.MF_SEPARATOR, 0, string.Empty);
-            DesktopNativeMethods.AppendMenu(hMenu, DesktopNativeMethods.MF_STRING, new nint(4), "Exit");
 
             DesktopNativeMethods.SetForegroundWindow(_messageHwnd);
 
@@ -249,22 +327,11 @@ public sealed class WallpaperTrayService : IDisposable
                     break;
 
                 case 4:
-                    HideTrayIcon();
-                    _ = Task.Run(async () =>
+                    Logger.Info("Tray: exit requested");
+                    if (Application.Current is App app)
                     {
-                        try
-                        {
-                            await _engineService.StopAsync();
-                        }
-                        catch (Exception ex)
-                        {
-                            Logger.Error("Error stopping wallpaper engine on tray exit", ex);
-                        }
-                        finally
-                        {
-                            App.MainWindow?.DispatcherQueue.TryEnqueue(() => Application.Current.Exit());
-                        }
-                    });
+                        App.MainWindow?.DispatcherQueue.TryEnqueue(() => app.RequestFullExit());
+                    }
                     break;
             }
         }
@@ -281,6 +348,7 @@ public sealed class WallpaperTrayService : IDisposable
             var mainWin = App.MainWindow;
             if (mainWin != null)
             {
+                mainWin.AppWindow.Show();
                 var hwnd = WindowNative.GetWindowHandle(mainWin);
                 if (hwnd != 0)
                 {
@@ -290,6 +358,7 @@ public sealed class WallpaperTrayService : IDisposable
                     );
                     DesktopNativeMethods.SetForegroundWindow(hwnd);
                 }
+                Logger.Info("Tray: restored main window");
             }
         }
         catch (Exception ex)

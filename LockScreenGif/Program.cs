@@ -38,6 +38,58 @@ public static class Program
             return;
         }
 
+        // Single-instance check runs only for normal main-app launches (and --autostart).
+        // Non-main launches (e.g. --wallpaper-player, helper, diagnostics, converters) are exempt.
+        global::System.Threading.Mutex? singleInstanceMutex = null;
+        global::System.Threading.EventWaitHandle? restoreEvent = null;
+        if (IsMainAppLaunch(args))
+        {
+            singleInstanceMutex = new global::System.Threading.Mutex(
+                true,
+                @"Local\LockscreenGif_MainApp_SingleInstance_Mutex",
+                out var createdNew
+            );
+            restoreEvent = new global::System.Threading.EventWaitHandle(
+                false,
+                global::System.Threading.EventResetMode.AutoReset,
+                @"Local\LockscreenGif_MainApp_RestoreEvent"
+            );
+
+            if (!createdNew)
+            {
+                try
+                {
+                    restoreEvent.Set();
+                }
+                catch { }
+                restoreEvent.Dispose();
+                singleInstanceMutex.Dispose();
+                return;
+            }
+
+            var listenerThread = new global::System.Threading.Thread(() =>
+            {
+                while (true)
+                {
+                    try
+                    {
+                        restoreEvent.WaitOne();
+                        var dq = App.MainWindow?.DispatcherQueue;
+                        dq?.TryEnqueue(() => Features.DesktopWallpaper.Services.System.WallpaperTrayService.RestoreMainWindow());
+                    }
+                    catch
+                    {
+                        break;
+                    }
+                }
+            })
+            {
+                IsBackground = true,
+                Name = "SingleInstanceRestoreListener",
+            };
+            listenerThread.Start();
+        }
+
         global::Microsoft.UI.Xaml.Application.Start(
             (p) =>
             {
@@ -48,5 +100,34 @@ public static class Program
                 new App();
             }
         );
+
+        restoreEvent?.Dispose();
+        if (singleInstanceMutex != null)
+        {
+            global::System.GC.KeepAlive(singleInstanceMutex);
+            singleInstanceMutex.Dispose();
+        }
+    }
+
+    private static bool IsMainAppLaunch(string[] args)
+    {
+        for (var i = 0; i < args.Length; i++)
+        {
+            var arg = args[i];
+            if (string.Equals(arg, "--autostart", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            if (string.Equals(arg, "--delay", StringComparison.OrdinalIgnoreCase))
+            {
+                if (i + 1 < args.Length)
+                {
+                    i++;
+                }
+                continue;
+            }
+            return false;
+        }
+        return true;
     }
 }

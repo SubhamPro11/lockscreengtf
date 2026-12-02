@@ -1,18 +1,27 @@
+using System.Runtime.InteropServices;
+using LockscreenGif.Features.DesktopWallpaper.Services.Native;
 using LockscreenGif.Helpers;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI.ViewManagement;
+using WinRT.Interop;
 
 namespace LockscreenGif;
 
 public sealed partial class MainWindow : WindowEx
 {
+    private const uint WM_QUERYENDSESSION = 0x0011;
+    private const uint WM_ENDSESSION = 0x0016;
+
     private Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue;
 
     private UISettings settings;
+    private nint _prevWndProc;
+    private DesktopNativeMethods.WndProc? _wndProcDelegate;
 
     public MainWindow()
     {
         InitializeComponent();
+        HookEndSessionWndProc();
 
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico"));
         Content = null;
@@ -91,5 +100,31 @@ public sealed partial class MainWindow : WindowEx
         {
             TitleBarHelper.ApplySystemThemeToCaptionButtons();
         });
+    }
+
+    private void HookEndSessionWndProc()
+    {
+        var hwnd = WindowNative.GetWindowHandle(this);
+        if (hwnd == 0)
+        {
+            return;
+        }
+
+        _wndProcDelegate = MainWindowWndProc;
+        var newProcPtr = Marshal.GetFunctionPointerForDelegate(_wndProcDelegate);
+        _prevWndProc = DesktopNativeMethods.SetWindowLongPtr(hwnd, DesktopNativeMethods.GWLP_WNDPROC, newProcPtr);
+    }
+
+    private nint MainWindowWndProc(nint hWnd, uint msg, nint wParam, nint lParam)
+    {
+        if (msg == WM_QUERYENDSESSION || (msg == WM_ENDSESSION && wParam != 0))
+        {
+            App.IsSystemSessionEnding = true;
+            Logger.Info($"System session ending (msg=0x{msg:X}); allowing normal app exit.");
+        }
+
+        return _prevWndProc != 0
+            ? DesktopNativeMethods.CallWindowProc(_prevWndProc, hWnd, msg, wParam, lParam)
+            : DesktopNativeMethods.DefWindowProc(hWnd, msg, wParam, lParam);
     }
 }

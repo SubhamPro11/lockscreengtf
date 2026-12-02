@@ -344,6 +344,37 @@
                                 <ComboBoxItem Content="30 seconds" />
                             </ComboBox>
                         </Grid>
+
+                        <!-- Hairline Divider -->
+                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
+
+                        <!-- Close Window Behavior Row (48px) -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="240" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="When I close the window"
+                                           FontFamily="{StaticResource GlassFontUi}"
+                                           FontSize="14"
+                                           FontWeight="Medium"
+                                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                                <TextBlock Text="Keep LockscreenGif running in the system tray so live wallpapers continue playing."
+                                           FontFamily="{StaticResource GlassFontUi}"
+                                           FontSize="12"
+                                           Foreground="{ThemeResource GlassTextSecondaryBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                      Width="180"
+                                      Style="{StaticResource GlassComboBoxStyle}"
+                                      SelectedIndex="{x:Bind ViewModel.CloseBehaviorIndex, Mode=TwoWay}"
+                                      AutomationProperties.Name="When I close the window">
+                                <ComboBoxItem Content="Minimize to tray" />
+                                <ComboBoxItem Content="Exit the app" />
+                            </ComboBox>
+                        </Grid>
                     </StackPanel>
                 </Border>
             </StackPanel>

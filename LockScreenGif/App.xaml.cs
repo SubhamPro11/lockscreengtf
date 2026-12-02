@@ -177,11 +177,20 @@ public partial class App : Application
 
         try
         {
-            _ = GetService<LockscreenGif.Features.DesktopWallpaper.Services.System.WallpaperTrayService>();
+            var trayService = GetService<LockscreenGif.Features.DesktopWallpaper.Services.System.WallpaperTrayService>();
+            var trayReady = trayService.EnsureTrayIcon();
 
             if (Environment.GetCommandLineArgs().Any(a => string.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase)))
             {
-                MainWindow.AppWindow.Hide();
+                if (trayReady)
+                {
+                    MainWindow.AppWindow.Hide();
+                    Logger.Info("Tray: hidden to tray (--autostart)");
+                }
+                else
+                {
+                    Logger.Warn("Tray icon creation failed during --autostart; keeping window visible.");
+                }
                 _ = Task.Run(async () =>
                 {
                     try
