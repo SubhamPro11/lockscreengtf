@@ -246,10 +246,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
                 }
                 if (item.Type == WallpaperType.Video && _performanceMonitor.Rules.OptimizeHighSpecVideosOnImport)
                 {
-                    effectiveSource = await WallpaperMediaHelper.OptimizeHighSpecVideoForWallpaperAsync(
-                        effectiveSource,
-                        cancellationToken
-                    );
+                    effectiveSource = await WallpaperMediaHelper.OptimizeHighSpecVideoForWallpaperAsync(effectiveSource, cancellationToken);
                 }
             }
 
