@@ -163,7 +163,6 @@ public sealed partial class MainPage
         var canNavigate = Flow.CanNavigate(stage);
         button.Content = currentLabel.Text = label;
         button.IsEnabled = canNavigate;
-        button.Opacity = canNavigate ? 1.0 : 0.45;
         button.Visibility = current ? Visibility.Collapsed : Visibility.Visible;
         currentIndicator.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
     }

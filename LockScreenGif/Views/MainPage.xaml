@@ -11,7 +11,7 @@
         <!-- Windows 11 Prerequisite State Styles -->
         <Style x:Key="PrerequisitesReadyStyle" TargetType="Border">
             <Setter Property="Background" Value="{ThemeResource GlassRaisedBrush}" />
-            <Setter Property="BorderBrush" Value="{ThemeResource GlassOutlineVariantBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource ControlBorderBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="18" />
         </Style>
@@ -142,7 +142,7 @@
                                     </StackPanel>
                                 </Border>
                                 <Rectangle RadiusX="28" RadiusY="28"
-                                           Stroke="{ThemeResource GlassOutlineVariantBrush}"
+                                           Stroke="{ThemeResource ControlBorderBrush}"
                                            StrokeThickness="1.5"
                                            StrokeDashArray="6,4"
                                            IsHitTestVisible="False" />
@@ -536,7 +536,7 @@
                                 </Border>
                             </Grid>
 
-                            <Border Width="2" Height="12" Background="{ThemeResource GlassOutlineVariantBrush}" HorizontalAlignment="Left" Margin="18,0,0,0" />
+                            <Border Width="2" Height="12" Background="{ThemeResource ControlBorderBrush}" HorizontalAlignment="Left" Margin="18,0,0,0" />
 
                             <StackPanel x:Name="EditStepItem" Visibility="Collapsed" Spacing="4">
                                 <Grid>
@@ -548,7 +548,7 @@
                                                    AutomationProperties.Name="Edit, current step" />
                                     </Border>
                                 </Grid>
-                                <Border Width="2" Height="12" Background="{ThemeResource GlassOutlineVariantBrush}" HorizontalAlignment="Left" Margin="18,0,0,0" />
+                                <Border Width="2" Height="12" Background="{ThemeResource ControlBorderBrush}" HorizontalAlignment="Left" Margin="18,0,0,0" />
                             </StackPanel>
 
                             <Grid>
@@ -718,7 +718,7 @@
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <Border Width="24" Height="24" CornerRadius="12" Background="{ThemeResource GlassSubtleBrush}">
-                                            <FontIcon x:Name="PrerequisitesHeaderIcon" Glyph="&#xE73E;" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{ThemeResource GlassStatusSuccessBrush}" />
+                                            <FontIcon x:Name="PrerequisitesHeaderIcon" Glyph="&#xE73E;" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{ThemeResource StatusSuccessIconBrush}" />
                                         </Border>
                                         <TextBlock x:Name="PrerequisitesHeaderText" Grid.Column="1" Text="Checking Windows…" FontSize="13" FontWeight="SemiBold"
                                                    Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />

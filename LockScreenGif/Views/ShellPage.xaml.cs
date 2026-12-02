@@ -81,11 +81,55 @@ public sealed partial class ShellPage : Page
         }
     }
 
+    private Microsoft.UI.Xaml.Media.Brush? ResolveThemeBrush(string key)
+    {
+        var themeKey = GlassFallbackManager.IsHighContrastActive ? "HighContrast" : (ActualTheme == ElementTheme.Light ? "Light" : "Dark");
+
+        static Microsoft.UI.Xaml.Media.Brush? FindInDictionary(ResourceDictionary dict, string targetThemeKey, string resourceKey)
+        {
+            if (
+                dict.ThemeDictionaries != null
+                && dict.ThemeDictionaries.TryGetValue(targetThemeKey, out var tdObj)
+                && tdObj is ResourceDictionary td
+                && td.TryGetValue(resourceKey, out var val)
+                && val is Microsoft.UI.Xaml.Media.Brush brush
+            )
+            {
+                return brush;
+            }
+
+            if (
+                targetThemeKey == "Dark"
+                && dict.ThemeDictionaries != null
+                && dict.ThemeDictionaries.TryGetValue("Default", out var defObj)
+                && defObj is ResourceDictionary defTd
+                && defTd.TryGetValue(resourceKey, out var defVal)
+                && defVal is Microsoft.UI.Xaml.Media.Brush defBrush
+            )
+            {
+                return defBrush;
+            }
+
+            foreach (var merged in dict.MergedDictionaries)
+            {
+                var found = FindInDictionary(merged, targetThemeKey, resourceKey);
+                if (found != null)
+                {
+                    return found;
+                }
+            }
+            return null;
+        }
+
+        return FindInDictionary(Application.Current.Resources, themeKey, key)
+            ?? Application.Current.Resources[key] as Microsoft.UI.Xaml.Media.Brush;
+    }
+
     private void UpdateNavCapsuleVisuals()
     {
-        var activeBg = Application.Current.Resources["GlassSecondaryContainerBrush"] as Microsoft.UI.Xaml.Media.Brush;
-        var activeFg = Application.Current.Resources["GlassOnSecondaryContainerBrush"] as Microsoft.UI.Xaml.Media.Brush;
-        var inactiveFg = Application.Current.Resources["GlassTextSecondaryBrush"] as Microsoft.UI.Xaml.Media.Brush;
+        var activeBg = ResolveThemeBrush("NavSelectedBackground");
+        var activeFg = ResolveThemeBrush("NavSelectedForeground");
+        var inactiveFg = ResolveThemeBrush("NavInactiveForeground");
         var transparent = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
 
         var tabs = new (Button Btn, FontIcon Icon, TextBlock Text, string Tag)[]
@@ -107,6 +151,7 @@ public sealed partial class ShellPage : Page
             var fg = isActive ? activeFg : inactiveFg;
             if (fg != null)
             {
+                btn.Foreground = fg;
                 icon.Foreground = fg;
                 text.Foreground = fg;
             }
@@ -248,7 +293,11 @@ public sealed partial class ShellPage : Page
 
     private void GlassFallbackManager_FallbackStateChanged(object? sender, bool isFallback)
     {
-        DispatcherQueue.TryEnqueue(() => ApplyFallbackState(isFallback));
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            ApplyFallbackState(isFallback);
+            UpdateNavCapsuleVisuals();
+        });
     }
 
     private void ApplyFallbackState(bool isFallback)

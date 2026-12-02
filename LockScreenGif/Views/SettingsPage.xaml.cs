@@ -105,31 +105,57 @@ public sealed partial class SettingsPage : Page
     private string? _latestReleaseUrl;
     private string? _latestDownloadUrl;
     private string? _latestAssetName;
+    private string? _latestAssetDigest;
+    private CancellationTokenSource? _downloadCts;
 
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
     {
         CheckUpdatesButton.IsEnabled = false;
         UpdateStatusInfoBar.IsOpen = false;
+        UpdateStatusInfoBar.ActionButton = null;
         UpdateActionsPanel.Visibility = Visibility.Collapsed;
         DownloadUpdateButton.Visibility = Visibility.Collapsed;
         _latestReleaseUrl = null;
         _latestDownloadUrl = null;
         _latestAssetName = null;
+        _latestAssetDigest = null;
         try
         {
             var isBeta = ReleaseChannelComboBox.SelectedIndex == 1;
             var channel = isBeta ? "Beta" : "Stable";
+            Logger.Info($"Update check started on {channel} channel.");
             var endpoint = isBeta
                 ? "https://api.github.com/repos/SubhamPro11/lockscreengtf/releases?per_page=1"
                 : "https://api.github.com/repos/SubhamPro11/lockscreengtf/releases/latest";
 
             var json = await UpdateHttpClient.GetStringAsync(endpoint);
             using var doc = System.Text.Json.JsonDocument.Parse(json);
-            var release = doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array ? doc.RootElement[0] : doc.RootElement;
+            System.Text.Json.JsonElement release;
+            if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array)
+            {
+                if (doc.RootElement.GetArrayLength() == 0)
+                {
+                    Logger.Info($"Update check ({channel}): releases list is empty.");
+                    UpdateStatusInfoBar.Title = "No releases found";
+                    UpdateStatusInfoBar.Message = $"No {channel} releases are currently published.";
+                    UpdateStatusInfoBar.Severity = InfoBarSeverity.Informational;
+                    UpdateStatusInfoBar.IsOpen = true;
+                    return;
+                }
+                release = doc.RootElement[0];
+            }
+            else if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                release = doc.RootElement;
+            }
+            else
+            {
+                throw new InvalidDataException("Unexpected response from GitHub releases API.");
+            }
 
             var tagName = release.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() : null;
             _latestReleaseUrl = release.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() : null;
-            (_latestDownloadUrl, _latestAssetName) = ExtractPreferredDownloadAsset(release);
+            (_latestDownloadUrl, _latestAssetName, _latestAssetDigest, var hasZipOnly) = ExtractPreferredDownloadAsset(release);
             var releaseVersion = ExtractReleaseVersion(release, tagName);
             var currentRaw = LockscreenGif.Helpers.BuildInfo.ShortVersion.Split('-')[0];
 
@@ -138,15 +164,31 @@ public sealed partial class SettingsPage : Page
                 && Version.TryParse(currentRaw, out var currentVer)
                 && latestVer > currentVer;
 
+            Logger.Info(
+                $"Update check completed ({channel}): current={currentRaw}, latest={releaseVersion ?? "unknown"}, hasUpdate={hasUpdate}, hasMsi={!string.IsNullOrWhiteSpace(_latestDownloadUrl)}, zipOnly={hasZipOnly}"
+            );
+
             if (hasUpdate)
             {
                 UpdateStatusInfoBar.Title = $"Update available: v{releaseVersion}";
-                UpdateStatusInfoBar.Message =
-                    $"A newer {channel} release ({tagName ?? $"v{releaseVersion}"}) is available. Current: v{currentRaw}.";
-                UpdateStatusInfoBar.Severity = InfoBarSeverity.Informational;
                 if (!string.IsNullOrWhiteSpace(_latestDownloadUrl))
                 {
+                    UpdateStatusInfoBar.Message =
+                        $"A newer {channel} release ({tagName ?? $"v{releaseVersion}"}) is available. Current: v{currentRaw}.";
+                    UpdateStatusInfoBar.Severity = InfoBarSeverity.Informational;
                     DownloadUpdateButton.Visibility = Visibility.Visible;
+                }
+                else if (hasZipOnly)
+                {
+                    UpdateStatusInfoBar.Message =
+                        $"A newer {channel} release ({tagName ?? $"v{releaseVersion}"}) only has a portable .zip archive (no .msi installer). Click 'What's new' to download it manually.";
+                    UpdateStatusInfoBar.Severity = InfoBarSeverity.Warning;
+                }
+                else
+                {
+                    UpdateStatusInfoBar.Message =
+                        $"A newer {channel} release ({tagName ?? $"v{releaseVersion}"}) is available, but no installer asset was found. Click 'What's new' to view the release.";
+                    UpdateStatusInfoBar.Severity = InfoBarSeverity.Warning;
                 }
             }
             else
@@ -156,6 +198,22 @@ public sealed partial class SettingsPage : Page
                 UpdateStatusInfoBar.Severity = InfoBarSeverity.Success;
             }
             UpdateActionsPanel.Visibility = Visibility.Visible;
+            UpdateStatusInfoBar.IsOpen = true;
+        }
+        catch (System.Net.Http.HttpRequestException ex)
+        {
+            Logger.Error("Update check network error", ex);
+            UpdateStatusInfoBar.Title = "Update check failed (network error)";
+            UpdateStatusInfoBar.Message = $"Could not reach GitHub: {ex.Message}";
+            UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
+            UpdateStatusInfoBar.IsOpen = true;
+        }
+        catch (TaskCanceledException ex)
+        {
+            Logger.Error("Update check timed out", ex);
+            UpdateStatusInfoBar.Title = "Update check timed out";
+            UpdateStatusInfoBar.Message = "The connection to GitHub timed out. Please try again.";
+            UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
             UpdateStatusInfoBar.IsOpen = true;
         }
         catch (Exception ex)
@@ -180,42 +238,254 @@ public sealed partial class SettingsPage : Page
         }
 
         DownloadUpdateButton.IsEnabled = false;
+        CheckUpdatesButton.IsEnabled = false;
+        _downloadCts?.Cancel();
+        _downloadCts?.Dispose();
+        var userCts = new CancellationTokenSource();
+        _downloadCts = userCts;
+
+        var cancelBtn = new Button { Content = "Cancel", Style = (Style)Application.Current.Resources["MaterialTextButtonStyle"] };
+        cancelBtn.Click += (_, _) =>
+        {
+            cancelBtn.IsEnabled = false;
+            userCts.Cancel();
+        };
+        UpdateStatusInfoBar.ActionButton = cancelBtn;
+
+        string? partPath = null;
         try
         {
-            var downloadsDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-            Directory.CreateDirectory(downloadsDir);
-            var fileName = string.IsNullOrWhiteSpace(_latestAssetName) ? "LockscreenGif-update.msi" : _latestAssetName;
-            var destPath = Path.Combine(downloadsDir, fileName);
+            var updatesDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "LockscreenGif",
+                "updates"
+            );
+            Directory.CreateDirectory(updatesDir);
 
+            var baseName = string.IsNullOrWhiteSpace(_latestAssetName) ? "LockscreenGif-update.msi" : _latestAssetName;
+            var stem = Path.GetFileNameWithoutExtension(baseName);
+            var uniqueName = $"{stem}-{DateTime.UtcNow:yyyyMMddHHmmss}.msi";
+            var finalPath = Path.Combine(updatesDir, uniqueName);
+            partPath = finalPath + ".part";
+
+            Logger.Info($"Update download started: url={_latestDownloadUrl}, dest={finalPath}");
             UpdateStatusInfoBar.Title = "Downloading update…";
-            UpdateStatusInfoBar.Message = $"Downloading {fileName} to Downloads…";
+            UpdateStatusInfoBar.Message = $"Connecting to download {baseName}…";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Informational;
             UpdateStatusInfoBar.IsOpen = true;
 
-            using var downloadClient = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+            using var downloadClient = new System.Net.Http.HttpClient { Timeout = Timeout.InfiniteTimeSpan };
             downloadClient.DefaultRequestHeaders.UserAgent.ParseAdd("LockscreenGif");
-            await using (var remote = await downloadClient.GetStreamAsync(_latestDownloadUrl))
-            await using (var local = new FileStream(destPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+
+            using var response = await downloadClient.GetAsync(
+                _latestDownloadUrl,
+                System.Net.Http.HttpCompletionOption.ResponseHeadersRead,
+                userCts.Token
+            );
+            response.EnsureSuccessStatusCode();
+
+            var totalBytes = response.Content.Headers.ContentLength;
+            long downloadedBytes = 0;
+            var lastUiUpdate = DateTime.MinValue;
+            var nextLogPercent = 25;
+
+            await using (var remote = await response.Content.ReadAsStreamAsync(userCts.Token))
+            await using (var local = new FileStream(partPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
             {
-                await remote.CopyToAsync(local);
+                var buffer = new byte[81920];
+                while (true)
+                {
+                    using var readTimeoutCts = CancellationTokenSource.CreateLinkedTokenSource(userCts.Token);
+                    readTimeoutCts.CancelAfter(TimeSpan.FromSeconds(30));
+
+                    int read;
+                    try
+                    {
+                        read = await remote.ReadAsync(buffer.AsMemory(0, buffer.Length), readTimeoutCts.Token);
+                    }
+                    catch (OperationCanceledException) when (!userCts.IsCancellationRequested)
+                    {
+                        throw new TimeoutException("Download stalled: no data received for 30 seconds.");
+                    }
+
+                    if (read <= 0)
+                    {
+                        break;
+                    }
+
+                    await local.WriteAsync(buffer.AsMemory(0, read), userCts.Token);
+                    downloadedBytes += read;
+
+                    var now = DateTime.UtcNow;
+                    if ((now - lastUiUpdate).TotalMilliseconds >= 250)
+                    {
+                        lastUiUpdate = now;
+                        var dlMb = downloadedBytes / (1024.0 * 1024.0);
+                        if (totalBytes is > 0)
+                        {
+                            var pct = (int)Math.Clamp(downloadedBytes * 100L / totalBytes.Value, 0, 100);
+                            var totalMb = totalBytes.Value / (1024.0 * 1024.0);
+                            UpdateStatusInfoBar.Message = $"Downloading {baseName}: {pct}% ({dlMb:F1} / {totalMb:F1} MB)";
+                            if (pct >= nextLogPercent)
+                            {
+                                Logger.Info($"Update download progress: {pct}% ({dlMb:F1}/{totalMb:F1} MB)");
+                                nextLogPercent += 25;
+                            }
+                        }
+                        else
+                        {
+                            UpdateStatusInfoBar.Message = $"Downloading {baseName}: {dlMb:F1} MB";
+                        }
+                    }
+                }
             }
 
-            UpdateStatusInfoBar.Title = "Update downloaded";
-            UpdateStatusInfoBar.Message = $"Saved to {destPath}. Launching installer…";
+            // Verify size
+            var actualSize = new FileInfo(partPath).Length;
+            if (actualSize <= 0 || (totalBytes is > 0 && actualSize != totalBytes.Value))
+            {
+                throw new InvalidDataException(
+                    $"Downloaded file size mismatch (expected {totalBytes?.ToString() ?? ">0"} bytes, got {actualSize} bytes)."
+                );
+            }
+
+            // Verify SHA-256 digest if GitHub release provided one ("sha256:<hex>")
+            if (
+                !string.IsNullOrWhiteSpace(_latestAssetDigest)
+                && _latestAssetDigest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                var expectedHex = _latestAssetDigest["sha256:".Length..].Trim();
+                await using var verifyStream = new FileStream(
+                    partPath,
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read,
+                    81920,
+                    useAsync: true
+                );
+                var hashBytes = await System.Security.Cryptography.SHA256.HashDataAsync(verifyStream, userCts.Token);
+                var actualHex = Convert.ToHexString(hashBytes);
+                if (!string.Equals(actualHex, expectedHex, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"Downloaded installer failed SHA-256 verification.");
+                }
+            }
+
+            File.Move(partPath, finalPath, overwrite: true);
+            partPath = null;
+            Logger.Info($"Update download verified and saved: {finalPath} ({actualSize} bytes)");
+
+            UpdateStatusInfoBar.ActionButton = null;
+            UpdateStatusInfoBar.Title = "Update verified — closing to install";
+            UpdateStatusInfoBar.Message = "Stopping LockscreenGif and launching the installer…";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Success;
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(destPath) { UseShellExecute = true });
+
+            LaunchInstallerAfterExit(finalPath);
+            Logger.Info("Update handoff scheduled; requesting full app shutdown.");
+            if (Application.Current is App app)
+            {
+                app.RequestFullExit();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            Logger.Info("Update download cancelled by user.");
+            CleanupPartialFile(partPath);
+            UpdateStatusInfoBar.Title = "Download cancelled";
+            UpdateStatusInfoBar.Message = "The update download was cancelled.";
+            UpdateStatusInfoBar.Severity = InfoBarSeverity.Informational;
+        }
+        catch (TimeoutException ex)
+        {
+            Logger.Error("Update download stalled", ex);
+            CleanupPartialFile(partPath);
+            UpdateStatusInfoBar.Title = "Download timed out";
+            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
+        }
+        catch (System.Net.Http.HttpRequestException ex)
+        {
+            Logger.Error("Update download network error", ex);
+            CleanupPartialFile(partPath);
+            UpdateStatusInfoBar.Title = "Download failed (network error)";
+            UpdateStatusInfoBar.Message = $"Network error while downloading update: {ex.Message}";
+            UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
+        }
+        catch (IOException ex)
+        {
+            Logger.Error("Update download file/disk error", ex);
+            CleanupPartialFile(partPath);
+            UpdateStatusInfoBar.Title = "Download failed (file/disk error)";
+            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Logger.Error("Update download permission error", ex);
+            CleanupPartialFile(partPath);
+            UpdateStatusInfoBar.Title = "Download failed (access denied)";
+            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
         }
         catch (Exception ex)
         {
             Logger.Error("Update download failed", ex);
+            CleanupPartialFile(partPath);
             UpdateStatusInfoBar.Title = "Download failed";
             UpdateStatusInfoBar.Message = ex.Message;
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
         }
         finally
         {
+            UpdateStatusInfoBar.ActionButton = null;
             DownloadUpdateButton.IsEnabled = true;
+            CheckUpdatesButton.IsEnabled = true;
         }
+    }
+
+    private static void CleanupPartialFile(string? partPath)
+    {
+        if (string.IsNullOrWhiteSpace(partPath))
+        {
+            return;
+        }
+        try
+        {
+            if (File.Exists(partPath))
+            {
+                File.Delete(partPath);
+            }
+        }
+        catch { }
+    }
+
+    private static void LaunchInstallerAfterExit(string msiPath)
+    {
+        var pid = Environment.ProcessId;
+        var currentExe = Environment.ProcessPath ?? string.Empty;
+        var escapedMsi = msiPath.Replace("'", "''");
+        var escapedExe = currentExe.Replace("'", "''");
+
+        // Wait for LockscreenGif.exe to finish shutting down, then run msiexec.
+        // If UAC/setup is cancelled (exit codes 1223 or 1602), relaunch LockscreenGif.exe.
+        var script =
+            $"Wait-Process -Id {pid} -Timeout 60 -ErrorAction SilentlyContinue; "
+            + $"Start-Sleep -Milliseconds 300; "
+            + $"$p = Start-Process -FilePath 'msiexec.exe' -ArgumentList '/i', '{escapedMsi}' -Wait -PassThru; "
+            + $"if ($p -and ($p.ExitCode -eq 1223 -or $p.ExitCode -eq 1602) -and '{escapedExe}' -ne '') {{ Start-Process -FilePath '{escapedExe}' }}";
+
+        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+        System.Diagnostics.Process.Start(
+            new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "powershell.exe",
+                Arguments = $"-NoProfile -WindowStyle Hidden -EncodedCommand {encoded}",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            }
+        );
+        Logger.Info($"Detached installer launcher started for {msiPath}");
     }
 
     private void WhatsNew_Click(object sender, RoutedEventArgs e)
@@ -233,32 +503,33 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private static (string? Url, string? Name) ExtractPreferredDownloadAsset(System.Text.Json.JsonElement release)
+    private static (string? Url, string? Name, string? Digest, bool HasZipOnly) ExtractPreferredDownloadAsset(
+        System.Text.Json.JsonElement release
+    )
     {
-        string? zipUrl = null;
-        string? zipName = null;
+        bool hasZip = false;
         if (release.TryGetProperty("assets", out var assets) && assets.ValueKind == System.Text.Json.JsonValueKind.Array)
         {
             foreach (var asset in assets.EnumerateArray())
             {
                 var name = asset.TryGetProperty("name", out var n) ? n.GetString() : null;
                 var url = asset.TryGetProperty("browser_download_url", out var u) ? u.GetString() : null;
+                var digest = asset.TryGetProperty("digest", out var d) ? d.GetString() : null;
                 if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url))
                 {
                     continue;
                 }
                 if (name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
                 {
-                    return (url, name);
+                    return (url, name, digest, false);
                 }
-                if (zipUrl == null && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 {
-                    zipUrl = url;
-                    zipName = name;
+                    hasZip = true;
                 }
             }
         }
-        return (zipUrl, zipName);
+        return (null, null, null, hasZip);
     }
 
     private static string? ExtractReleaseVersion(System.Text.Json.JsonElement release, string? tagName)

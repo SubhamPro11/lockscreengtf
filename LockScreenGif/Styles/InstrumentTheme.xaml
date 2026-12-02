@@ -64,6 +64,12 @@
 
             <!-- Functional Status -->
             <SolidColorBrush x:Key="GlassStatusSuccessBrush" Color="#7FD99F" />
+            <SolidColorBrush x:Key="StatusSuccessIconBrush" Color="#7FD99F" />
+            <SolidColorBrush x:Key="ControlBorderBrush" Color="{StaticResource GlassHairlineColor}" />
+            <SolidColorBrush x:Key="NavSelectedBackground" Color="{StaticResource GlassSecondaryContainerColor}" />
+            <SolidColorBrush x:Key="NavSelectedForeground" Color="{StaticResource GlassOnSecondaryContainerColor}" />
+            <SolidColorBrush x:Key="NavInactiveForeground" Color="{StaticResource GlassTextSecondaryColor}" />
+            <SolidColorBrush x:Key="StepUpcomingForeground" Color="#9E8A87" />
             <SolidColorBrush x:Key="GlassStatusWarningBrush" Color="#FFB951" />
             <SolidColorBrush x:Key="GlassStatusAlertBrush" Color="#FF897D" />
             <SolidColorBrush x:Key="GlassDestructiveButtonBrush" Color="#FF897D" />
@@ -233,6 +239,12 @@
 
             <!-- Functional Status -->
             <SolidColorBrush x:Key="GlassStatusSuccessBrush" Color="#7FD99F" />
+            <SolidColorBrush x:Key="StatusSuccessIconBrush" Color="#7FD99F" />
+            <SolidColorBrush x:Key="ControlBorderBrush" Color="{StaticResource GlassHairlineColor}" />
+            <SolidColorBrush x:Key="NavSelectedBackground" Color="{StaticResource GlassSecondaryContainerColor}" />
+            <SolidColorBrush x:Key="NavSelectedForeground" Color="{StaticResource GlassOnSecondaryContainerColor}" />
+            <SolidColorBrush x:Key="NavInactiveForeground" Color="{StaticResource GlassTextSecondaryColor}" />
+            <SolidColorBrush x:Key="StepUpcomingForeground" Color="#9E8A87" />
             <SolidColorBrush x:Key="GlassStatusWarningBrush" Color="#FFB951" />
             <SolidColorBrush x:Key="GlassStatusAlertBrush" Color="#FF897D" />
             <SolidColorBrush x:Key="GlassDestructiveButtonBrush" Color="#FF897D" />
@@ -354,7 +366,12 @@
             <SolidColorBrush x:Key="GlassHairlineBrush" Color="{StaticResource GlassHairlineColor}" />
             <SolidColorBrush x:Key="GlassStageSurfaceBrush" Color="#F7EEEC" />
             <SolidColorBrush x:Key="GlassTrayFillBrush" Color="#E6FFFFFF" />
-            <SolidColorBrush x:Key="GlassTrayBorderBrush" Color="#26000000" />
+            <SolidColorBrush x:Key="GlassTrayBorderBrush" Color="#8C726E" />
+            <SolidColorBrush x:Key="ControlBorderBrush" Color="#8C726E" />
+            <SolidColorBrush x:Key="NavSelectedBackground" Color="#FFDAD5" />
+            <SolidColorBrush x:Key="NavSelectedForeground" Color="#2C1512" />
+            <SolidColorBrush x:Key="NavInactiveForeground" Color="#433533" />
+            <SolidColorBrush x:Key="StepUpcomingForeground" Color="#6E5D5B" />
 
             <Color x:Key="GlassPrimaryColor">#904A42</Color>
             <Color x:Key="GlassOnPrimaryColor">#FFFFFF</Color>
@@ -380,7 +397,7 @@
 
             <Color x:Key="GlassTextPrimaryColor">#221918</Color>
             <Color x:Key="GlassTextSecondaryColor">#534341</Color>
-            <Color x:Key="GlassTextTertiaryColor">#857371</Color>
+            <Color x:Key="GlassTextTertiaryColor">#6E5D5B</Color>
 
             <SolidColorBrush x:Key="GlassTextPrimaryBrush" Color="{StaticResource GlassTextPrimaryColor}" />
             <SolidColorBrush x:Key="GlassTextSecondaryBrush" Color="{StaticResource GlassTextSecondaryColor}" />
@@ -396,6 +413,7 @@
             <SolidColorBrush x:Key="GlassEmberHoverBrush" Color="{StaticResource GlassEmberHoverColor}" />
 
             <SolidColorBrush x:Key="GlassStatusSuccessBrush" Color="#1E8E4D" />
+            <SolidColorBrush x:Key="StatusSuccessIconBrush" Color="#146C38" />
             <SolidColorBrush x:Key="GlassStatusWarningBrush" Color="#B57E12" />
             <SolidColorBrush x:Key="GlassStatusAlertBrush" Color="#BA1A1A" />
             <SolidColorBrush x:Key="GlassDestructiveButtonBrush" Color="#BA1A1A" />
@@ -487,8 +505,8 @@
             <SolidColorBrush x:Key="GlassBtnSecondaryFgBrush" Color="#2C1512" />
             <SolidColorBrush x:Key="GlassBtnSecondaryHoverBgBrush" Color="#EADAD6" />
             <SolidColorBrush x:Key="GlassBtnSecondaryPressedBgBrush" Color="#DFC8C3" />
-            <SolidColorBrush x:Key="GlassBtnSecondaryBorderBrush" Color="#33904A42" />
-            <SolidColorBrush x:Key="GlassBtnSecondaryHoverBorderBrush" Color="#66904A42" />
+            <SolidColorBrush x:Key="GlassBtnSecondaryBorderBrush" Color="#8C726E" />
+            <SolidColorBrush x:Key="GlassBtnSecondaryHoverBorderBrush" Color="#72332C" />
             <SolidColorBrush x:Key="GlassBtnSecondaryHighlightBrush" Color="#80FFFFFF" />
             <SolidColorBrush x:Key="GlassBtnSecondaryHighlightHoverBrush" Color="#B3FFFFFF" />
 
@@ -533,6 +551,12 @@
             <SolidColorBrush x:Key="GlassEmberPressedBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="GlassEmberHoverBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="GlassStatusSuccessBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="StatusSuccessIconBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="ControlBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="NavSelectedBackground" Color="{ThemeResource SystemColorHighlightColor}" />
+            <SolidColorBrush x:Key="NavSelectedForeground" Color="{ThemeResource SystemColorHighlightTextColor}" />
+            <SolidColorBrush x:Key="NavInactiveForeground" Color="{ThemeResource SystemColorWindowTextColor}" />
+            <SolidColorBrush x:Key="StepUpcomingForeground" Color="{ThemeResource SystemColorWindowTextColor}" />
             <SolidColorBrush x:Key="GlassStatusWarningBrush" Color="{ThemeResource SystemColorHighlightColor}" />
             <SolidColorBrush x:Key="GlassStatusAlertBrush" Color="{ThemeResource SystemColorHotlightColor}" />
             <SolidColorBrush x:Key="GlassDestructiveButtonBrush" Color="{ThemeResource SystemColorHotlightColor}" />
@@ -1328,7 +1352,52 @@
     </Style>
     <Style x:Key="DestructiveButtonStyle" TargetType="Button" BasedOn="{StaticResource GlassDestructiveButtonStyle}" />
 
+    <ControlTemplate x:Key="StepperButtonTemplate" TargetType="Button">
+        <Grid x:Name="RootGrid" Background="Transparent">
+            <Border x:Name="OuterBorder"
+                    Background="{ThemeResource GlassBtnSecondaryBgBrush}"
+                    BorderBrush="{ThemeResource ControlBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{TemplateBinding CornerRadius}">
+                <ContentPresenter x:Name="ContentPresenter"
+                                  Content="{TemplateBinding Content}"
+                                  ContentTemplate="{TemplateBinding ContentTemplate}"
+                                  Padding="{TemplateBinding Padding}"
+                                  HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                  VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                  Foreground="{TemplateBinding Foreground}"
+                                  FontWeight="{TemplateBinding FontWeight}"
+                                  FontSize="{TemplateBinding FontSize}"
+                                  AutomationProperties.AccessibilityView="Raw" />
+            </Border>
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="PointerOver">
+                        <VisualState.Setters>
+                            <Setter Target="OuterBorder.Background" Value="{ThemeResource GlassBtnSecondaryHoverBgBrush}" />
+                            <Setter Target="OuterBorder.BorderBrush" Value="{ThemeResource GlassBtnSecondaryHoverBorderBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Target="OuterBorder.Background" Value="{ThemeResource GlassBtnSecondaryPressedBgBrush}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Disabled">
+                        <VisualState.Setters>
+                            <Setter Target="OuterBorder.Background" Value="{ThemeResource GlassButtonDisabledBackgroundBrush}" />
+                            <Setter Target="OuterBorder.BorderBrush" Value="{ThemeResource ControlBorderBrush}" />
+                            <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource StepUpcomingForeground}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+        </Grid>
+    </ControlTemplate>
+
     <Style x:Key="StepperButtonStyle" TargetType="Button" BasedOn="{StaticResource MaterialTonalButtonStyle}">
+        <Setter Property="Template" Value="{StaticResource StepperButtonTemplate}" />
         <Setter Property="CornerRadius" Value="16" />
         <Setter Property="Height" Value="32" />
         <Setter Property="Padding" Value="14,0" />
