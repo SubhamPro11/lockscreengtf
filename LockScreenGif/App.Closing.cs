@@ -1,6 +1,4 @@
 using LockscreenGif.Contracts.Services;
-using LockscreenGif.Features.DesktopWallpaper.Services;
-using LockscreenGif.Features.DesktopWallpaper.Services.System;
 using LockscreenGif.Services.Analytics;
 using LockscreenGif.Services.Diagnostics;
 using LockscreenGif.Services.Lockscreen;
@@ -14,6 +12,11 @@ namespace LockscreenGif;
 public partial class App
 {
     internal static bool IsSystemSessionEnding { get; set; }
+    internal Func<bool>? TryHideToTrayHandler { get; set; }
+    internal Func<Task<bool>>? PromptWaitOnLockscreenBusyHandler { get; set; }
+    internal Func<Task>? StopWallpaperOnExitHandler { get; set; }
+    internal Action? DisposeTrayHandler { get; set; }
+    internal Action<string>? LogTrayInfoHandler { get; set; }
     private bool _closePending;
     private bool _forceExit;
 
@@ -30,31 +33,16 @@ public partial class App
         {
             DisposeTrayService();
             StopAnalytics();
-            Exit();
+            MainWindow.Close();
         }
     }
 
     private void MainWindow_Closing(AppWindow sender, AppWindowClosingEventArgs args)
     {
-        if (!_forceExit && !IsSystemSessionEnding && WallpaperTrayService.GetCloseToTray())
+        if (!_forceExit && !IsSystemSessionEnding && TryHideToTrayHandler?.Invoke() == true)
         {
-            try
-            {
-                var tray = GetService<WallpaperTrayService>();
-                if (tray.EnsureTrayIcon())
-                {
-                    args.Cancel = true;
-                    MainWindow.AppWindow.Hide();
-                    Logger.Info("Tray: hidden to tray");
-                    tray.ShowMinimizeBalloonOnce();
-                    return;
-                }
-                Logger.Warn("Tray icon creation failed; falling back to normal exit.");
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn($"Tray hide failed; falling back to normal exit: {ex.Message}");
-            }
+            args.Cancel = true;
+            return;
         }
 
         args.Cancel = true;
@@ -123,42 +111,30 @@ public partial class App
                     break;
                 }
 
-                WallpaperTrayService.RestoreMainWindow();
-                var xamlRoot = MainWindow.Content?.XamlRoot;
-                if (xamlRoot == null)
+                if (PromptWaitOnLockscreenBusyHandler == null)
                 {
-                    Logger.Warn("Tray: lockscreen operation timed out during shutdown with no XamlRoot; exiting anyway.");
+                    LogTrayInfoHandler?.Invoke("Tray: lockscreen operation timed out during shutdown; exiting anyway.");
                     break;
                 }
 
-                var prompt = new ContentDialog
+                var shouldWait = await PromptWaitOnLockscreenBusyHandler();
+                if (!shouldWait)
                 {
-                    XamlRoot = xamlRoot,
-                    Title = "Lockscreen operation in progress",
-                    Content = "A lockscreen operation is still running. Wait or exit anyway?",
-                    PrimaryButtonText = "Wait",
-                    SecondaryButtonText = "Exit anyway",
-                    DefaultButton = ContentDialogButton.Primary,
-                };
-                var result = await prompt.ShowAsync();
-                if (result != ContentDialogResult.Primary)
-                {
-                    Logger.Warn("Tray: user chose to exit while lockscreen operation was still running.");
+                    LogTrayInfoHandler?.Invoke("Tray: user chose to exit while lockscreen operation was still running.");
                     break;
                 }
             }
 
             try
             {
-                var engineService = GetService<IWallpaperEngineService>();
-                if (!engineService.PerformanceMonitor.Rules.KeepRunningOnAppClose)
+                if (StopWallpaperOnExitHandler != null)
                 {
-                    await engineService.StopAsync();
+                    await StopWallpaperOnExitHandler();
                 }
             }
             catch (Exception ex)
             {
-                Logger.Warn($"Error stopping wallpaper engine during shutdown: {ex.Message}");
+                Logger.Error("Error stopping wallpaper engine during shutdown", ex);
             }
         }
         finally
@@ -166,17 +142,17 @@ public partial class App
             DisposeTrayService();
             StopAnalytics();
             GetService<WindowsSessionMonitor>().Dispose();
-            Logger.Info("Tray: exit completed");
+            LogTrayInfoHandler?.Invoke("Tray: exit completed");
             MainWindow.AppWindow.Closing -= MainWindow_Closing;
             MainWindow.Close();
         }
     }
 
-    private static void DisposeTrayService()
+    private void DisposeTrayService()
     {
         try
         {
-            GetService<WallpaperTrayService>().Dispose();
+            DisposeTrayHandler?.Invoke();
         }
         catch { }
     }

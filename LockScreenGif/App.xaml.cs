@@ -180,6 +180,57 @@ public partial class App : Application
             var trayService = GetService<LockscreenGif.Features.DesktopWallpaper.Services.System.WallpaperTrayService>();
             var trayReady = trayService.EnsureTrayIcon();
 
+            TryHideToTrayHandler = () =>
+            {
+                if (!LockscreenGif.Features.DesktopWallpaper.Services.System.WallpaperTrayService.GetCloseToTray())
+                {
+                    return false;
+                }
+                if (trayService.EnsureTrayIcon())
+                {
+                    MainWindow.AppWindow.Hide();
+                    Logger.Info("Tray: hidden to tray");
+                    trayService.ShowMinimizeBalloonOnce();
+                    return true;
+                }
+                Logger.Warn("Tray icon creation failed; falling back to normal exit.");
+                return false;
+            };
+
+            PromptWaitOnLockscreenBusyHandler = async () =>
+            {
+                LockscreenGif.Features.DesktopWallpaper.Services.System.WallpaperTrayService.RestoreMainWindow();
+                var xamlRoot = MainWindow.Content?.XamlRoot;
+                if (xamlRoot == null)
+                {
+                    return false;
+                }
+
+                var prompt = new Microsoft.UI.Xaml.Controls.ContentDialog
+                {
+                    XamlRoot = xamlRoot,
+                    Title = "Lockscreen operation in progress",
+                    Content = "A lockscreen operation is still running. Wait or exit anyway?",
+                    PrimaryButtonText = "Wait",
+                    SecondaryButtonText = "Exit anyway",
+                    DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Primary,
+                };
+                var result = await prompt.ShowAsync();
+                return result == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary;
+            };
+
+            StopWallpaperOnExitHandler = async () =>
+            {
+                var engineService = GetService<LockscreenGif.Features.DesktopWallpaper.Services.IWallpaperEngineService>();
+                if (!engineService.PerformanceMonitor.Rules.KeepRunningOnAppClose)
+                {
+                    await engineService.StopAsync();
+                }
+            };
+
+            DisposeTrayHandler = () => trayService.Dispose();
+            LogTrayInfoHandler = msg => Logger.Info(msg);
+
             if (Environment.GetCommandLineArgs().Any(a => string.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase)))
             {
                 if (trayReady)
