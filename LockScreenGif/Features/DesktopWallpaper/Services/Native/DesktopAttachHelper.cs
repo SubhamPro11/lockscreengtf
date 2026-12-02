@@ -364,7 +364,9 @@ internal static class DesktopAttachHelper
         }
 
         var order = new List<string>();
-        int hostIdx = -1, workerIdx = -1, defViewIdx = -1;
+        int hostIdx = -1,
+            workerIdx = -1,
+            defViewIdx = -1;
         nint child = 0;
         for (int idx = 0; idx < 32; idx++)
         {

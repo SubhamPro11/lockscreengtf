@@ -1189,8 +1189,7 @@ public static class WallpaperPlayerProcess
             {
                 var advancing = !_lastHeartbeatVideoTime.Equals(-1) && state.Value.CurrentTime > _lastHeartbeatVideoTime;
                 _lastHeartbeatVideoTime = state.Value.CurrentTime;
-                playbackSummary =
-                    $"videoPlaying={!state.Value.Paused} (t={state.Value.CurrentTime:F2}s, advancing={advancing})";
+                playbackSummary = $"videoPlaying={!state.Value.Paused} (t={state.Value.CurrentTime:F2}s, advancing={advancing})";
             }
             else
             {
