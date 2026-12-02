@@ -590,6 +590,19 @@
                             </StackPanel>
                         </Grid>
                         <InfoBar x:Name="UpdateStatusInfoBar" IsOpen="False" IsClosable="True" />
+                        <StackPanel x:Name="UpdateActionsPanel" Orientation="Horizontal" Spacing="12" Visibility="Collapsed">
+                            <Button x:Name="DownloadUpdateButton"
+                                    Content="Download update"
+                                    Click="DownloadUpdate_Click"
+                                    Style="{StaticResource MaterialFilledButtonStyle}"
+                                    Visibility="Collapsed"
+                                    AutomationProperties.Name="Download latest LockscreenGif update" />
+                            <Button x:Name="WhatsNewButton"
+                                    Content="What's new"
+                                    Click="WhatsNew_Click"
+                                    Style="{StaticResource MaterialTonalButtonStyle}"
+                                    AutomationProperties.Name="View release notes on GitHub" />
+                        </StackPanel>
 
                         <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" Margin="0,2,0,2" />
 

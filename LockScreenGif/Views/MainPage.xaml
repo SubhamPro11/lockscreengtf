@@ -31,7 +31,7 @@
         <!-- Vertical Progress Stepper Indicator Styles -->
         <Style x:Key="CurrentStepStyle" TargetType="Border">
             <Setter Property="Background" Value="{ThemeResource GlassSecondaryContainerBrush}" />
-            <Setter Property="CornerRadius" Value="999" />
+            <Setter Property="CornerRadius" Value="14" />
             <Setter Property="Padding" Value="14,5" />
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="UseLayoutRounding" Value="True" />
@@ -717,7 +717,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
-                                        <Border Width="24" Height="24" CornerRadius="999" Background="{ThemeResource GlassSubtleBrush}">
+                                        <Border Width="24" Height="24" CornerRadius="12" Background="{ThemeResource GlassSubtleBrush}">
                                             <FontIcon x:Name="PrerequisitesHeaderIcon" Glyph="&#xE73E;" FontSize="13" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{ThemeResource GlassStatusSuccessBrush}" />
                                         </Border>
                                         <TextBlock x:Name="PrerequisitesHeaderText" Grid.Column="1" Text="Checking Windows…" FontSize="13" FontWeight="SemiBold"

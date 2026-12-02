@@ -194,13 +194,13 @@
                                 <!-- Type & Status Badges -->
                                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                                     <Border Background="#22FFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1"
-                                            CornerRadius="999" Padding="12,4">
+                                            CornerRadius="12" Padding="12,4">
                                         <TextBlock Text="{x:Bind ViewModel.WallpaperTypeDescription, Mode=OneWay}"
                                                    FontFamily="{StaticResource GlassFontUi}" FontSize="11" FontWeight="SemiBold"
                                                    Foreground="#F5EDE5" />
                                     </Border>
                                     <Border Background="#38FFB4A8" BorderBrush="#55FFB4A8" BorderThickness="1"
-                                            CornerRadius="999" Padding="12,4">
+                                            CornerRadius="12" Padding="12,4">
                                         <TextBlock Text="{x:Bind ViewModel.StateBadgeText, Mode=OneWay}"
                                                    FontFamily="{StaticResource GlassFontMonospace}" FontSize="11" FontWeight="SemiBold"
                                                    Foreground="#FFDAD5" />
@@ -239,7 +239,7 @@
                     <Border Background="{ThemeResource GlassTrayFillBrush}"
                             BorderBrush="{ThemeResource GlassTrayBorderBrush}"
                             BorderThickness="1"
-                            CornerRadius="999"
+                            CornerRadius="31"
                             Padding="8"
                             HorizontalAlignment="Left">
                         <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
