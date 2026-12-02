@@ -350,6 +350,64 @@ internal static class DesktopAttachHelper
         LogAttach($"EnsureWorkerWZOrder: WorkerW=0x{target.WorkerWHwnd:X} -> HWND_BOTTOM ok={pushed}, lastError={err}");
     }
 
+    /// <summary>
+    /// Inspects Progman's child Z-order (top-to-bottom) and reports where hostHwnd sits
+    /// relative to SHELLDLL_DefView and WorkerW.
+    /// </summary>
+    public static string GetHostZOrderSummary(nint hostHwnd, out bool workerWAboveHost)
+    {
+        workerWAboveHost = false;
+        var progman = DesktopNativeMethods.FindWindow("Progman", null);
+        if (progman == 0)
+        {
+            return "Progman=0";
+        }
+
+        var order = new List<string>();
+        int hostIdx = -1, workerIdx = -1, defViewIdx = -1;
+        nint child = 0;
+        for (int idx = 0; idx < 32; idx++)
+        {
+            child = DesktopNativeMethods.FindWindowEx(progman, child, null, null);
+            if (child == 0)
+            {
+                break;
+            }
+            var sb = new StringBuilder(128);
+            DesktopNativeMethods.GetClassName(child, sb, sb.Capacity);
+            var cls = sb.ToString();
+            if (child == hostHwnd)
+            {
+                hostIdx = idx;
+                order.Add($"[{idx}:Host(0x{child:X})]");
+            }
+            else if (cls == "SHELLDLL_DefView")
+            {
+                defViewIdx = idx;
+                order.Add($"[{idx}:DefView(0x{child:X})]");
+            }
+            else if (cls == "WorkerW")
+            {
+                if (workerIdx < 0)
+                {
+                    workerIdx = idx;
+                }
+                order.Add($"[{idx}:WorkerW(0x{child:X})]");
+            }
+            else
+            {
+                order.Add($"[{idx}:{cls}(0x{child:X})]");
+            }
+        }
+
+        if (hostIdx >= 0 && workerIdx >= 0 && workerIdx < hostIdx)
+        {
+            workerWAboveHost = true;
+        }
+
+        return $"hostIdx={hostIdx}, defViewIdx={defViewIdx}, workerWIdx={workerIdx}, children=[{string.Join(", ", order)}]";
+    }
+
     public static bool IsRaisedDesktopActive()
     {
         var progman = DesktopNativeMethods.FindWindow("Progman", null);

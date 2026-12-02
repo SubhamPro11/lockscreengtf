@@ -44,7 +44,13 @@ public static class WallpaperPlayerProcess
     private static bool _isPaused;
     private static bool _isAutoPaused;
     private static bool _preferMpv;
-    private static bool _mpvRestartAttempted;
+    private static readonly Queue<DateTime> _mpvRestartTimestamps = new();
+    private static int _webViewCrashCount;
+    private static DateTime _lastWebViewCrashUtc = DateTime.MinValue;
+    private static DesktopAttachTarget? _lastAttachTarget;
+    private static System.Threading.Timer? _heartbeatTimer;
+    private static double _lastHeartbeatVideoTime = -1;
+    private static string _exitReason = "normal_shutdown";
     private static bool _keepRunningOnClose;
     private static bool _isSessionLocked;
     private static bool _isDisplayOff;
@@ -255,6 +261,14 @@ public static class WallpaperPlayerProcess
                 _ = MonitorParentProcessAsync(_parentPid);
             }
 
+            // 60-second heartbeat for Z-order, visibility, and playback liveness
+            _heartbeatTimer = new System.Threading.Timer(
+                _ => _syncContext?.Post(async _ => await LogHeartbeatAsync(), null),
+                null,
+                TimeSpan.FromSeconds(60),
+                TimeSpan.FromSeconds(60)
+            );
+
             // If an initial media path was supplied in args, post load immediately to the STA thread
             if (!string.IsNullOrWhiteSpace(_mediaPath))
             {
@@ -272,11 +286,16 @@ public static class WallpaperPlayerProcess
         }
         catch (Exception ex)
         {
+            _exitReason = $"unhandled_exception:{ex.GetType().Name}";
+            DesktopAttachHelper.LogAttach($"Player unhandled exception: {ex}");
             Console.WriteLine($"ERROR FATAL: {ex.Message}");
             Console.Out.Flush();
         }
         finally
         {
+            _heartbeatTimer?.Dispose();
+            _heartbeatTimer = null;
+            DesktopAttachHelper.LogAttach($"Player exiting: reason={_exitReason}");
             Cleanup();
         }
     }
@@ -428,6 +447,7 @@ public static class WallpaperPlayerProcess
                 Console.Out.Flush();
                 return;
             }
+            _lastAttachTarget = hostTarget;
 
             // Tear down existing renderers
             await CleanRenderersAsync();
@@ -494,11 +514,41 @@ public static class WallpaperPlayerProcess
                     return hostWin.AttachToDesktop(hostTarget, monitor.Left, monitor.Top, monitor.Width, monitor.Height);
                 }
 
+                async Task<bool> AttachHostWindowWithRetryAsync()
+                {
+                    int[] delaysMs = [0, 800, 1600];
+                    for (var attempt = 0; attempt < delaysMs.Length; attempt++)
+                    {
+                        if (delaysMs[attempt] > 0)
+                        {
+                            await Task.Delay(delaysMs[attempt]);
+                            var refreshed = DesktopAttachHelper.FindDesktopHost();
+                            if (refreshed != null && refreshed.ParentHwnd != 0)
+                            {
+                                hostTarget = refreshed;
+                                _lastAttachTarget = refreshed;
+                            }
+                        }
+
+                        if (AttachHostWindow())
+                        {
+                            if (attempt > 0)
+                            {
+                                DesktopAttachHelper.LogAttach($"AttachHostWindow succeeded on retry attempt {attempt + 1}");
+                            }
+                            return true;
+                        }
+
+                        DesktopAttachHelper.LogAttach($"AttachHostWindow failed (attempt {attempt + 1}/{delaysMs.Length})");
+                    }
+                    return false;
+                }
+
                 var useMpv = WallpaperEngineSelector.ShouldUseMpv(path, _preferMpv, webViewFailed: false);
                 IWallpaperRenderer renderer;
                 if (useMpv)
                 {
-                    if (!AttachHostWindow())
+                    if (!await AttachHostWindowWithRetryAsync())
                     {
                         await CleanRenderersAsync();
                         CleanHostWindows();
@@ -515,6 +565,7 @@ public static class WallpaperPlayerProcess
                     {
                         // Initialize and load WebView2 on the top-level HWND BEFORE cross-process SetParent(Progman).
                         var webRenderer = new WebView2WallpaperRenderer();
+                        webRenderer.ProcessFailed += OnWebView2ProcessFailed;
                         await webRenderer.InitializeAsync(hostWin.Hwnd, 0, 0, width, height);
                         await webRenderer.LoadAsync(item);
                         await webRenderer.SetFitModeAsync(_fitMode);
@@ -523,7 +574,7 @@ public static class WallpaperPlayerProcess
                         await webRenderer.SetPlaybackRateAsync(_playbackSpeed);
                         DesktopAttachHelper.LogAttach("WebView2 init completed before attach");
 
-                        if (!AttachHostWindow())
+                        if (!await AttachHostWindowWithRetryAsync())
                         {
                             await webRenderer.DisposeAsync();
                             await CleanRenderersAsync();
@@ -602,7 +653,8 @@ public static class WallpaperPlayerProcess
         switch (verb)
         {
             case "LOAD":
-                _mpvRestartAttempted = false;
+                _mpvRestartTimestamps.Clear();
+                _webViewCrashCount = 0;
                 await LoadMediaAsync(arg);
                 await responseWriter.WriteLineAsync("OK LOAD");
                 break;
@@ -720,7 +772,7 @@ public static class WallpaperPlayerProcess
             case "CLOSE":
                 await responseWriter.WriteLineAsync("OK CLOSE");
                 await responseWriter.FlushAsync();
-                RequestExit();
+                RequestExit("pipe_close");
                 break;
 
             default:
@@ -831,7 +883,7 @@ public static class WallpaperPlayerProcess
         if (!_isExiting && !_keepRunningOnClose)
         {
             DesktopAttachHelper.LogAttach($"Parent process {parentPid} exited unexpectedly; restoring desktop and exiting player.");
-            RequestExit();
+            RequestExit("parent_exit");
         }
     }
 
@@ -877,7 +929,8 @@ public static class WallpaperPlayerProcess
         if (!_isExiting && _watchedWorkerWHwnd != 0 && hwnd == _watchedWorkerWHwnd)
         {
             DesktopAttachHelper.LogAttach($"Watched WorkerW=0x{hwnd:X} destroyed; re-attaching wallpaper.");
-            ReattachOrReloadOnDesktop(150);
+            EnsureCurrentHostZOrder("workerw_destroyed");
+            ReattachOrReloadOnDesktop(150, "workerw_destroyed");
         }
     }
 
@@ -1100,8 +1153,105 @@ public static class WallpaperPlayerProcess
         return pid;
     }
 
-    private static void ReattachOrReloadOnDesktop(int delayMs)
+    private static void EnsureCurrentHostZOrder(string reason)
     {
+        if (_isExiting)
+        {
+            return;
+        }
+
+        var target = _lastAttachTarget ?? DesktopAttachHelper.FindDesktopHost();
+        if (target != null)
+        {
+            _lastAttachTarget = target;
+            DesktopAttachHelper.EnsureWorkerWZOrder(target);
+            DesktopAttachHelper.LogAttach($"Z-order refreshed: reason={reason}, workerW=0x{target.WorkerWHwnd:X}");
+        }
+    }
+
+    private static async Task LogHeartbeatAsync()
+    {
+        if (_isExiting || !_isPlaying || _hostWindows.Count == 0)
+        {
+            return;
+        }
+
+        var hostWin = _hostWindows[0];
+        var visible = hostWin.Hwnd != 0 && DesktopNativeMethods.IsWindowVisible(hostWin.Hwnd);
+        var zOrder = DesktopAttachHelper.GetHostZOrderSummary(hostWin.Hwnd, out var workerWAboveHost);
+
+        string playbackSummary = "renderer=non-web";
+        var webRenderer = _renderers.OfType<WebView2WallpaperRenderer>().FirstOrDefault();
+        if (webRenderer != null)
+        {
+            var state = await webRenderer.GetVideoHeartbeatStateAsync();
+            if (state.HasValue)
+            {
+                var advancing = !_lastHeartbeatVideoTime.Equals(-1) && state.Value.CurrentTime > _lastHeartbeatVideoTime;
+                _lastHeartbeatVideoTime = state.Value.CurrentTime;
+                playbackSummary =
+                    $"videoPlaying={!state.Value.Paused} (t={state.Value.CurrentTime:F2}s, advancing={advancing})";
+            }
+            else
+            {
+                playbackSummary = "videoState=unavailable";
+            }
+        }
+
+        DesktopAttachHelper.LogAttach($"Heartbeat: visible={visible}, {playbackSummary}, {zOrder}");
+        if (workerWAboveHost)
+        {
+            EnsureCurrentHostZOrder("heartbeat_zorder_drift");
+        }
+    }
+
+    private static void OnWebView2ProcessFailed(Microsoft.Web.WebView2.Core.CoreWebView2ProcessFailedEventArgs args)
+    {
+        if (_isExiting || string.IsNullOrWhiteSpace(_mediaPath))
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if ((now - _lastWebViewCrashUtc).TotalMinutes > 10)
+        {
+            _webViewCrashCount = 0;
+        }
+        _lastWebViewCrashUtc = now;
+        _webViewCrashCount++;
+
+        if (_webViewCrashCount > 3)
+        {
+            DesktopAttachHelper.LogAttach("WebView2 ProcessFailed exceeded max 3 retries in 10 minutes; giving up.");
+            return;
+        }
+
+        var delayMs = _webViewCrashCount switch
+        {
+            1 => 1000,
+            2 => 2000,
+            _ => 4000,
+        };
+        var attempt = _webViewCrashCount;
+        DesktopAttachHelper.LogAttach($"WebView2 crash recovery scheduled: attempt={attempt}/3, delayMs={delayMs}");
+
+        _syncContext?.Post(
+            async _ =>
+            {
+                await Task.Delay(delayMs);
+                if (!_isExiting && !string.IsNullOrWhiteSpace(_mediaPath))
+                {
+                    DesktopAttachHelper.LogAttach($"WebView2 crash recovery reloading media (attempt={attempt}/3)");
+                    await LoadMediaAsync(_mediaPath);
+                }
+            },
+            null
+        );
+    }
+
+    private static void ReattachOrReloadOnDesktop(int delayMs, string reason = "unspecified")
+    {
+        DesktopAttachHelper.LogAttach($"ReattachOrReloadOnDesktop queued: reason={reason}, delayMs={delayMs}");
         _syncContext?.Post(
             async _ =>
             {
@@ -1109,9 +1259,12 @@ public static class WallpaperPlayerProcess
                 {
                     await Task.Delay(delayMs);
                 }
-                if (!string.IsNullOrWhiteSpace(_mediaPath))
+                if (!_isExiting && !string.IsNullOrWhiteSpace(_mediaPath))
                 {
                     await LoadMediaAsync(_mediaPath);
+                    DesktopAttachHelper.LogAttach(
+                        $"ReattachOrReloadOnDesktop completed: reason={reason}, isPlaying={_isPlaying}, hostCount={_hostWindows.Count}"
+                    );
                 }
             },
             null
@@ -1152,7 +1305,8 @@ public static class WallpaperPlayerProcess
                 }
                 else
                 {
-                    ReattachOrReloadOnDesktop(1000);
+                    EnsureCurrentHostZOrder("taskbar_created");
+                    ReattachOrReloadOnDesktop(1000, "taskbar_created");
                 }
             }
             return 0;
@@ -1165,17 +1319,25 @@ public static class WallpaperPlayerProcess
             {
                 case DesktopNativeMethods.WTS_SESSION_LOCK:
                     _isSessionLocked = true;
+                    DesktopAttachHelper.LogAttach("Session event: WTS_SESSION_LOCK");
                     break;
                 case DesktopNativeMethods.WTS_SESSION_UNLOCK:
                     _isSessionLocked = false;
-                    ReattachOrReloadOnDesktop(300);
+                    DesktopAttachHelper.LogAttach("Session event: WTS_SESSION_UNLOCK");
+                    EnsureCurrentHostZOrder("session_unlock");
+                    ReattachOrReloadOnDesktop(300, "session_unlock");
                     break;
                 case DesktopNativeMethods.WTS_REMOTE_CONNECT:
                     _isRemoteSession = true;
+                    DesktopAttachHelper.LogAttach("Session event: WTS_REMOTE_CONNECT");
                     break;
                 case DesktopNativeMethods.WTS_REMOTE_DISCONNECT:
+                    _isRemoteSession = false;
+                    DesktopAttachHelper.LogAttach("Session event: WTS_REMOTE_DISCONNECT");
+                    break;
                 case DesktopNativeMethods.WTS_CONSOLE_CONNECT:
                     _isRemoteSession = false;
+                    DesktopAttachHelper.LogAttach("Session event: WTS_CONSOLE_CONNECT");
                     break;
             }
             EvaluatePerformanceRules();
@@ -1189,16 +1351,22 @@ public static class WallpaperPlayerProcess
             {
                 case DesktopNativeMethods.PBT_APMSUSPEND:
                     _isSuspended = true;
+                    DesktopAttachHelper.LogAttach("Power event: PBT_APMSUSPEND");
                     break;
                 case DesktopNativeMethods.PBT_APMRESUMEAUTOMATIC:
+                    _isSuspended = false;
+                    DesktopAttachHelper.LogAttach("Power event: PBT_APMRESUMEAUTOMATIC");
+                    break;
                 case DesktopNativeMethods.PBT_APMRESUMESUSPEND:
                     _isSuspended = false;
+                    DesktopAttachHelper.LogAttach("Power event: PBT_APMRESUMESUSPEND");
                     break;
                 case DesktopNativeMethods.PBT_POWERSETTINGCHANGE when lParam != 0:
                     var setting = Marshal.PtrToStructure<DesktopNativeMethods.POWERBROADCAST_SETTING>(lParam);
                     if (setting.PowerSetting == DesktopNativeMethods.GUID_CONSOLE_DISPLAY_STATE)
                     {
                         _isDisplayOff = setting.Data == 0;
+                        DesktopAttachHelper.LogAttach($"Power event: GUID_CONSOLE_DISPLAY_STATE displayOff={_isDisplayOff}");
                     }
                     break;
             }
@@ -1211,8 +1379,10 @@ public static class WallpaperPlayerProcess
             || msg == 0x02E0 /* WM_DPICHANGED */
         )
         {
-            // Display or DPI configuration changed: Re-place/refresh layout on the STA thread
-            ReattachOrReloadOnDesktop(500);
+            var evtName = msg == 0x007E ? "WM_DISPLAYCHANGE" : "WM_DPICHANGED";
+            DesktopAttachHelper.LogAttach($"Display/DPI event: {evtName}");
+            EnsureCurrentHostZOrder(evtName);
+            ReattachOrReloadOnDesktop(500, evtName);
             return 0;
         }
 
@@ -1228,11 +1398,12 @@ public static class WallpaperPlayerProcess
         }
     }
 
-    private static void RequestExit()
+    private static void RequestExit(string reason = "unknown")
     {
         lock (_stateLock)
         {
             _isExiting = true;
+            _exitReason = reason;
         }
 
         if (_msgThreadId != 0)
@@ -1271,15 +1442,32 @@ public static class WallpaperPlayerProcess
                     return;
                 }
 
-                if (!_mpvRestartAttempted && !string.IsNullOrWhiteSpace(_mediaPath))
+                var now = DateTime.UtcNow;
+                while (_mpvRestartTimestamps.Count > 0 && (now - _mpvRestartTimestamps.Peek()).TotalMinutes > 10)
                 {
-                    _mpvRestartAttempted = true;
-                    DesktopAttachHelper.LogAttach("mpv exited unexpectedly; restarting once.");
-                    await LoadMediaAsync(_mediaPath);
+                    _mpvRestartTimestamps.Dequeue();
+                }
+
+                if (_mpvRestartTimestamps.Count < 3 && !string.IsNullOrWhiteSpace(_mediaPath))
+                {
+                    _mpvRestartTimestamps.Enqueue(now);
+                    var attempt = _mpvRestartTimestamps.Count;
+                    var delayMs = attempt switch
+                    {
+                        1 => 1000,
+                        2 => 2000,
+                        _ => 4000,
+                    };
+                    DesktopAttachHelper.LogAttach($"mpv exited unexpectedly; restarting (attempt={attempt}/3, delayMs={delayMs}).");
+                    await Task.Delay(delayMs);
+                    if (!_isExiting && !string.IsNullOrWhiteSpace(_mediaPath))
+                    {
+                        await LoadMediaAsync(_mediaPath);
+                    }
                     return;
                 }
 
-                DesktopAttachHelper.LogAttach("mpv crashed after retry; restoring desktop wallpaper.");
+                DesktopAttachHelper.LogAttach("mpv crashed 3 times in 10 minutes; restoring desktop wallpaper.");
                 await CleanRenderersAsync();
                 CleanHostWindows();
                 DesktopAttachHelper.RestoreWallpaper(_originalWallpaperPath);
@@ -1318,6 +1506,7 @@ public static class WallpaperPlayerProcess
 
     private static void Cleanup()
     {
+        DesktopAttachHelper.LogAttach($"Player cleanup started: reason={_exitReason}");
         try
         {
             Windows.System.Power.PowerManager.EnergySaverStatusChanged -= OnPowerManagerChanged;

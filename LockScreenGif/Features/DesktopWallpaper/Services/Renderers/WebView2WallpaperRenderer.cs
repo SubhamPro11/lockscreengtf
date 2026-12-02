@@ -47,6 +47,7 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
 
     public bool IsPlaying => _isPlaying;
     public nint ContentHwnd => _hostHwnd;
+    public event Action<CoreWebView2ProcessFailedEventArgs>? ProcessFailed;
 
     [DllImport("CoreMessaging.dll", SetLastError = true)]
     private static extern int CreateDispatcherQueueController(WindowsDispatcherQueueOptions options, out nint dispatcherQueueController);
@@ -106,7 +107,28 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
         settings.AreDevToolsEnabled = false;
         settings.AreDefaultScriptDialogsEnabled = false;
         settings.AreBrowserAcceleratorKeysEnabled = false;
-        settings.IsWebMessageEnabled = false;
+        settings.IsWebMessageEnabled = true;
+
+        _controller.CoreWebView2.ProcessFailed += (_, args) =>
+        {
+            DesktopAttachHelper.LogAttach(
+                $"WebView2 ProcessFailed: kind={args.ProcessFailedKind}, reason={args.Reason}, exitCode={args.ExitCode}"
+            );
+            ProcessFailed?.Invoke(args);
+        };
+
+        _controller.CoreWebView2.WebMessageReceived += (_, args) =>
+        {
+            try
+            {
+                var msg = args.TryGetWebMessageAsString();
+                if (!string.IsNullOrWhiteSpace(msg))
+                {
+                    DesktopAttachHelper.LogAttach($"WebView2 video event: {msg}");
+                }
+            }
+            catch { }
+        };
 
         // Sandboxing: Prevent web wallpapers from opening popup windows or hijacking desktop focus
         _controller.CoreWebView2.NewWindowRequested += (s, args) => args.Handled = true;
@@ -252,9 +274,56 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
                       <video id="media" src="https://video.local/{{encodedFileName}}" autoplay {{isLoopAttr}} {{isMutedAttr}} playsinline></video>
                       <script>
                         const media = document.getElementById('media');
+                        window.__hostPaused = false;
+                        const loopEnabled = {{(item.Loop ? "true" : "false")}};
+                        let lastRecoveryMs = 0;
+                        function postVideoEvent(evt, detail) {
+                          try {
+                            if (window.chrome && window.chrome.webview) {
+                              window.chrome.webview.postMessage(detail ? (evt + ': ' + detail) : evt);
+                            }
+                          } catch (_) {}
+                        }
+                        function recoverPlayback(reason) {
+                          if (!media) return;
+                          const now = Date.now();
+                          if (now - lastRecoveryMs < 1500) return;
+                          lastRecoveryMs = now;
+                          const src = media.currentSrc || media.src;
+                          if (src) {
+                            media.src = src;
+                            media.load();
+                          }
+                          media.play().catch(function(e) { postVideoEvent('recovery_play_failed', reason + ' ' + e); });
+                        }
                         if (media) {
                           media.volume = {{volumeVal}};
                           media.playbackRate = {{speedVal}};
+                          media.addEventListener('error', function() {
+                            const code = media.error ? media.error.code : 'unknown';
+                            postVideoEvent('error', 'code=' + code);
+                            recoverPlayback('error');
+                          });
+                          media.addEventListener('stalled', function() {
+                            postVideoEvent('stalled', 'readyState=' + media.readyState);
+                            recoverPlayback('stalled');
+                          });
+                          media.addEventListener('waiting', function() {
+                            postVideoEvent('waiting', 'readyState=' + media.readyState);
+                          });
+                          media.addEventListener('ended', function() {
+                            postVideoEvent('ended', 'loop=' + loopEnabled);
+                            if (loopEnabled && !window.__hostPaused) {
+                              media.currentTime = 0;
+                              media.play().catch(function() {});
+                            }
+                          });
+                          media.addEventListener('pause', function() {
+                            if (!window.__hostPaused && loopEnabled && !media.ended) {
+                              postVideoEvent('unexpected_pause', 't=' + media.currentTime.toFixed(2));
+                              media.play().catch(function() {});
+                            }
+                          });
                           media.play().catch(function(e) { console.warn('Autoplay error:', e); });
                         }
 
@@ -268,8 +337,12 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
                           else if (mode === 'Stretch') media.style.objectFit = 'fill';
                           else media.style.objectFit = 'none';
                         };
-                        window.playMedia = function() { if (media && media.play) media.play().catch(function() {}); };
-                        window.pauseMedia = function() { if (media && media.pause) media.pause(); };
+                        window.playMedia = function() { window.__hostPaused = false; if (media && media.play) media.play().catch(function() {}); };
+                        window.pauseMedia = function() { window.__hostPaused = true; if (media && media.pause) media.pause(); };
+                        window.getPlaybackState = function() {
+                          if (!media) return null;
+                          return { currentTime: media.currentTime || 0, paused: !!media.paused };
+                        };
                       </script>
                     </body>
                     </html>
@@ -401,6 +474,34 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
                 // Best effort
             }
         }
+    }
+
+    public async Task<(double CurrentTime, bool Paused)?> GetVideoHeartbeatStateAsync()
+    {
+        if (_controller?.CoreWebView2 == null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var raw = await _controller.CoreWebView2.ExecuteScriptAsync("window.getPlaybackState ? window.getPlaybackState() : null");
+            if (string.IsNullOrWhiteSpace(raw) || raw == "null")
+            {
+                return null;
+            }
+
+            using var doc = global::System.Text.Json.JsonDocument.Parse(raw);
+            if (doc.RootElement.ValueKind == global::System.Text.Json.JsonValueKind.Object)
+            {
+                var t = doc.RootElement.TryGetProperty("currentTime", out var ct) ? ct.GetDouble() : 0.0;
+                var p = doc.RootElement.TryGetProperty("paused", out var ps) && ps.GetBoolean();
+                return (t, p);
+            }
+        }
+        catch { }
+
+        return null;
     }
 
     public Task PostWebMessageAsJsonAsync(string json)
