@@ -304,6 +304,8 @@ _Pvt_Extensions
 
 # Paket dependency manager
 .paket/paket.exe
+LockScreenGif/Wallpaper/mpv/*.exe
+LockScreenGif/Wallpaper/mpv/*.dll
 paket-files/
 
 # FAKE - F# Make

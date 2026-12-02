@@ -56,6 +56,24 @@ jobs:
             }
           }
 
+      - name: Download mpv runtime for desktop wallpaper
+        shell: pwsh
+        run: |
+          $rel = Invoke-RestMethod "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases/latest" -Headers @{ "User-Agent" = "LockscreenGif-CI" }
+          $asset = $rel.assets | Where-Object { $_.name -match "^mpv-x86_64-\d+.*\.7z$" -and $_.name -notmatch "v3" } | Select-Object -First 1
+          if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -match "^mpv-x86_64-.*\.7z$" } | Select-Object -First 1 }
+          $tmp = Join-Path $env:RUNNER_TEMP "mpv_dl"
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          $archive = Join-Path $tmp $asset.name
+          curl.exe -L -s -o $archive $asset.browser_download_url
+          $ext = Join-Path $tmp "extracted"
+          New-Item -ItemType Directory -Force -Path $ext | Out-Null
+          7z x $archive "-o$ext" -y | Out-Null
+          $dst = "LockScreenGif/Wallpaper/mpv"
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          Copy-Item (Join-Path $ext "mpv.exe") $dst -Force
+          Get-ChildItem $ext -Filter "*.dll" | Copy-Item -Destination $dst -Force
+
       - name: Publish the application
         working-directory: LockScreenGif
         env:
