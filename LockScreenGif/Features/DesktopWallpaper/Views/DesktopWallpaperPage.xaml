@@ -497,8 +497,22 @@
                             </Grid>
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Prefer mpv for videos" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.PreferMpvForVideos, Mode=TwoWay}" Style="{StaticResource GlassToggleSwitchStyle}" AutomationProperties.Name="Prefer mpv for videos" />
+                                <TextBlock Text="Video renderer" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <ComboBox Grid.Column="1" Width="170"
+                                          SelectedIndex="{x:Bind ViewModel.VideoRendererIndex, Mode=TwoWay}"
+                                          Style="{StaticResource GlassComboBoxStyle}"
+                                          AutomationProperties.Name="Video renderer">
+                                    <ComboBoxItem Content="mpv (recommended)" />
+                                    <ComboBoxItem Content="WebView2" />
+                                </ComboBox>
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Optimize 4K / high-FPS / HEVC / AV1" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="Creates a cached 1080p 30fps H.264 copy for lower GPU load." FontSize="11" Foreground="{ThemeResource GlassTextSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.OptimizeHighSpecVideosOnImport, Mode=TwoWay}" Style="{StaticResource GlassToggleSwitchStyle}" AutomationProperties.Name="Optimize high-spec videos on import" />
                             </Grid>
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>

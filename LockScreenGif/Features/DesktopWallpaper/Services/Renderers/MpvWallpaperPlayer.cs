@@ -58,7 +58,9 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
             _hostHwnd,
             fill: item.FitMode == WallpaperFitMode.Fill,
             audio: !item.IsMuted,
-            volume: (int)Math.Round(item.Volume * 100)
+            volume: (int)Math.Round(item.Volume * 100),
+            loop: item.Loop,
+            maxFps: 30
         );
         await SetPlaybackRateAsync(item.PlaybackSpeed);
     }
@@ -66,7 +68,16 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
     public Task SetBoundsAsync(int left, int top, int width, int height) => Task.CompletedTask;
 
     /// <summary>Starts playback inside <paramref name="hostHwnd"/> (your already-attached wallpaper host window).</summary>
-    public async Task StartAsync(string file, nint hostHwnd, bool fill, bool audio, int volume = 50, CancellationToken ct = default)
+    public async Task StartAsync(
+        string file,
+        nint hostHwnd,
+        bool fill,
+        bool audio,
+        int volume = 50,
+        bool loop = true,
+        int maxFps = 30,
+        CancellationToken ct = default
+    )
     {
         if (_process is not null)
         {
@@ -93,15 +104,28 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
 
         void Arg(string a) => psi.ArgumentList.Add(a);
 
+        var cappedFps = Math.Clamp(maxFps > 0 ? maxFps : 30, 15, 30);
+
         Arg("--no-config"); // ignore any user mpv.conf
         Arg($"--wid={hostHwnd.ToInt64()}"); // render inside our wallpaper window
         Arg(@"--input-ipc-server=\\.\pipe\" + _pipeName);
-        Arg("--loop-file=inf");
+        Arg(loop ? "--loop-file=inf" : "--loop-file=no");
         Arg("--keep-open=yes");
-        Arg("--hwdec=auto-safe"); // GPU decoding when safe
+        Arg("--hwdec=d3d11va,auto-safe");
+        Arg("--vo=gpu");
+        Arg("--gpu-api=d3d11");
+        Arg("--scale=bilinear");
+        Arg("--dscale=bilinear");
+        Arg("--cscale=bilinear");
+        Arg("--interpolation=no");
+        Arg("--deband=no");
+        Arg("--video-sync=audio");
+        Arg("--framedrop=vo");
+        Arg($"--vf=fps={cappedFps}");
         Arg("--no-terminal");
         Arg("--really-quiet");
-        Arg("--osc=no");
+        Arg("--no-osc");
+        Arg("--no-osd-bar");
         Arg("--osd-level=0");
         Arg("--no-input-default-bindings");
         Arg("--input-vo-keyboard=no");
@@ -119,11 +143,14 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
         }
         else
         {
+            Arg("--no-audio");
             Arg("--aid=no");
         }
 
         Arg("--");
         Arg(file);
+
+        Services.Native.DesktopAttachHelper.LogAttach($"mpv command line: \"{_mpvExe}\" {string.Join(" ", psi.ArgumentList)}");
 
         var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
         process.Exited += (_, _) =>
@@ -278,6 +305,55 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
         throw new TimeoutException("Timed out waiting for mpv to start.");
     }
 
+    public async Task<string> GetDiagnosticsSummaryAsync(CancellationToken ct = default)
+    {
+        var hwdec = await QueryPropertyAsync("hwdec-current", ct) ?? "unknown";
+        var fps = await QueryPropertyAsync("estimated-vf-fps", ct) ?? "?";
+        var dropped = await QueryPropertyAsync("dropped-frames", ct) ?? "0";
+        return $"hwdec={hwdec}, fps={fps}, dropped={dropped}";
+    }
+
+    private async Task<string?> QueryPropertyAsync(string property, CancellationToken ct)
+    {
+        var process = _process;
+        if (process is null || process.HasExited)
+        {
+            return null;
+        }
+
+        try
+        {
+            await using var pipe = new NamedPipeClientStream(".", _pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+            await pipe.ConnectAsync(500, ct);
+            var cmd = $"{{\"command\":[\"get_property\",\"{property}\"]}}\n";
+            await pipe.WriteAsync(Encoding.UTF8.GetBytes(cmd), ct);
+            await pipe.FlushAsync(ct);
+
+            using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, leaveOpen: true);
+            using var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            readCts.CancelAfter(500);
+            var line = await reader.ReadLineAsync(readCts.Token);
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                return null;
+            }
+
+            using var doc = global::System.Text.Json.JsonDocument.Parse(line);
+            if (doc.RootElement.TryGetProperty("data", out var data))
+            {
+                return data.ValueKind switch
+                {
+                    global::System.Text.Json.JsonValueKind.String => data.GetString(),
+                    global::System.Text.Json.JsonValueKind.Number => data.GetDouble().ToString("F1", CultureInfo.InvariantCulture),
+                    _ => data.ToString(),
+                };
+            }
+        }
+        catch { }
+
+        return null;
+    }
+
     private Task SendAsync(string json, CancellationToken ct = default)
     {
         var process = _process;
@@ -393,18 +469,48 @@ internal static class KillOnCloseJob
     private static extern bool AssignProcessToJobObject(nint job, nint process);
 }
 
-/// <summary>Picks which engine plays a file. WebView2 stays the default; mpv covers what it cannot.</summary>
+/// <summary>Picks which engine plays a file. mpv is the default for video files; WebView2 handles HTML/web wallpapers.</summary>
 public static class WallpaperEngineSelector
 {
     private static readonly HashSet<string> MpvOnlyExtensions = new(StringComparer.OrdinalIgnoreCase) { ".avi", ".wmv", ".flv" };
+    private static readonly HashSet<string> VideoExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".mp4",
+        ".mkv",
+        ".webm",
+        ".mov",
+        ".gif",
+        ".avi",
+        ".wmv",
+        ".flv",
+    };
 
     public static bool ShouldUseMpv(string file, bool preferMpv, bool webViewFailed, string? mpvExePath = null)
     {
         if (!MpvWallpaperPlayer.IsAvailable(mpvExePath))
         {
-            return false; // mpv not installed: keep current behavior
+            return false; // mpv not installed: keep WebView2 fallback
         }
 
-        return preferMpv || webViewFailed || MpvOnlyExtensions.Contains(Path.GetExtension(file));
+        if (
+            file.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || file.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return false;
+        }
+
+        var ext = Path.GetExtension(file);
+        if (ext.Equals(".html", StringComparison.OrdinalIgnoreCase) || ext.Equals(".htm", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (MpvOnlyExtensions.Contains(ext))
+        {
+            return true;
+        }
+
+        return VideoExtensions.Contains(ext) && (preferMpv || webViewFailed);
     }
 }

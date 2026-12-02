@@ -119,6 +119,167 @@ public static class WallpaperMediaHelper
     }
 
     /// <summary>
+    /// If the source video is 4K (&gt;1080p), above 30 fps, or HEVC/AV1, creates a cached H.264 1080p 30 fps
+    /// copy in the wallpaper cache folder using the bundled FFmpeg. Never touches the original or lockscreen cache.
+    /// </summary>
+    public static async Task<string> OptimizeHighSpecVideoForWallpaperAsync(
+        string sourcePath,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (
+            string.IsNullOrWhiteSpace(sourcePath)
+            || sourcePath.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || sourcePath.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            || !File.Exists(sourcePath)
+        )
+        {
+            return sourcePath;
+        }
+
+        var ffmpegPath = FindFfmpegPath();
+        if (string.IsNullOrWhiteSpace(ffmpegPath))
+        {
+            return sourcePath;
+        }
+
+        var fileHash = ComputeFileHash(sourcePath);
+        Directory.CreateDirectory(CacheDirectory);
+        var cachedOptPath = Path.Combine(CacheDirectory, $"opt1080p30_{fileHash}.mp4");
+        if (File.Exists(cachedOptPath) && new FileInfo(cachedOptPath).Length > 0)
+        {
+            return cachedOptPath;
+        }
+
+        var needsOptimize = await NeedsHighSpecOptimizationAsync(ffmpegPath, sourcePath, cancellationToken);
+        if (!needsOptimize)
+        {
+            return sourcePath;
+        }
+
+        var jobDir = CreateJobDirectory();
+        var tempOut = Path.Combine(jobDir, $"opt1080p30_{fileHash}.mp4");
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = ffmpegPath,
+                Arguments =
+                    $"-y -i \"{sourcePath}\" -c:v libx264 -preset fast -crf 21 -pix_fmt yuv420p "
+                    + "-vf \"scale='min(1920,iw)':-2,fps=30\" -c:a aac -b:a 128k -movflags +faststart "
+                    + $"\"{tempOut}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+            };
+
+            using var proc = Process.Start(psi);
+            if (proc == null)
+            {
+                return sourcePath;
+            }
+
+            _ = proc.StandardError.ReadToEndAsync(cancellationToken);
+            await proc.WaitForExitAsync(cancellationToken);
+
+            if (proc.ExitCode == 0 && File.Exists(tempOut) && new FileInfo(tempOut).Length > 0)
+            {
+                File.Move(tempOut, cachedOptPath, overwrite: true);
+                Logger.Info($"Created optimized 1080p30 H.264 wallpaper cache copy: {cachedOptPath}");
+                return cachedOptPath;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Optional 1080p30 wallpaper optimization failed; using original: {ex.Message}");
+        }
+        finally
+        {
+            CleanupJobDirectory(jobDir);
+        }
+
+        return sourcePath;
+    }
+
+    private static async Task<bool> NeedsHighSpecOptimizationAsync(
+        string ffmpegPath,
+        string sourcePath,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = ffmpegPath,
+                Arguments = $"-hide_banner -i \"{sourcePath}\"",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+            };
+
+            using var proc = Process.Start(psi);
+            if (proc == null)
+            {
+                return false;
+            }
+
+            var stderr = await proc.StandardError.ReadToEndAsync(cancellationToken);
+            await proc.WaitForExitAsync(cancellationToken);
+
+            var streamLine = stderr
+                .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault(l => l.Contains("Video:", StringComparison.OrdinalIgnoreCase));
+            if (string.IsNullOrWhiteSpace(streamLine))
+            {
+                return false;
+            }
+
+            if (
+                streamLine.Contains("hevc", StringComparison.OrdinalIgnoreCase)
+                || streamLine.Contains("h265", StringComparison.OrdinalIgnoreCase)
+                || streamLine.Contains("av1", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                return true;
+            }
+
+            var resMatch = global::System.Text.RegularExpressions.Regex.Match(streamLine, @"(\d{3,5})x(\d{3,5})");
+            if (
+                resMatch.Success
+                && int.TryParse(resMatch.Groups[1].Value, out var w)
+                && int.TryParse(resMatch.Groups[2].Value, out var h)
+                && (w > 1920 || h > 1080)
+            )
+            {
+                return true;
+            }
+
+            var fpsMatch = global::System.Text.RegularExpressions.Regex.Match(streamLine, @"(\d+(?:\.\d+)?)\s+fps");
+            if (
+                fpsMatch.Success
+                && double.TryParse(
+                    fpsMatch.Groups[1].Value,
+                    global::System.Globalization.NumberStyles.Float,
+                    global::System.Globalization.CultureInfo.InvariantCulture,
+                    out var fps
+                )
+                && fps > 30.5
+            )
+            {
+                return true;
+            }
+        }
+        catch { }
+
+        return false;
+    }
+
+    /// <summary>
     /// Copies a local source file into %LocalAppData%\LockscreenGif\wallpaper-cache using read-only
     /// shared access so the user's original file is never locked during rendering or FFmpeg processing.
     /// </summary>

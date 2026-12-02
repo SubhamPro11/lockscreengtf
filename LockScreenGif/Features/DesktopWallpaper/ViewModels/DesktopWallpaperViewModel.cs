@@ -457,6 +457,26 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
             {
                 _engineService.PerformanceMonitor.Rules.PreferMpvForVideos = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(VideoRendererIndex));
+            }
+        }
+    }
+
+    public int VideoRendererIndex
+    {
+        get => PreferMpvForVideos ? 0 : 1;
+        set => PreferMpvForVideos = value == 0;
+    }
+
+    public bool OptimizeHighSpecVideosOnImport
+    {
+        get => _engineService.PerformanceMonitor.Rules.OptimizeHighSpecVideosOnImport;
+        set
+        {
+            if (_engineService.PerformanceMonitor.Rules.OptimizeHighSpecVideosOnImport != value)
+            {
+                _engineService.PerformanceMonitor.Rules.OptimizeHighSpecVideosOnImport = value;
+                OnPropertyChanged();
             }
         }
     }

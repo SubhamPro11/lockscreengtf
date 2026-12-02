@@ -43,7 +43,7 @@ public static class WallpaperPlayerProcess
     private static bool _isPlaying;
     private static bool _isPaused;
     private static bool _isAutoPaused;
-    private static bool _preferMpv;
+    private static bool _preferMpv = true;
     private static readonly Queue<DateTime> _mpvRestartTimestamps = new();
     private static int _webViewCrashCount;
     private static DateTime _lastWebViewCrashUtc = DateTime.MinValue;
@@ -557,7 +557,30 @@ public static class WallpaperPlayerProcess
                         Console.Out.Flush();
                         return;
                     }
-                    renderer = await CreateAndStartMpvRendererAsync(hostWin.Hwnd, item);
+                    try
+                    {
+                        var mpvRenderer = await CreateAndStartMpvRendererAsync(hostWin.Hwnd, item);
+                        DesktopAttachHelper.LogAttach("Renderer selected: mpv");
+                        var mpvDiag = await mpvRenderer.GetDiagnosticsSummaryAsync();
+                        DesktopAttachHelper.LogAttach($"mpv startup diagnostics: {mpvDiag}");
+                        renderer = mpvRenderer;
+                    }
+                    catch (Exception mpvEx)
+                    {
+                        DesktopAttachHelper.LogAttach($"mpv failed to start ({mpvEx.Message}); falling back to WebView2.");
+                        var webRenderer = new WebView2WallpaperRenderer();
+                        webRenderer.ProcessFailed += OnWebView2ProcessFailed;
+                        await webRenderer.InitializeAsync(hostWin.Hwnd, 0, 0, width, height);
+                        await webRenderer.LoadAsync(item);
+                        await webRenderer.SetFitModeAsync(_fitMode);
+                        await webRenderer.SetVolumeAsync(_volume);
+                        await webRenderer.SetMutedAsync(_isMuted);
+                        await webRenderer.SetPlaybackRateAsync(_playbackSpeed);
+                        DesktopNativeMethods.GetClientRect(hostWin.Hwnd, out var fallbackRc);
+                        await webRenderer.SetBoundsAsync(0, 0, fallbackRc.Right - fallbackRc.Left, fallbackRc.Bottom - fallbackRc.Top);
+                        DesktopAttachHelper.LogAttach("Renderer selected: WebView2 (fallback from mpv)");
+                        renderer = webRenderer;
+                    }
                 }
                 else
                 {
@@ -592,6 +615,7 @@ public static class WallpaperPlayerProcess
                             postAttachRc.Right - postAttachRc.Left,
                             postAttachRc.Bottom - postAttachRc.Top
                         );
+                        DesktopAttachHelper.LogAttach("Renderer selected: WebView2");
                         renderer = webRenderer;
                     }
                     catch (Exception webEx) when (WallpaperEngineSelector.ShouldUseMpv(path, _preferMpv, webViewFailed: true))
@@ -1181,8 +1205,14 @@ public static class WallpaperPlayerProcess
         var zOrder = DesktopAttachHelper.GetHostZOrderSummary(hostWin.Hwnd, out var workerWAboveHost);
 
         string playbackSummary = "renderer=non-web";
+        var mpvRenderer = _renderers.OfType<MpvWallpaperPlayer>().FirstOrDefault();
         var webRenderer = _renderers.OfType<WebView2WallpaperRenderer>().FirstOrDefault();
-        if (webRenderer != null)
+        if (mpvRenderer != null)
+        {
+            var mpvDiag = await mpvRenderer.GetDiagnosticsSummaryAsync();
+            playbackSummary = $"renderer=mpv, playing={mpvRenderer.IsPlaying}, {mpvDiag}";
+        }
+        else if (webRenderer != null)
         {
             var state = await webRenderer.GetVideoHeartbeatStateAsync();
             if (state.HasValue)
