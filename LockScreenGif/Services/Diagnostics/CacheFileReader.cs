@@ -35,6 +35,12 @@ internal static class CacheFileReader
                 && after.LastWriteTimeUtc == written
                 && after.CreationTimeUtc == created
                 && stream.Length == length;
+            var headerSlice = header.AsSpan(0, count);
+            var sig6 = headerSlice.Length >= 6 ? headerSlice[..6] : headerSlice;
+            var asciiSig =
+                sig6.Length == 6 && sig6.ToArray().All(b => b is >= 32 and <= 126)
+                    ? Encoding.ASCII.GetString(sig6)
+                    : Convert.ToHexString(sig6);
             result = new CacheFileEvidence
             {
                 Path = path,
@@ -42,7 +48,9 @@ internal static class CacheFileReader
                 LastWriteUtc = written,
                 CreationUtc = created,
                 Sha256 = hash,
-                Format = Format(header.AsSpan(0, count)),
+                Format = Format(headerSlice),
+                HeaderSignature = asciiSig,
+                StartsWithGif89a = string.Equals(asciiSig, "GIF89a", StringComparison.Ordinal),
                 Stable = stable,
                 HashSource = attempt == 0 ? "Full read" : "Full read after retry",
                 HashReadAt = DateTimeOffset.UtcNow,

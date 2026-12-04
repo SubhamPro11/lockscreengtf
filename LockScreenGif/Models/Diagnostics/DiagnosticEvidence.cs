@@ -49,6 +49,8 @@ public sealed class CacheFileEvidence
     public DateTime CreationUtc { get; set; }
     public string? Sha256 { get; set; }
     public string Format { get; set; } = "Unknown";
+    public string HeaderSignature { get; set; } = "";
+    public bool StartsWithGif89a { get; set; }
     public bool Stable { get; set; }
     public string? Error { get; set; }
     public string HashSource { get; set; } = "Not read";

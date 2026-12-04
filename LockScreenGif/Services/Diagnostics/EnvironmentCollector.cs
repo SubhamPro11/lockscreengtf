@@ -47,6 +47,26 @@ public static class EnvironmentCollector
         Capture("OS edition", () => ReadRegistry(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "EditionID"));
         Capture("OS release", () => ReadRegistry(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "DisplayVersion"));
         Capture(
+            "OS build >= 26100",
+            () =>
+                int.TryParse(
+                    ReadRegistry(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber"),
+                    out var build
+                )
+                    ? (build >= 26100 ? "Yes" : "No")
+                    : "Unknown"
+        );
+        Capture(
+            "OS build >= 26200",
+            () =>
+                int.TryParse(
+                    ReadRegistry(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber"),
+                    out var build
+                )
+                    ? (build >= 26200 ? "Yes" : "No")
+                    : "Unknown"
+        );
+        Capture(
             "Windows Feature Experience Pack",
             () =>
             {
@@ -74,6 +94,8 @@ public static class EnvironmentCollector
             "Elevated administrator",
             () => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator).ToString()
         );
+        Capture("Account type (Administrator)", () => IsAdministratorAccount() ? "Yes" : "No");
+        Capture("Account type (Microsoft account)", () => IsMicrosoftAccount() ? "Yes" : "No");
         Capture("Session ID", () => Process.GetCurrentProcess().SessionId.ToString());
         Capture("Remote session", () => (GetSystemMetrics(0x1000) != 0).ToString());
         Capture("Animation effects", () => new Windows.UI.ViewManagement.UISettings().AnimationsEnabled.ToString());
@@ -81,6 +103,7 @@ public static class EnvironmentCollector
             DiagnosticWindowsImageFeature.EnvironmentKey,
             () => WindowsImageFeature.Describe(WindowsImageFeatureSettings.Current.Read())
         );
+        Capture("Feature 38943831", ReadFeature38943831Status);
         Capture("Energy saver", () => Windows.System.Power.PowerManager.EnergySaverStatus.ToString());
         Capture("Power supply", () => Windows.System.Power.PowerManager.PowerSupplyStatus.ToString());
         Capture("Lock screen mode (heuristic)", ReadMode);
@@ -132,8 +155,84 @@ public static class EnvironmentCollector
                 return "One immediate file readable; session snapshots report per-file access.";
             }
         );
+        Capture("LockScreen_* cache folder inventory", () => ReadCacheFolderInventory(cacheDirectory));
         data["Cache write capability"] = "Not tested during read-only inspection; actual apply operations report their outcomes.";
         return data;
+    }
+
+    private static string ReadFeature38943831Status()
+    {
+        var state = WindowsImageFeature.Read(WindowsImageFeature.DefaultFeatureId);
+        if (state.QueryStatus == 0 && state.QueryError is null && state.RuntimeState is 1 or 2)
+        {
+            var enabledText = state.RuntimeState == 1 ? "Disabled" : "Enabled";
+            var overrideText = state.OverrideExists == true ? $"Present (state={state.OverrideState})" : "Absent";
+            return $"Present ({enabledText}; override={overrideText})";
+        }
+
+        if (state.QueryStatus is int status && unchecked((uint)status) == 0xC0000225u)
+        {
+            return "Not found (STATUS_NOT_FOUND 0xC0000225)";
+        }
+
+        var statusText = state.QueryStatus is int q ? $"0x{unchecked((uint)q):X8}" : "null";
+        return $"Unknown (QueryStatus={statusText}, RuntimeState={state.RuntimeState?.ToString() ?? "null"}, Error={state.QueryError ?? "none"})";
+    }
+
+    private static bool IsAdministratorAccount()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+    }
+
+    private static bool IsMicrosoftAccount()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\IdentityCRL\UserExtendedProperties");
+            if (key != null && key.GetSubKeyNames().Length > 0)
+            {
+                return true;
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    private static string ReadCacheFolderInventory(string cacheDirectory)
+    {
+        if (!Directory.Exists(cacheDirectory))
+        {
+            return "0 folders (cache directory absent)";
+        }
+
+        var folders = Directory
+            .EnumerateDirectories(cacheDirectory, "LockScreen*", SearchOption.TopDirectoryOnly)
+            .Where(path => (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0)
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (folders.Length == 0)
+        {
+            return "0 LockScreen_* folders";
+        }
+
+        var parts = new List<string>(folders.Length);
+        for (var i = 0; i < folders.Length; i++)
+        {
+            var files = Directory
+                .EnumerateFiles(folders[i], "*", SearchOption.TopDirectoryOnly)
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .Select(path =>
+                {
+                    var fi = new FileInfo(path);
+                    return $"{fi.Name} ({fi.Length:N0} B)";
+                })
+                .ToArray();
+            parts.Add($"[Folder {i + 1}] {(files.Length == 0 ? "(empty)" : string.Join(", ", files))}");
+        }
+
+        return $"{folders.Length} folder(s): {string.Join("; ", parts)}";
     }
 
     private static string ReadRegistry(RegistryKey hive, string path, string name)
@@ -150,16 +249,16 @@ public static class EnvironmentCollector
             || !string.IsNullOrWhiteSpace(creative?.GetValue("CreativeJson") as string)
         )
         {
-            return "Spotlight suggested by Creative registry values; these may be stale.";
+            return "Spotlight (Creative registry values present)";
         }
 
         using var slideshow = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Lock Screen");
         if (slideshow?.GetValue("SlideshowEnabled") is int enabled && enabled != 0)
         {
-            return "Slideshow suggested by registry values; these may be stale.";
+            return "Slideshow (SlideshowEnabled != 0)";
         }
 
-        return "Unknown. No affirmative Spotlight or slideshow evidence; Picture mode is not confirmed.";
+        return "Picture (no Spotlight or Slideshow registry flags set)";
     }
 
     private static string ReadDisplays()

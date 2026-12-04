@@ -194,6 +194,41 @@ public static class DiagnosticReportWriter
             text.AppendLine($"- {pair.Key}: {pair.Value}");
         }
 
+        var afterApply = session.Snapshots.LastOrDefault(s => s.Reason == "AfterApply");
+        var afterUnlock = session.Snapshots.LastOrDefault(s => s.Reason == "AfterUnlock");
+        if (afterApply is not null || afterUnlock is not null)
+        {
+            text.AppendLine();
+            text.AppendLine("## Cache file signatures (AfterApply vs AfterUnlock)");
+            text.AppendLine();
+            if (afterApply is not null)
+            {
+                foreach (var file in afterApply.Files)
+                {
+                    text.AppendLine(
+                        $"- AfterApply `{file.Path}`: startsWithGIF89a={file.StartsWithGif89a}, sig={file.HeaderSignature}, size={file.Length:N0}, lastWriteUtc={file.LastWriteUtc:O}"
+                    );
+                }
+            }
+            if (afterUnlock is not null)
+            {
+                var applyMap = (afterApply?.Files ?? []).ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
+                foreach (var file in afterUnlock.Files)
+                {
+                    var rewritten =
+                        applyMap.TryGetValue(file.Path, out var before)
+                        && (
+                            before.Length != file.Length
+                            || before.LastWriteUtc != file.LastWriteUtc
+                            || !string.Equals(before.HeaderSignature, file.HeaderSignature, StringComparison.Ordinal)
+                        );
+                    text.AppendLine(
+                        $"- AfterUnlock `{file.Path}`: rewrittenByWindows={rewritten}, startsWithGIF89a={file.StartsWithGif89a}, sig={file.HeaderSignature}, size={file.Length:N0}, lastWriteUtc={file.LastWriteUtc:O}"
+                    );
+                }
+            }
+        }
+
         text.AppendLine();
         text.AppendLine(
             $"Recorded {session.Events.Count} events and {session.Snapshots.Count} cache snapshots. The JSON files include per-file evidence and apply outcomes."
