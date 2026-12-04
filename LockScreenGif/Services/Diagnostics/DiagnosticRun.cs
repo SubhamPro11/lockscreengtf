@@ -86,6 +86,7 @@ internal sealed class DiagnosticRun
         }
 
         _windows.Observed += OnWindowsEvent;
+        LockscreenGif.Services.Lockscreen.CachePermissionSession.HelperLaunchObserved += OnHelperLaunchObserved;
         string? referenceDirectory = null;
         try
         {
@@ -148,6 +149,7 @@ internal sealed class DiagnosticRun
 
             Recorder.Update(s => s.ApplyResult = result);
             await CaptureAsync("AfterApply", true);
+            LogAfterApplySignatures();
             if (!result.Success)
             {
                 Recorder.Update(s => s.Error = result.Error ?? "Not every destination was verified.");
@@ -185,6 +187,80 @@ internal sealed class DiagnosticRun
                 {
                     Logger.Warn($"Temporary reference cleanup failed: {ex.GetType().Name}");
                 }
+            }
+        }
+    }
+
+    private void OnHelperLaunchObserved(string outcome, string detail)
+    {
+        var severity = outcome == "Launched" ? "Info" : "Warning";
+        Recorder.Add("Elevated helper", $"{outcome}: {detail}", severity);
+        Recorder.Update(s => s.Environment["Elevated helper"] = $"{outcome}: {detail}");
+    }
+
+    private void LogAfterApplySignatures()
+    {
+        var snapshot = Recorder.Snapshot(includeTraceDetails: false).Snapshots.LastOrDefault(s => s.Reason == "AfterApply");
+        if (snapshot is null)
+        {
+            return;
+        }
+
+        foreach (var file in snapshot.Files)
+        {
+            if (file.Error is not null)
+            {
+                Recorder.Add("AfterApply signature", $"{file.Path}: Error={file.Error}", "Warning");
+            }
+            else
+            {
+                Recorder.Add(
+                    "AfterApply signature",
+                    $"{file.Path}: startsWithGIF89a={file.StartsWithGif89a}, sig={file.HeaderSignature}, size={file.Length:N0}, lastWriteUtc={file.LastWriteUtc:O}",
+                    file.StartsWithGif89a ? "Info" : "Warning"
+                );
+            }
+        }
+    }
+
+    private void LogAfterUnlockComparison()
+    {
+        var snapshots = Recorder.Snapshot(includeTraceDetails: false).Snapshots;
+        var afterApply = snapshots.LastOrDefault(s => s.Reason == "AfterApply");
+        var afterUnlock = snapshots.LastOrDefault(s => s.Reason == "AfterUnlock");
+        if (afterUnlock is null)
+        {
+            return;
+        }
+
+        var applyByPath = (afterApply?.Files ?? []).ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
+        foreach (var file in afterUnlock.Files)
+        {
+            if (file.Error is not null)
+            {
+                Recorder.Add("AfterUnlock verification", $"{file.Path}: Error={file.Error}", "Warning");
+                continue;
+            }
+
+            if (applyByPath.TryGetValue(file.Path, out var before))
+            {
+                var rewritten =
+                    before.Length != file.Length
+                    || before.LastWriteUtc != file.LastWriteUtc
+                    || !string.Equals(before.HeaderSignature, file.HeaderSignature, StringComparison.Ordinal);
+                Recorder.Add(
+                    "AfterUnlock verification",
+                    $"{file.Path}: rewrittenByWindows={rewritten}, startsWithGIF89a={file.StartsWithGif89a}, sig={file.HeaderSignature}, size={file.Length:N0}, lastWriteUtc={file.LastWriteUtc:O}",
+                    rewritten || !file.StartsWithGif89a ? "Warning" : "Info"
+                );
+            }
+            else
+            {
+                Recorder.Add(
+                    "AfterUnlock verification",
+                    $"{file.Path}: newAfterUnlock, startsWithGIF89a={file.StartsWithGif89a}, sig={file.HeaderSignature}, size={file.Length:N0}, lastWriteUtc={file.LastWriteUtc:O}",
+                    file.StartsWithGif89a ? "Info" : "Warning"
+                );
             }
         }
     }
@@ -242,6 +318,7 @@ internal sealed class DiagnosticRun
                 {
                     await Task.Delay(TimeSpan.FromSeconds(3), _stop.Token);
                     await CaptureAsync("AfterUnlock", true);
+                    LogAfterUnlockComparison();
                     await FinishAsync("Results");
                     return;
                 }
@@ -390,6 +467,7 @@ internal sealed class DiagnosticRun
         await Task.Yield();
         _ready = false;
         _windows.Observed -= OnWindowsEvent;
+        LockscreenGif.Services.Lockscreen.CachePermissionSession.HelperLaunchObserved -= OnHelperLaunchObserved;
         _cache.Dispose();
         try
         {

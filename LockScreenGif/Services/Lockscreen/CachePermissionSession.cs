@@ -26,6 +26,8 @@ internal sealed class CachePermissionSession(
     private long _requestId;
     private bool _disposed;
 
+    internal static event Action<string, string>? HelperLaunchObserved;
+
     public async Task<int> GrantAsync(string path, bool write, CancellationToken token) =>
         (await RequestAsync(new(1, 0, "Grant", path, write), token)).ExitCode;
 
@@ -194,7 +196,13 @@ internal sealed class CachePermissionSession(
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
+            HelperLaunchObserved?.Invoke("Cancelled", $"{ex.GetType().Name} (0x{ex.HResult:X8}): {ex.Message}");
             throw new OperationCanceledException("The Windows permission request was cancelled.", ex);
+        }
+        catch (Exception ex)
+        {
+            HelperLaunchObserved?.Invoke("Failed", $"{ex.GetType().Name} (0x{ex.HResult:X8}): {ex.Message}");
+            throw;
         }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(connectionTimeout ?? TimeSpan.FromSeconds(30));
@@ -207,7 +215,9 @@ internal sealed class CachePermissionSession(
                 await connected;
             }
             catch (OperationCanceledException) { }
-            throw new IOException("The helper exited before connecting.");
+            var ioEx = new IOException("The helper exited before connecting.");
+            HelperLaunchObserved?.Invoke("Failed", $"{ioEx.GetType().Name} (0x{ioEx.HResult:X8}): {ioEx.Message}");
+            throw ioEx;
         }
         try
         {
@@ -216,12 +226,19 @@ internal sealed class CachePermissionSession(
         catch (OperationCanceledException ex) when (!token.IsCancellationRequested && timeout.IsCancellationRequested)
         {
             // An internal deadline is a failed helper connection, not a user cancellation.
+            HelperLaunchObserved?.Invoke(
+                "Failed",
+                $"TimeoutException (0x{ex.HResult:X8}): The permission helper did not connect before the deadline."
+            );
             throw new TimeoutException("The permission helper did not connect before the deadline.", ex);
         }
         if (!GetNamedPipeClientProcessId(_pipe.SafePipeHandle, out var clientId) || clientId != _process.Id)
         {
-            throw new IOException("Unexpected helper peer.");
+            var peerEx = new IOException("Unexpected helper peer.");
+            HelperLaunchObserved?.Invoke("Failed", $"{peerEx.GetType().Name} (0x{peerEx.HResult:X8}): {peerEx.Message}");
+            throw peerEx;
         }
+        HelperLaunchObserved?.Invoke("Launched", "Elevated helper started and connected.");
     }
 
     public async ValueTask DisposeAsync()
