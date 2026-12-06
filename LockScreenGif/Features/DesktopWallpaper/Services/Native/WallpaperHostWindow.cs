@@ -81,13 +81,12 @@ internal sealed class WallpaperHostWindow : IDisposable
         {
             var hInstance = DesktopNativeMethods.GetModuleHandle(null);
             _hwnd = DesktopNativeMethods.CreateWindowEx(
-                DesktopNativeMethods.WS_EX_TOOLWINDOW | DesktopNativeMethods.WS_EX_NOACTIVATE,
+                DesktopNativeMethods.WS_EX_TOOLWINDOW | DesktopNativeMethods.WS_EX_NOACTIVATE | (uint)DesktopNativeMethods.WS_EX_TRANSPARENT,
                 WindowClassName,
                 "LockscreenGif Wallpaper Host",
                 DesktopNativeMethods.WS_POPUP
                     | DesktopNativeMethods.WS_CLIPCHILDREN
-                    | DesktopNativeMethods.WS_CLIPSIBLINGS
-                    | DesktopNativeMethods.WS_VISIBLE,
+                    | DesktopNativeMethods.WS_CLIPSIBLINGS,
                 left,
                 top,
                 width,
@@ -145,19 +144,14 @@ internal sealed class WallpaperHostWindow : IDisposable
             DesktopNativeMethods.SetWindowLongPtr(_hwnd, DesktopNativeMethods.GWL_STYLE, new nint(style));
 
             var exStyle = (long)DesktopNativeMethods.GetWindowLongPtr(_hwnd, DesktopNativeMethods.GWL_EXSTYLE);
-            exStyle |= DesktopNativeMethods.WS_EX_TOOLWINDOW | DesktopNativeMethods.WS_EX_NOACTIVATE;
-            if (target.IsRaisedDesktop)
-            {
-                exStyle |= DesktopNativeMethods.WS_EX_LAYERED;
-            }
+            exStyle |=
+                DesktopNativeMethods.WS_EX_TOOLWINDOW
+                | DesktopNativeMethods.WS_EX_NOACTIVATE
+                | DesktopNativeMethods.WS_EX_TRANSPARENT;
+            // Do NOT set WS_EX_LAYERED on raisedDesktop Progman children:
+            // SHELLDLL_DefView is the layered child; WS_EX_LAYERED on the host interferes with mpv's D3D11 DXGI swapchain.
+            exStyle &= ~DesktopNativeMethods.WS_EX_LAYERED;
             DesktopNativeMethods.SetWindowLongPtr(_hwnd, DesktopNativeMethods.GWL_EXSTYLE, new nint(exStyle));
-
-            if (target.IsRaisedDesktop)
-            {
-                var layeredOk = DesktopNativeMethods.SetLayeredWindowAttributes(_hwnd, 0, 255, DesktopNativeMethods.LWA_ALPHA);
-                var layeredErr = Marshal.GetLastWin32Error();
-                DesktopAttachHelper.LogAttach($"SetLayeredWindowAttributes(alpha=255) -> ok={layeredOk}, lastError={layeredErr}");
-            }
 
             var insertAfter = target.InsertAfterHwnd != 0 ? target.InsertAfterHwnd : DesktopNativeMethods.HWND_BOTTOM;
             var previousParent = DesktopNativeMethods.SetParent(_hwnd, target.ParentHwnd);
@@ -189,7 +183,7 @@ internal sealed class WallpaperHostWindow : IDisposable
             var swpErr = Marshal.GetLastWin32Error();
 
             DesktopNativeMethods.ShowWindow(_hwnd, DesktopNativeMethods.SW_SHOWNOACTIVATE);
-            DesktopAttachHelper.EnsureWorkerWZOrder(target);
+            DesktopAttachHelper.EnsureWorkerWZOrder(target, _hwnd);
 
             DesktopNativeMethods.GetWindowRect(_hwnd, out var finalRect);
             var isVisible = DesktopNativeMethods.IsWindowVisible(_hwnd);
@@ -202,6 +196,84 @@ internal sealed class WallpaperHostWindow : IDisposable
         catch (Exception ex)
         {
             Logger.Error("Failed to dock wallpaper host window to desktop", ex);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Creates the window directly as a WS_CHILD of the desktop host (no top-level WS_POPUP flash),
+    /// matching Lite Wallpaper's RaisedProgman/ClassicWorkerW child creation.
+    /// </summary>
+    public bool CreateAsChildAndAttach(DesktopAttachTarget target, int left, int top, int width, int height)
+    {
+        if (target == null || target.ParentHwnd == 0)
+        {
+            return false;
+        }
+
+        if (_hwnd != 0)
+        {
+            Destroy();
+        }
+
+        try
+        {
+            var pt = new DesktopNativeMethods.POINT { X = left, Y = top };
+            DesktopNativeMethods.ScreenToClient(target.ParentHwnd, ref pt);
+
+            var hInstance = DesktopNativeMethods.GetModuleHandle(null);
+            _hwnd = DesktopNativeMethods.CreateWindowEx(
+                DesktopNativeMethods.WS_EX_TOOLWINDOW
+                    | DesktopNativeMethods.WS_EX_NOACTIVATE
+                    | (uint)DesktopNativeMethods.WS_EX_TRANSPARENT,
+                WindowClassName,
+                "LockscreenGif Wallpaper Host",
+                DesktopNativeMethods.WS_CHILD
+                    | DesktopNativeMethods.WS_VISIBLE
+                    | DesktopNativeMethods.WS_CLIPCHILDREN
+                    | DesktopNativeMethods.WS_CLIPSIBLINGS,
+                pt.X,
+                pt.Y,
+                width,
+                height,
+                target.ParentHwnd,
+                0,
+                hInstance,
+                0
+            );
+
+            if (_hwnd == 0)
+            {
+                var error = Marshal.GetLastWin32Error();
+                DesktopAttachHelper.LogAttach($"CreateAsChild failed (err={error}); falling back to reparent attach");
+                return CreateAndAttach(target, left, top, width, height);
+            }
+
+            var insertAfter = target.InsertAfterHwnd != 0 ? target.InsertAfterHwnd : DesktopNativeMethods.HWND_BOTTOM;
+            var swpOk = DesktopNativeMethods.SetWindowPos(
+                _hwnd,
+                insertAfter,
+                pt.X,
+                pt.Y,
+                width,
+                height,
+                DesktopNativeMethods.SWP_NOACTIVATE | DesktopNativeMethods.SWP_SHOWWINDOW | DesktopNativeMethods.SWP_FRAMECHANGED
+            );
+            var swpErr = Marshal.GetLastWin32Error();
+            DesktopAttachHelper.EnsureWorkerWZOrder(target, _hwnd);
+
+            DesktopNativeMethods.GetWindowRect(_hwnd, out var finalRect);
+            var isVisible = DesktopNativeMethods.IsWindowVisible(_hwnd);
+            var dpi = DesktopNativeMethods.GetDpiForWindow(_hwnd);
+            DesktopAttachHelper.LogAttach(
+                $"CreateAsChildAndAttach: parent=0x{target.ParentHwnd:X8} ({target.Description}), raisedDesktop={target.IsRaisedDesktop}, insertAfter=0x{insertAfter:X}, SetWindowPos={swpOk} (lastError={swpErr}), finalRect=({finalRect.Left},{finalRect.Top},{finalRect.Right},{finalRect.Bottom}), visible={isVisible}, dpi={dpi}"
+            );
+            return swpOk && isVisible;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Failed to create child wallpaper host window", ex);
+            Destroy();
             return false;
         }
     }
@@ -250,6 +322,12 @@ internal sealed class WallpaperHostWindow : IDisposable
     {
         switch (msg)
         {
+            case DesktopNativeMethods.WM_NCHITTEST:
+                return new nint(DesktopNativeMethods.HTTRANSPARENT);
+
+            case DesktopNativeMethods.WM_MOUSEACTIVATE:
+                return new nint(DesktopNativeMethods.MA_NOACTIVATE);
+
             case DesktopNativeMethods.WM_ERASEBKGND:
                 return new nint(1); // Suppress default background erase to prevent flicker
 

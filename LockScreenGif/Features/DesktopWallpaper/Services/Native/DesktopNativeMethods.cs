@@ -627,4 +627,34 @@ internal static class DesktopNativeMethods
 
     [DllImport("dwmapi.dll")]
     public static extern int DwmGetWindowAttribute(nint hwnd, int dwAttribute, out uint pvAttribute, int cbAttribute);
+
+    // Read-only window hierarchy & DPI diagnostics + click-through constants
+    public const uint GW_OWNER = 4;
+    public const long WS_EX_TOPMOST = 0x00000008L;
+    public const long WS_EX_APPWINDOW = 0x00040000L;
+    public const uint WM_MOUSEACTIVATE = 0x0021;
+    public const uint WM_NCHITTEST = 0x0084;
+    public const int HTTRANSPARENT = -1;
+    public const int MA_NOACTIVATE = 3;
+    public const uint LWA_COLORKEY = 0x00000001;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetLayeredWindowAttributes(nint hwnd, out uint pcrKey, out byte pbAlpha, out uint pdwFlags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool EnumChildWindows(nint hWndParent, EnumWindowsProc lpEnumFunc, nint lParam);
+
+    [DllImport("user32.dll")]
+    public static extern nint GetWindow(nint hWnd, uint uCmd);
+
+    [DllImport("user32.dll")]
+    public static extern nint GetWindowDpiAwarenessContext(nint hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern int GetAwarenessFromDpiAwarenessContext(nint value);
+
+    [DllImport("shcore.dll")]
+    public static extern int GetProcessDpiAwareness(nint hprocess, out int value);
 }

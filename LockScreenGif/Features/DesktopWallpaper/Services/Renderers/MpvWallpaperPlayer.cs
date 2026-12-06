@@ -39,6 +39,7 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
     public bool HasExited => _process is null || _process.HasExited;
     public bool IsPlaying => _isPlaying && !HasExited;
     public nint ContentHwnd => _hostHwnd;
+    public int? ProcessId => _process is { HasExited: false } p ? p.Id : null;
 
     public Task InitializeAsync(nint hostHwnd, int left, int top, int width, int height)
     {

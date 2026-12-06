@@ -459,11 +459,16 @@ public static class WallpaperPlayerProcess
             // Re-enumerate monitors
             var monitors = DesktopAttachHelper.GetMonitors();
 
+            var useMpv = WallpaperEngineSelector.ShouldUseMpv(path, _preferMpv, webViewFailed: false);
+
             if (_layoutMode == WallpaperLayoutMode.SpanAllMonitors || monitors.Count == 0)
             {
                 var (left, top, width, height) = DesktopAttachHelper.GetVirtualScreenBounds();
                 var hostWin = new WallpaperHostWindow();
-                if (!hostWin.Create(left, top, width, height))
+                var ok = useMpv
+                    ? hostWin.CreateAsChildAndAttach(hostTarget, left, top, width, height)
+                    : hostWin.Create(left, top, width, height);
+                if (!ok)
                 {
                     Console.WriteLine("ERROR Failed to create host window.");
                     Console.Out.Flush();
@@ -476,7 +481,10 @@ public static class WallpaperPlayerProcess
                 foreach (var monitor in monitors)
                 {
                     var hostWin = new WallpaperHostWindow();
-                    if (hostWin.Create(monitor.Left, monitor.Top, monitor.Width, monitor.Height))
+                    var ok = useMpv
+                        ? hostWin.CreateAsChildAndAttach(hostTarget, monitor.Left, monitor.Top, monitor.Width, monitor.Height)
+                        : hostWin.Create(monitor.Left, monitor.Top, monitor.Width, monitor.Height);
+                    if (ok)
                     {
                         _hostWindows.Add(hostWin);
                     }
@@ -547,11 +555,10 @@ public static class WallpaperPlayerProcess
                     return false;
                 }
 
-                var useMpv = WallpaperEngineSelector.ShouldUseMpv(path, _preferMpv, webViewFailed: false);
                 IWallpaperRenderer renderer;
                 if (useMpv)
                 {
-                    if (!await AttachHostWindowWithRetryAsync())
+                    if (!hostWin.IsAttached)
                     {
                         await CleanRenderersAsync();
                         CleanHostWindows();
@@ -566,6 +573,7 @@ public static class WallpaperPlayerProcess
                         DesktopAttachHelper.LogAttach("Renderer selected: mpv");
                         var mpvDiag = await mpvRenderer.GetDiagnosticsSummaryAsync();
                         DesktopAttachHelper.LogAttach($"mpv startup diagnostics: {mpvDiag}");
+                        DesktopAttachHelper.LogWindowHierarchyDump(hostWin.Hwnd, mpvRenderer.ProcessId, "after_attach");
                         renderer = mpvRenderer;
                     }
                     catch (Exception mpvEx)
@@ -1195,8 +1203,9 @@ public static class WallpaperPlayerProcess
         if (target != null)
         {
             _lastAttachTarget = target;
-            DesktopAttachHelper.EnsureWorkerWZOrder(target);
-            DesktopAttachHelper.LogAttach($"Z-order refreshed: reason={reason}, workerW=0x{target.WorkerWHwnd:X}");
+            var primaryHost = _hostWindows.Count > 0 ? _hostWindows[0].Hwnd : 0;
+            DesktopAttachHelper.EnsureWorkerWZOrder(target, primaryHost);
+            DesktopAttachHelper.LogAttach($"Z-order refreshed: reason={reason}, host=0x{primaryHost:X}, workerW=0x{target.WorkerWHwnd:X}");
         }
     }
 
@@ -1235,6 +1244,7 @@ public static class WallpaperPlayerProcess
         }
 
         DesktopAttachHelper.LogAttach($"Heartbeat: visible={visible}, {playbackSummary}, {zOrder}");
+        DesktopAttachHelper.LogWindowHierarchyDump(hostWin.Hwnd, mpvRenderer?.ProcessId, "heartbeat_60s");
         if (workerWAboveHost)
         {
             EnsureCurrentHostZOrder("heartbeat_zorder_drift");

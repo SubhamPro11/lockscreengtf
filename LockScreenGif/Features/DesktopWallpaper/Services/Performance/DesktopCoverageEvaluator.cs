@@ -221,7 +221,21 @@ internal static class DesktopCoverageEvaluator
                 }
 
                 var exStyle = (long)DesktopNativeMethods.GetWindowLongPtr(hwnd, DesktopNativeMethods.GWL_EXSTYLE);
-                if ((exStyle & DesktopNativeMethods.WS_EX_TRANSPARENT) != 0 || (exStyle & DesktopNativeMethods.WS_EX_LAYERED) != 0)
+                if ((exStyle & DesktopNativeMethods.WS_EX_TRANSPARENT) != 0)
+                {
+                    return true;
+                }
+
+                // For layered windows, skip only if genuinely translucent (alpha < 255) or colorkeyed;
+                // opaque layered windows (alpha == 255 or DWM-backed Edge/WinUI windows) cover the desktop.
+                if (
+                    (exStyle & DesktopNativeMethods.WS_EX_LAYERED) != 0
+                    && DesktopNativeMethods.GetLayeredWindowAttributes(hwnd, out _, out var alpha, out var lwaFlags)
+                    && (
+                        ((lwaFlags & DesktopNativeMethods.LWA_ALPHA) != 0 && alpha < 255)
+                        || (lwaFlags & DesktopNativeMethods.LWA_COLORKEY) != 0
+                    )
+                )
                 {
                     return true;
                 }
@@ -250,18 +264,6 @@ internal static class DesktopCoverageEvaluator
 
                 if (Area(frame) == 0)
                 {
-                    return true;
-                }
-
-                var backdropHr = DesktopNativeMethods.DwmGetWindowAttribute(
-                    hwnd,
-                    DesktopNativeMethods.DWMWA_SYSTEMBACKDROP_TYPE,
-                    out uint backdropKind,
-                    sizeof(uint)
-                );
-                if (IsBackdropUncertain(backdropHr, backdropKind))
-                {
-                    anyUncertain = true;
                     return true;
                 }
 

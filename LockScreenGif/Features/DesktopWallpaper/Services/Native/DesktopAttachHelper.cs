@@ -328,10 +328,25 @@ internal static class DesktopAttachHelper
 
     /// <summary>
     /// On Windows 11 24H2+/26H2 raised-desktop, keeps Progman's WorkerW child at HWND_BOTTOM
-    /// behind our wallpaper window and SHELLDLL_DefView.
+    /// and re-pins hostHwnd directly behind SHELLDLL_DefView.
     /// </summary>
-    public static void EnsureWorkerWZOrder(DesktopAttachTarget target)
+    public static void EnsureWorkerWZOrder(DesktopAttachTarget target, nint hostHwnd = 0)
     {
+        if (hostHwnd != 0 && target.IsDirectProgmanParent && target.InsertAfterHwnd != 0)
+        {
+            var hostOk = DesktopNativeMethods.SetWindowPos(
+                hostHwnd,
+                target.InsertAfterHwnd,
+                0,
+                0,
+                0,
+                0,
+                DesktopNativeMethods.SWP_NOMOVE | DesktopNativeMethods.SWP_NOSIZE | DesktopNativeMethods.SWP_NOACTIVATE
+            );
+            var hostErr = global::System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+            LogAttach($"EnsureHostZOrder: host=0x{hostHwnd:X} after DefView=0x{target.InsertAfterHwnd:X} ok={hostOk}, lastError={hostErr}");
+        }
+
         if (!target.IsRaisedDesktop || target.WorkerWHwnd == 0)
         {
             return;
@@ -408,6 +423,87 @@ internal static class DesktopAttachHelper
         }
 
         return $"hostIdx={hostIdx}, defViewIdx={defViewIdx}, workerWIdx={workerIdx}, children=[{string.Join(", ", order)}]";
+    }
+
+    /// <summary>
+    /// Temporary read-only diagnostics: dumps host window, mpv windows, Progman child order,
+    /// topmost/taskbar/Alt+Tab flags, and DPI awareness to wallpaper-attach.log.
+    /// </summary>
+    public static void LogWindowHierarchyDump(nint hostHwnd, int? mpvPid, string tag)
+    {
+        try
+        {
+            static string DescribeWindow(nint hwnd)
+            {
+                if (hwnd == 0)
+                {
+                    return "hwnd=0x0";
+                }
+                var sbCls = new StringBuilder(128);
+                DesktopNativeMethods.GetClassName(hwnd, sbCls, sbCls.Capacity);
+                DesktopNativeMethods.GetWindowThreadProcessId(hwnd, out var pid);
+                var parent = DesktopNativeMethods.GetParent(hwnd);
+                var owner = DesktopNativeMethods.GetWindow(hwnd, DesktopNativeMethods.GW_OWNER);
+                var style = (long)DesktopNativeMethods.GetWindowLongPtr(hwnd, DesktopNativeMethods.GWL_STYLE);
+                var exStyle = (long)DesktopNativeMethods.GetWindowLongPtr(hwnd, DesktopNativeMethods.GWL_EXSTYLE);
+                DesktopNativeMethods.GetWindowRect(hwnd, out var rc);
+                var vis = DesktopNativeMethods.IsWindowVisible(hwnd);
+                var topmost = (exStyle & DesktopNativeMethods.WS_EX_TOPMOST) != 0;
+                var tool = (exStyle & DesktopNativeMethods.WS_EX_TOOLWINDOW) != 0;
+                var appWin = (exStyle & DesktopNativeMethods.WS_EX_APPWINDOW) != 0;
+                var layered = (exStyle & DesktopNativeMethods.WS_EX_LAYERED) != 0;
+                var transparent = (exStyle & DesktopNativeMethods.WS_EX_TRANSPARENT) != 0;
+                var dpiAware = DesktopNativeMethods.GetAwarenessFromDpiAwarenessContext(
+                    DesktopNativeMethods.GetWindowDpiAwarenessContext(hwnd)
+                );
+                return $"hwnd=0x{hwnd:X}, pid={pid}, cls={sbCls}, parent=0x{parent:X}, owner=0x{owner:X}, vis={vis}, WS=0x{style:X}, WS_EX=0x{exStyle:X} (topmost={topmost}, tool={tool}, appWin={appWin}, layered={layered}, transparent={transparent}), rect=({rc.Left},{rc.Top},{rc.Right},{rc.Bottom}), dpiAware={dpiAware}";
+            }
+
+            int procDpiAware = -1;
+            _ = DesktopNativeMethods.GetProcessDpiAwareness(0, out procDpiAware);
+            var progmanOrder = GetHostZOrderSummary(hostHwnd, out _);
+            LogAttach($"[HierarchyDump:{tag}] processDpiAware={procDpiAware} | Host: {DescribeWindow(hostHwnd)}");
+            LogAttach($"[HierarchyDump:{tag}] ProgmanOrder: {progmanOrder}");
+
+            if (hostHwnd != 0)
+            {
+                DesktopNativeMethods.EnumChildWindows(
+                    hostHwnd,
+                    (child, _) =>
+                    {
+                        LogAttach($"[HierarchyDump:{tag}] HostChild: {DescribeWindow(child)}");
+                        return true;
+                    },
+                    0
+                );
+            }
+
+            if (mpvPid.HasValue && mpvPid.Value > 0)
+            {
+                int topMpvCount = 0;
+                DesktopNativeMethods.EnumWindows(
+                    (topHwnd, _) =>
+                    {
+                        DesktopNativeMethods.GetWindowThreadProcessId(topHwnd, out var pid);
+                        if (pid == (uint)mpvPid.Value)
+                        {
+                            topMpvCount++;
+                            LogAttach($"[HierarchyDump:{tag}] MpvTopLevel: {DescribeWindow(topHwnd)}");
+                        }
+                        return true;
+                    },
+                    0
+                );
+                if (topMpvCount == 0)
+                {
+                    LogAttach($"[HierarchyDump:{tag}] MpvTopLevel: none (pid={mpvPid.Value})");
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            LogAttach($"[HierarchyDump:{tag}] error: {ex.Message}");
+        }
     }
 
     public static bool IsRaisedDesktopActive()
