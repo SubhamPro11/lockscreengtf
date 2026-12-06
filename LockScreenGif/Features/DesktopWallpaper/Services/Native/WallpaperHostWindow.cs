@@ -81,12 +81,12 @@ internal sealed class WallpaperHostWindow : IDisposable
         {
             var hInstance = DesktopNativeMethods.GetModuleHandle(null);
             _hwnd = DesktopNativeMethods.CreateWindowEx(
-                DesktopNativeMethods.WS_EX_TOOLWINDOW | DesktopNativeMethods.WS_EX_NOACTIVATE | (uint)DesktopNativeMethods.WS_EX_TRANSPARENT,
+                DesktopNativeMethods.WS_EX_TOOLWINDOW
+                    | DesktopNativeMethods.WS_EX_NOACTIVATE
+                    | (uint)DesktopNativeMethods.WS_EX_TRANSPARENT,
                 WindowClassName,
                 "LockscreenGif Wallpaper Host",
-                DesktopNativeMethods.WS_POPUP
-                    | DesktopNativeMethods.WS_CLIPCHILDREN
-                    | DesktopNativeMethods.WS_CLIPSIBLINGS,
+                DesktopNativeMethods.WS_POPUP | DesktopNativeMethods.WS_CLIPCHILDREN | DesktopNativeMethods.WS_CLIPSIBLINGS,
                 left,
                 top,
                 width,
@@ -145,9 +145,7 @@ internal sealed class WallpaperHostWindow : IDisposable
 
             var exStyle = (long)DesktopNativeMethods.GetWindowLongPtr(_hwnd, DesktopNativeMethods.GWL_EXSTYLE);
             exStyle |=
-                DesktopNativeMethods.WS_EX_TOOLWINDOW
-                | DesktopNativeMethods.WS_EX_NOACTIVATE
-                | DesktopNativeMethods.WS_EX_TRANSPARENT;
+                DesktopNativeMethods.WS_EX_TOOLWINDOW | DesktopNativeMethods.WS_EX_NOACTIVATE | DesktopNativeMethods.WS_EX_TRANSPARENT;
             // Do NOT set WS_EX_LAYERED on raisedDesktop Progman children:
             // SHELLDLL_DefView is the layered child; WS_EX_LAYERED on the host interferes with mpv's D3D11 DXGI swapchain.
             exStyle &= ~DesktopNativeMethods.WS_EX_LAYERED;
