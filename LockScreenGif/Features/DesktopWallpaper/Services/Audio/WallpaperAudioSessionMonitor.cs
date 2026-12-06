@@ -145,11 +145,20 @@ internal static class WallpaperAudioSessionMonitor
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
-        [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice? endpoint);
-        [PreserveSig] int GetDevice(string id, out IMMDevice? device);
-        [PreserveSig] int RegisterEndpointNotificationCallback(IntPtr client);
-        [PreserveSig] int UnregisterEndpointNotificationCallback(IntPtr client);
+        [PreserveSig]
+        int EnumAudioEndpoints(int dataFlow, int stateMask, out IntPtr devices);
+
+        [PreserveSig]
+        int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice? endpoint);
+
+        [PreserveSig]
+        int GetDevice(string id, out IMMDevice? device);
+
+        [PreserveSig]
+        int RegisterEndpointNotificationCallback(IntPtr client);
+
+        [PreserveSig]
+        int UnregisterEndpointNotificationCallback(IntPtr client);
     }
 
     [ComImport]
@@ -157,10 +166,17 @@ internal static class WallpaperAudioSessionMonitor
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IMMDevice
     {
-        [PreserveSig] int Activate(ref Guid id, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object? interfacePointer);
-        [PreserveSig] int OpenPropertyStore(int stgmAccess, out IntPtr properties);
-        [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
-        [PreserveSig] int GetState(out int state);
+        [PreserveSig]
+        int Activate(ref Guid id, int clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object? interfacePointer);
+
+        [PreserveSig]
+        int OpenPropertyStore(int stgmAccess, out IntPtr properties);
+
+        [PreserveSig]
+        int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+
+        [PreserveSig]
+        int GetState(out int state);
     }
 
     [ComImport]
@@ -168,13 +184,26 @@ internal static class WallpaperAudioSessionMonitor
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IAudioSessionManager2
     {
-        [PreserveSig] int GetAudioSessionControl(IntPtr audioSessionGuid, uint streamFlags, out IntPtr sessionControl);
-        [PreserveSig] int GetSimpleAudioVolume(IntPtr audioSessionGuid, uint streamFlags, out IntPtr audioVolume);
-        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator? sessionEnum);
-        [PreserveSig] int RegisterSessionNotification(IntPtr sessionNotification);
-        [PreserveSig] int UnregisterSessionNotification(IntPtr sessionNotification);
-        [PreserveSig] int RegisterDuckNotification(string sessionId, IntPtr duckNotification);
-        [PreserveSig] int UnregisterDuckNotification(IntPtr duckNotification);
+        [PreserveSig]
+        int GetAudioSessionControl(IntPtr audioSessionGuid, uint streamFlags, out IntPtr sessionControl);
+
+        [PreserveSig]
+        int GetSimpleAudioVolume(IntPtr audioSessionGuid, uint streamFlags, out IntPtr audioVolume);
+
+        [PreserveSig]
+        int GetSessionEnumerator(out IAudioSessionEnumerator? sessionEnum);
+
+        [PreserveSig]
+        int RegisterSessionNotification(IntPtr sessionNotification);
+
+        [PreserveSig]
+        int UnregisterSessionNotification(IntPtr sessionNotification);
+
+        [PreserveSig]
+        int RegisterDuckNotification(string sessionId, IntPtr duckNotification);
+
+        [PreserveSig]
+        int UnregisterDuckNotification(IntPtr duckNotification);
     }
 
     [ComImport]
@@ -182,8 +211,11 @@ internal static class WallpaperAudioSessionMonitor
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IAudioSessionEnumerator
     {
-        [PreserveSig] int GetCount(out int sessionCount);
-        [PreserveSig] int GetSession(int sessionIndex, out IAudioSessionControl? session);
+        [PreserveSig]
+        int GetCount(out int sessionCount);
+
+        [PreserveSig]
+        int GetSession(int sessionIndex, out IAudioSessionControl? session);
     }
 
     [ComImport]
@@ -191,15 +223,32 @@ internal static class WallpaperAudioSessionMonitor
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IAudioSessionControl
     {
-        [PreserveSig] int GetState(out int retVal);
-        [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
-        [PreserveSig] int SetDisplayName(string value, Guid eventContext);
-        [PreserveSig] int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
-        [PreserveSig] int SetIconPath(string value, Guid eventContext);
-        [PreserveSig] int GetGroupingParam(out Guid retVal);
-        [PreserveSig] int SetGroupingParam(Guid overrideValue, Guid eventContext);
-        [PreserveSig] int RegisterAudioSessionNotification(IntPtr newNotifications);
-        [PreserveSig] int UnregisterAudioSessionNotification(IntPtr newNotifications);
+        [PreserveSig]
+        int GetState(out int retVal);
+
+        [PreserveSig]
+        int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
+
+        [PreserveSig]
+        int SetDisplayName(string value, Guid eventContext);
+
+        [PreserveSig]
+        int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
+
+        [PreserveSig]
+        int SetIconPath(string value, Guid eventContext);
+
+        [PreserveSig]
+        int GetGroupingParam(out Guid retVal);
+
+        [PreserveSig]
+        int SetGroupingParam(Guid overrideValue, Guid eventContext);
+
+        [PreserveSig]
+        int RegisterAudioSessionNotification(IntPtr newNotifications);
+
+        [PreserveSig]
+        int UnregisterAudioSessionNotification(IntPtr newNotifications);
     }
 
     [ComImport]
@@ -208,22 +257,48 @@ internal static class WallpaperAudioSessionMonitor
     private interface IAudioSessionControl2
     {
         // IAudioSessionControl methods (vtable inheritance)
-        [PreserveSig] int GetState(out int retVal);
-        [PreserveSig] int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
-        [PreserveSig] int SetDisplayName(string value, Guid eventContext);
-        [PreserveSig] int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
-        [PreserveSig] int SetIconPath(string value, Guid eventContext);
-        [PreserveSig] int GetGroupingParam(out Guid retVal);
-        [PreserveSig] int SetGroupingParam(Guid overrideValue, Guid eventContext);
-        [PreserveSig] int RegisterAudioSessionNotification(IntPtr newNotifications);
-        [PreserveSig] int UnregisterAudioSessionNotification(IntPtr newNotifications);
+        [PreserveSig]
+        int GetState(out int retVal);
+
+        [PreserveSig]
+        int GetDisplayName([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
+
+        [PreserveSig]
+        int SetDisplayName(string value, Guid eventContext);
+
+        [PreserveSig]
+        int GetIconPath([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
+
+        [PreserveSig]
+        int SetIconPath(string value, Guid eventContext);
+
+        [PreserveSig]
+        int GetGroupingParam(out Guid retVal);
+
+        [PreserveSig]
+        int SetGroupingParam(Guid overrideValue, Guid eventContext);
+
+        [PreserveSig]
+        int RegisterAudioSessionNotification(IntPtr newNotifications);
+
+        [PreserveSig]
+        int UnregisterAudioSessionNotification(IntPtr newNotifications);
 
         // IAudioSessionControl2 methods
-        [PreserveSig] int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
-        [PreserveSig] int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
-        [PreserveSig] int GetProcessId(out uint retVal);
-        [PreserveSig] int IsSystemSoundsSession();
-        [PreserveSig] int SetDuckingPreference(bool optOut);
+        [PreserveSig]
+        int GetSessionIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
+
+        [PreserveSig]
+        int GetSessionInstanceIdentifier([MarshalAs(UnmanagedType.LPWStr)] out string retVal);
+
+        [PreserveSig]
+        int GetProcessId(out uint retVal);
+
+        [PreserveSig]
+        int IsSystemSoundsSession();
+
+        [PreserveSig]
+        int SetDuckingPreference(bool optOut);
     }
 
     #endregion

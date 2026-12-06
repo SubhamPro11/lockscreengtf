@@ -34,8 +34,7 @@ internal sealed class ThreadQosController
 
     public bool IsSupported => _capable && !_failed;
 
-    public bool SetCurrentThread(ThreadQosMode mode) =>
-        SetThread(DesktopNativeMethods.GetCurrentThread(), mode);
+    public bool SetCurrentThread(ThreadQosMode mode) => SetThread(DesktopNativeMethods.GetCurrentThread(), mode);
 
     public bool SetThreadById(uint threadId, ThreadQosMode mode)
     {

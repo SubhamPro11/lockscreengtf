@@ -59,10 +59,7 @@ internal static class DesktopCoverageEvaluator
 
         if (hresult < 0)
         {
-            return hresult != E_INVALIDARG
-                && hresult != E_NOTIMPL
-                && hresult != ERROR_INVALID_DATA
-                && hresult != ERROR_NOT_FOUND;
+            return hresult != E_INVALIDARG && hresult != E_NOTIMPL && hresult != ERROR_INVALID_DATA && hresult != ERROR_NOT_FOUND;
         }
 
         // 0 = DWMSBT_AUTO, 1 = DWMSBT_NONE; other backdrop types (Mica/Acrylic/Tabbed) are translucent.
@@ -161,10 +158,7 @@ internal static class DesktopCoverageEvaluator
             0,
             (nint hMonitor, nint hdc, ref DesktopNativeMethods.RECT lprcMonitor, nint dwData) =>
             {
-                var mi = new DesktopNativeMethods.MONITORINFOEX
-                {
-                    cbSize = Marshal.SizeOf<DesktopNativeMethods.MONITORINFOEX>(),
-                };
+                var mi = new DesktopNativeMethods.MONITORINFOEX { cbSize = Marshal.SizeOf<DesktopNativeMethods.MONITORINFOEX>() };
                 if (DesktopNativeMethods.GetMonitorInfo(hMonitor, ref mi))
                 {
                     monitors.Add(mi.rcMonitor);
@@ -218,12 +212,8 @@ internal static class DesktopCoverageEvaluator
 
                 // Skip cloaked UWP/virtual-desktop windows
                 if (
-                    DesktopNativeMethods.DwmGetWindowAttribute(
-                        hwnd,
-                        DesktopNativeMethods.DWMWA_CLOAKED,
-                        out uint cloaked,
-                        sizeof(uint)
-                    ) == 0
+                    DesktopNativeMethods.DwmGetWindowAttribute(hwnd, DesktopNativeMethods.DWMWA_CLOAKED, out uint cloaked, sizeof(uint))
+                        == 0
                     && cloaked != 0
                 )
                 {
@@ -231,10 +221,7 @@ internal static class DesktopCoverageEvaluator
                 }
 
                 var exStyle = (long)DesktopNativeMethods.GetWindowLongPtr(hwnd, DesktopNativeMethods.GWL_EXSTYLE);
-                if (
-                    (exStyle & DesktopNativeMethods.WS_EX_TRANSPARENT) != 0
-                    || (exStyle & DesktopNativeMethods.WS_EX_LAYERED) != 0
-                )
+                if ((exStyle & DesktopNativeMethods.WS_EX_TRANSPARENT) != 0 || (exStyle & DesktopNativeMethods.WS_EX_LAYERED) != 0)
                 {
                     return true;
                 }

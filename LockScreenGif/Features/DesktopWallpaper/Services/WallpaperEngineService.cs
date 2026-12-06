@@ -164,7 +164,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
                         _playerProcess = proc;
                         Status = WallpaperEngineStatus.Running;
                         _performanceMonitor.Start();
-            RefreshAudioPolicyActive();
+                        RefreshAudioPolicyActive();
                         Logger.Info($"Detected active background wallpaper player process (PID {pid}).");
                     }
                 }
@@ -301,7 +301,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
 
                     Status = WallpaperEngineStatus.Running;
                     _performanceMonitor.Start();
-            RefreshAudioPolicyActive();
+                    RefreshAudioPolicyActive();
                     return true;
                 }
             }
@@ -669,12 +669,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
         var item = _currentWallpaper;
         var hasAudioTrack = item != null && item.Type != WallpaperType.Image;
         var active =
-            IsRunning
-            && !_performanceMonitor.IsAutoPaused
-            && hasAudioTrack
-            && item != null
-            && !item.IsMuted
-            && item.Volume > 0.001;
+            IsRunning && !_performanceMonitor.IsAutoPaused && hasAudioTrack && item != null && !item.IsMuted && item.Volume > 0.001;
         _performanceMonitor.SetAudioPolicyActive(active);
     }
 

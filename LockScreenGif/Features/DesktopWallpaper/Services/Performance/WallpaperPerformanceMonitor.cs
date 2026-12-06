@@ -203,9 +203,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         if (changed)
         {
             DesktopAttachHelper.LogAttach(
-                shouldMute
-                    ? $"Audio gate: AUTO-MUTE ({muteReason})"
-                    : "Audio gate: AUTO-UNMUTE (no fullscreen/other-app audio)"
+                shouldMute ? $"Audio gate: AUTO-MUTE ({muteReason})" : "Audio gate: AUTO-UNMUTE (no fullscreen/other-app audio)"
             );
             AutoMuteStateChanged?.Invoke(this, (shouldMute, muteReason));
         }
@@ -515,7 +513,11 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         bool desktopAccessible = false;
         try
         {
-            var hInputDesktop = DesktopNativeMethods.OpenInputDesktop(0, false, 0x0100 /* DESKTOP_SWITCHDESKTOP */);
+            var hInputDesktop = DesktopNativeMethods.OpenInputDesktop(
+                0,
+                false,
+                0x0100 /* DESKTOP_SWITCHDESKTOP */
+            );
             if (hInputDesktop != 0)
             {
                 desktopAccessible = true;
@@ -709,11 +711,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
                 return;
             }
 
-            _hookThread = new Thread(WinEventHookThreadProc)
-            {
-                IsBackground = true,
-                Name = "WallpaperWinEventHookThread",
-            };
+            _hookThread = new Thread(WinEventHookThreadProc) { IsBackground = true, Name = "WallpaperWinEventHookThread" };
             _hookThread.Start();
         }
     }

@@ -125,27 +125,18 @@ public static class WallpaperMediaHelper
     /// </summary>
     // Ported from Lite Wallpaper (github.com/HM-dev3/lite-wallpaper) by Hasib (@HM-dev3)
     // Source: crates/litewall-core/src/optimizer.rs
-    internal readonly record struct OptimizerTarget(
-        uint Width,
-        uint Height,
-        uint FpsNumerator,
-        uint FpsDenominator,
-        uint BitrateBps
-    );
+    internal readonly record struct OptimizerTarget(uint Width, uint Height, uint FpsNumerator, uint FpsDenominator, uint BitrateBps);
 
-    private readonly record struct MediaProbeInfo(
-        bool NeedsOptimize,
-        uint Width,
-        uint Height,
-        double Fps,
-        uint BitrateBps
-    );
+    private readonly record struct MediaProbeInfo(bool NeedsOptimize, uint Width, uint Height, double Fps, uint BitrateBps);
 
     private readonly record struct Ratio(ulong Numerator, ulong Denominator)
     {
         public static bool operator <(Ratio a, Ratio b) => a.Numerator * b.Denominator < b.Numerator * a.Denominator;
+
         public static bool operator >(Ratio a, Ratio b) => b < a;
+
         public static Ratio Min(Ratio a, Ratio b) => a < b ? a : b;
+
         public static Ratio Max(Ratio a, Ratio b) => a < b ? b : a;
     }
 
@@ -223,9 +214,7 @@ public static class WallpaperMediaHelper
             {
                 var across = DisplayRatio(sourceWidth, monitorWidth);
                 var down = DisplayRatio(sourceHeight, monitorHeight);
-                var uniform = (fit == "fit" || fit == "center")
-                    ? Ratio.Min(across, down)
-                    : Ratio.Max(across, down);
+                var uniform = (fit == "fit" || fit == "center") ? Ratio.Min(across, down) : Ratio.Max(across, down);
                 horizontal = uniform;
                 vertical = uniform;
             }
@@ -280,16 +269,8 @@ public static class WallpaperMediaHelper
         return new OptimizerTarget(tw, th, fpsNumerator, fpsDenominator, bitrate);
     }
 
-    public static Task<string> OptimizeHighSpecVideoForWallpaperAsync(
-        string sourcePath,
-        CancellationToken cancellationToken = default
-    ) =>
-        OptimizeHighSpecVideoForWallpaperAsync(
-            sourcePath,
-            WallpaperFitMode.Fill,
-            useMonitorAwareMath: true,
-            cancellationToken
-        );
+    public static Task<string> OptimizeHighSpecVideoForWallpaperAsync(string sourcePath, CancellationToken cancellationToken = default) =>
+        OptimizeHighSpecVideoForWallpaperAsync(sourcePath, WallpaperFitMode.Fill, useMonitorAwareMath: true, cancellationToken);
 
     public static async Task<string> OptimizeHighSpecVideoForWallpaperAsync(
         string sourcePath,
@@ -346,7 +327,8 @@ public static class WallpaperMediaHelper
             var targetFps = Math.Round((double)target.FpsNumerator / target.FpsDenominator, 2);
             var bitrateKbps = Math.Max(1000, target.BitrateBps / 1000);
             cacheTag = $"opt_{target.Width}x{target.Height}_{Math.Round(targetFps)}fps_{fileHash}";
-            vfArgs = $"-vf \"scale={target.Width}:{target.Height},fps={targetFps.ToString(global::System.Globalization.CultureInfo.InvariantCulture)}\"";
+            vfArgs =
+                $"-vf \"scale={target.Width}:{target.Height},fps={targetFps.ToString(global::System.Globalization.CultureInfo.InvariantCulture)}\"";
             rateArgs = $"-b:v {bitrateKbps}k -maxrate {bitrateKbps}k -bufsize {bitrateKbps * 2}k";
             DesktopAttachHelper.LogAttach(
                 $"Optimizer target: {target.Width}x{target.Height} @ {targetFps:0.##}fps, {bitrateKbps}kbps (source={probe.Width}x{probe.Height}, monitor={mw}x{mh}, fit={fitMode})"
