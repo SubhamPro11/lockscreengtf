@@ -14,6 +14,7 @@ using System.Threading.Tasks;
 using LockscreenGif.Features.DesktopWallpaper.Models;
 using LockscreenGif.Features.DesktopWallpaper.Services.Media;
 using LockscreenGif.Features.DesktopWallpaper.Services.Native;
+using LockscreenGif.Features.DesktopWallpaper.Services.Performance;
 using LockscreenGif.Features.DesktopWallpaper.Services.Renderers;
 
 namespace LockscreenGif.Features.DesktopWallpaper.Player;
@@ -58,6 +59,8 @@ public static class WallpaperPlayerProcess
     private static bool _isRemoteSession;
     private static bool _isExiting;
     private static string? _originalWallpaperPath;
+    private static uint _staThreadId;
+    private static readonly ThreadQosController _playerQos = new("WallpaperPlayerSTA");
     private static uint _msgThreadId;
     private static nint _msgHwnd;
     private static nint _powerNotifyHandle;
@@ -810,6 +813,7 @@ public static class WallpaperPlayerProcess
     private static async Task PauseAsync()
     {
         _isPaused = true;
+        _playerQos.SetThreadById(_staThreadId, ThreadQosMode.Eco);
         foreach (var r in _renderers)
         {
             await r.PauseAsync();
@@ -819,6 +823,7 @@ public static class WallpaperPlayerProcess
     private static async Task ResumeAsync()
     {
         _isPaused = false;
+        _playerQos.SetThreadById(_staThreadId, ThreadQosMode.Managed);
         foreach (var r in _renderers)
         {
             await r.ResumeAsync();
@@ -1045,6 +1050,7 @@ public static class WallpaperPlayerProcess
         if (shouldPause && !_isAutoPaused)
         {
             _isAutoPaused = true;
+            _playerQos.SetThreadById(_staThreadId, ThreadQosMode.Eco);
             _syncContext?.Post(
                 async _ =>
                 {
@@ -1059,6 +1065,7 @@ public static class WallpaperPlayerProcess
         else if (!shouldPause && _isAutoPaused)
         {
             _isAutoPaused = false;
+            _playerQos.SetThreadById(_staThreadId, ThreadQosMode.Managed);
             _syncContext?.Post(
                 async _ =>
                 {
@@ -1420,6 +1427,7 @@ public static class WallpaperPlayerProcess
 
     private static void RunMessageLoop()
     {
+        _staThreadId = DesktopNativeMethods.GetCurrentThreadId();
         while (!_isExiting && DesktopNativeMethods.GetMessage(out var msg, 0, 0, 0) > 0)
         {
             DesktopNativeMethods.TranslateMessage(ref msg);

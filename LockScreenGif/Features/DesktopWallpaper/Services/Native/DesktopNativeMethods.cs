@@ -501,6 +501,62 @@ internal static class DesktopNativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool WTSUnRegisterSessionNotification(nint hWnd);
 
+    // Ported from Lite Wallpaper (github.com/HM-dev3/lite-wallpaper) by Hasib (@HM-dev3)
+    public const int WTS_CURRENT_SESSION = -1;
+    public const int WTSSessionInfoEx = 24;
+    public const int WTSActive = 0;
+    public const int WTS_SESSIONSTATE_UNLOCK = 1;
+
+    [DllImport("wtsapi32.dll", EntryPoint = "WTSQuerySessionInformationW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool WTSQuerySessionInformation(
+        nint hServer,
+        int sessionId,
+        int wtsInfoClass,
+        out nint ppBuffer,
+        out uint pBytesReturned
+    );
+
+    [DllImport("wtsapi32.dll")]
+    public static extern void WTSFreeMemory(nint pMemory);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern nint OpenInputDesktop(uint dwFlags, [MarshalAs(UnmanagedType.Bool)] bool fInherit, uint dwDesiredAccess);
+
+    // EcoQoS / ThreadPowerThrottling (Windows 11 build 22000+)
+    // Ported from Lite Wallpaper (github.com/HM-dev3/lite-wallpaper) by Hasib (@HM-dev3)
+    public const int ThreadPowerThrottling = 4;
+    public const uint THREAD_POWER_THROTTLING_CURRENT_VERSION = 1;
+    public const uint THREAD_POWER_THROTTLING_EXECUTION_SPEED = 0x1;
+    public const uint THREAD_SET_INFORMATION = 0x0020;
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct THREAD_POWER_THROTTLING_STATE
+    {
+        public uint Version;
+        public uint ControlMask;
+        public uint StateMask;
+    }
+
+    [DllImport("kernel32.dll")]
+    public static extern nint GetCurrentThread();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    public static extern nint OpenThread(uint dwDesiredAccess, [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle, uint dwThreadId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool CloseHandle(nint hObject);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool SetThreadInformation(
+        nint hThread,
+        int threadInformationClass,
+        ref THREAD_POWER_THROTTLING_STATE threadInformation,
+        uint threadInformationSize
+    );
+
     [DllImport("user32.dll", SetLastError = true)]
     public static extern nint RegisterPowerSettingNotification(nint hRecipient, ref Guid PowerSettingGuid, int Flags);
 
@@ -536,4 +592,39 @@ internal static class DesktopNativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool UnhookWinEvent(nint hWinEventHook);
+
+    // Event-driven desktop coverage & DWM inspection
+    // Ported from Lite Wallpaper (github.com/HM-dev3/lite-wallpaper) by Hasib (@HM-dev3)
+    public const uint WM_QUIT = 0x0012;
+    public const uint EVENT_SYSTEM_MOVESIZESTART = 0x000A;
+    public const uint EVENT_SYSTEM_MOVESIZEEND = 0x000B;
+    public const uint EVENT_SYSTEM_MINIMIZESTART = 0x0016;
+    public const uint EVENT_SYSTEM_MINIMIZEEND = 0x0017;
+    public const uint EVENT_OBJECT_CREATE = 0x8000;
+    public const uint EVENT_OBJECT_SHOW = 0x8002;
+    public const uint EVENT_OBJECT_HIDE = 0x8003;
+    public const uint EVENT_OBJECT_REORDER = 0x8004;
+    public const uint EVENT_OBJECT_STATECHANGE = 0x800A;
+    public const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
+    public const uint EVENT_OBJECT_CLOAKED = 0x8017;
+    public const uint EVENT_OBJECT_UNCLOAKED = 0x8018;
+
+    public const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
+    public const int DWMWA_CLOAKED = 14;
+    public const int DWMWA_SYSTEMBACKDROP_TYPE = 38;
+    public const uint GA_ROOT = 2;
+    public const long WS_EX_TRANSPARENT = 0x00000020L;
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool IsIconic(nint hWnd);
+
+    [DllImport("user32.dll")]
+    public static extern nint GetAncestor(nint hWnd, uint gaFlags);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmGetWindowAttribute(nint hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
+
+    [DllImport("dwmapi.dll")]
+    public static extern int DwmGetWindowAttribute(nint hwnd, int dwAttribute, out uint pvAttribute, int cbAttribute);
 }

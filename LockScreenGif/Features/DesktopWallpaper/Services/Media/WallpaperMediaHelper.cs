@@ -5,6 +5,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using LockscreenGif.Features.DesktopWallpaper.Models;
 using LockscreenGif.Features.DesktopWallpaper.Services.Native;
 
 namespace LockscreenGif.Features.DesktopWallpaper.Services.Media;
@@ -122,8 +123,178 @@ public static class WallpaperMediaHelper
     /// If the source video is 4K (&gt;1080p), above 30 fps, or HEVC/AV1, creates a cached H.264 1080p 30 fps
     /// copy in the wallpaper cache folder using the bundled FFmpeg. Never touches the original or lockscreen cache.
     /// </summary>
+    // Ported from Lite Wallpaper (github.com/HM-dev3/lite-wallpaper) by Hasib (@HM-dev3)
+    // Source: crates/litewall-core/src/optimizer.rs
+    internal readonly record struct OptimizerTarget(
+        uint Width,
+        uint Height,
+        uint FpsNumerator,
+        uint FpsDenominator,
+        uint BitrateBps
+    );
+
+    private readonly record struct MediaProbeInfo(
+        bool NeedsOptimize,
+        uint Width,
+        uint Height,
+        double Fps,
+        uint BitrateBps
+    );
+
+    private readonly record struct Ratio(ulong Numerator, ulong Denominator)
+    {
+        public static bool operator <(Ratio a, Ratio b) => a.Numerator * b.Denominator < b.Numerator * a.Denominator;
+        public static bool operator >(Ratio a, Ratio b) => b < a;
+        public static Ratio Min(Ratio a, Ratio b) => a < b ? a : b;
+        public static Ratio Max(Ratio a, Ratio b) => a < b ? b : a;
+    }
+
+    private static uint Gcd(uint a, uint b)
+    {
+        while (b != 0)
+        {
+            var next = a % b;
+            a = b;
+            b = next;
+        }
+        return a == 0 ? 1 : a;
+    }
+
+    private static Ratio DisplayRatio(uint source, uint target)
+    {
+        if (source == 0)
+        {
+            return new Ratio(1, 1);
+        }
+        var fitted = Math.Max(2u, Math.Min(target, source));
+        return new Ratio(fitted, source);
+    }
+
+    /// <summary>
+    /// Computes target size, fps, and bitrate for the monitor and fit mode without upscaling.
+    /// </summary>
+    internal static OptimizerTarget ComputeOptimizerTarget(
+        uint sourceWidth,
+        uint sourceHeight,
+        uint fpsNumerator,
+        uint fpsDenominator,
+        uint sourceBitrateBps,
+        uint monitorWidth,
+        uint monitorHeight,
+        double monitorRefreshHz,
+        string preset,
+        WallpaperFitMode fitMode
+    )
+    {
+        if (fpsNumerator == 0)
+        {
+            fpsNumerator = 30;
+        }
+        if (fpsDenominator == 0)
+        {
+            fpsDenominator = 1;
+        }
+        var divisor = Gcd(fpsNumerator, fpsDenominator);
+        fpsNumerator /= divisor;
+        fpsDenominator /= divisor;
+
+        var fit = fitMode switch
+        {
+            WallpaperFitMode.Fit => "fit",
+            WallpaperFitMode.Stretch => "stretch",
+            WallpaperFitMode.Center => "center",
+            _ => "fill",
+        };
+
+        var quality = string.Equals(preset, "quality", StringComparison.OrdinalIgnoreCase);
+        var efficient = string.Equals(preset, "efficient", StringComparison.OrdinalIgnoreCase);
+        var known = monitorWidth > 0 && monitorHeight > 0;
+
+        var horizontal = new Ratio(1, 1);
+        var vertical = horizontal;
+        if (!quality)
+        {
+            if (known && fit == "stretch")
+            {
+                horizontal = DisplayRatio(sourceWidth, monitorWidth);
+                vertical = DisplayRatio(sourceHeight, monitorHeight);
+            }
+            else if (known)
+            {
+                var across = DisplayRatio(sourceWidth, monitorWidth);
+                var down = DisplayRatio(sourceHeight, monitorHeight);
+                var uniform = (fit == "fit" || fit == "center")
+                    ? Ratio.Min(across, down)
+                    : Ratio.Max(across, down);
+                horizontal = uniform;
+                vertical = uniform;
+            }
+            if (efficient)
+            {
+                var sourceCap = Ratio.Min(DisplayRatio(sourceWidth, 1920), DisplayRatio(sourceHeight, 1080));
+                horizontal = Ratio.Min(horizontal, sourceCap);
+                vertical = Ratio.Min(vertical, sourceCap);
+            }
+        }
+
+        var covering = fit == "fill" && !quality;
+        static uint ScaleEvenAxis(uint value, Ratio ratio, bool coverRoundUp)
+        {
+            var scaled = value * ratio.Numerator / ratio.Denominator;
+            var even = scaled & ~1UL;
+            if (coverRoundUp && scaled < value)
+            {
+                even = (scaled + 1UL) & ~1UL;
+            }
+            return (uint)Math.Max(2UL, even);
+        }
+
+        var tw = ScaleEvenAxis(sourceWidth, horizontal, covering);
+        var th = ScaleEvenAxis(sourceHeight, vertical, covering);
+
+        var ceiling = Math.Min(60.0, monitorRefreshHz > 0.0 ? monitorRefreshHz : 60.0);
+        var limit = efficient ? Math.Min(30.0, ceiling) : ceiling;
+        if ((double)fpsNumerator / fpsDenominator > limit * 1.002)
+        {
+            var drop = (uint)Math.Ceiling((double)fpsNumerator / fpsDenominator / (limit * 1.002));
+            var nearBudget = ((double)fpsNumerator / fpsDenominator) / drop >= limit * 0.8;
+            if (nearBudget && (ulong)fpsDenominator * drop <= uint.MaxValue)
+            {
+                fpsDenominator *= drop;
+            }
+            else
+            {
+                fpsNumerator = (uint)Math.Round(limit * 1000.0);
+                fpsDenominator = 1000;
+            }
+        }
+
+        var rate = (double)fpsNumerator / fpsDenominator;
+        var factor = efficient ? 0.07 : (quality ? 0.16 : 0.10);
+        var bitrate = (uint)Math.Clamp(tw * (double)th * rate * factor, 1_000_000.0, 50_000_000.0);
+        if (sourceBitrateBps >= 1_000_000)
+        {
+            bitrate = Math.Min(bitrate, sourceBitrateBps);
+        }
+
+        return new OptimizerTarget(tw, th, fpsNumerator, fpsDenominator, bitrate);
+    }
+
+    public static Task<string> OptimizeHighSpecVideoForWallpaperAsync(
+        string sourcePath,
+        CancellationToken cancellationToken = default
+    ) =>
+        OptimizeHighSpecVideoForWallpaperAsync(
+            sourcePath,
+            WallpaperFitMode.Fill,
+            useMonitorAwareMath: true,
+            cancellationToken
+        );
+
     public static async Task<string> OptimizeHighSpecVideoForWallpaperAsync(
         string sourcePath,
+        WallpaperFitMode fitMode,
+        bool useMonitorAwareMath,
         CancellationToken cancellationToken = default
     )
     {
@@ -145,28 +316,65 @@ public static class WallpaperMediaHelper
 
         var fileHash = ComputeFileHash(sourcePath);
         Directory.CreateDirectory(CacheDirectory);
-        var cachedOptPath = Path.Combine(CacheDirectory, $"opt1080p30_{fileHash}.mp4");
+
+        var probe = await ProbeHighSpecOptimizationAsync(ffmpegPath, sourcePath, cancellationToken);
+        if (!probe.NeedsOptimize)
+        {
+            return sourcePath;
+        }
+
+        string cacheTag;
+        string vfArgs;
+        string rateArgs;
+        if (useMonitorAwareMath && probe.Width > 0 && probe.Height > 0)
+        {
+            var mw = (uint)Math.Max(0, DesktopNativeMethods.GetSystemMetrics(DesktopNativeMethods.SM_CXSCREEN));
+            var mh = (uint)Math.Max(0, DesktopNativeMethods.GetSystemMetrics(DesktopNativeMethods.SM_CYSCREEN));
+            var fpsNum = (uint)Math.Max(1, Math.Round((probe.Fps > 0 ? probe.Fps : 30.0) * 1000.0));
+            var target = ComputeOptimizerTarget(
+                probe.Width,
+                probe.Height,
+                fpsNum,
+                1000,
+                probe.BitrateBps,
+                mw,
+                mh,
+                60.0,
+                "balanced",
+                fitMode
+            );
+            var targetFps = Math.Round((double)target.FpsNumerator / target.FpsDenominator, 2);
+            var bitrateKbps = Math.Max(1000, target.BitrateBps / 1000);
+            cacheTag = $"opt_{target.Width}x{target.Height}_{Math.Round(targetFps)}fps_{fileHash}";
+            vfArgs = $"-vf \"scale={target.Width}:{target.Height},fps={targetFps.ToString(global::System.Globalization.CultureInfo.InvariantCulture)}\"";
+            rateArgs = $"-b:v {bitrateKbps}k -maxrate {bitrateKbps}k -bufsize {bitrateKbps * 2}k";
+            DesktopAttachHelper.LogAttach(
+                $"Optimizer target: {target.Width}x{target.Height} @ {targetFps:0.##}fps, {bitrateKbps}kbps (source={probe.Width}x{probe.Height}, monitor={mw}x{mh}, fit={fitMode})"
+            );
+        }
+        else
+        {
+            cacheTag = $"opt1080p30_{fileHash}";
+            vfArgs = "-vf \"scale='min(1920,iw)':-2,fps=30\"";
+            rateArgs = "-crf 21";
+        }
+
+        var cachedOptPath = Path.Combine(CacheDirectory, $"{cacheTag}.mp4");
         if (File.Exists(cachedOptPath) && new FileInfo(cachedOptPath).Length > 0)
         {
             return cachedOptPath;
         }
 
-        var needsOptimize = await NeedsHighSpecOptimizationAsync(ffmpegPath, sourcePath, cancellationToken);
-        if (!needsOptimize)
-        {
-            return sourcePath;
-        }
-
         var jobDir = CreateJobDirectory();
-        var tempOut = Path.Combine(jobDir, $"opt1080p30_{fileHash}.mp4");
+        var tempOut = Path.Combine(jobDir, $"{cacheTag}.mp4");
         try
         {
             var psi = new ProcessStartInfo
             {
                 FileName = ffmpegPath,
                 Arguments =
-                    $"-y -i \"{sourcePath}\" -c:v libx264 -preset fast -crf 21 -pix_fmt yuv420p "
-                    + "-vf \"scale='min(1920,iw)':-2,fps=30\" -c:a aac -b:a 128k -movflags +faststart "
+                    $"-y -i \"{sourcePath}\" -c:v libx264 -preset fast {rateArgs} -pix_fmt yuv420p "
+                    + $"{vfArgs} -c:a aac -b:a 128k -movflags +faststart "
                     + $"\"{tempOut}\"",
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -185,7 +393,7 @@ public static class WallpaperMediaHelper
             if (proc.ExitCode == 0 && File.Exists(tempOut) && new FileInfo(tempOut).Length > 0)
             {
                 File.Move(tempOut, cachedOptPath, overwrite: true);
-                Logger.Info($"Created optimized 1080p30 H.264 wallpaper cache copy: {cachedOptPath}");
+                Logger.Info($"Created optimized H.264 wallpaper cache copy: {cachedOptPath}");
                 return cachedOptPath;
             }
         }
@@ -195,7 +403,7 @@ public static class WallpaperMediaHelper
         }
         catch (Exception ex)
         {
-            Logger.Warn($"Optional 1080p30 wallpaper optimization failed; using original: {ex.Message}");
+            Logger.Warn($"Optional wallpaper optimization failed; using original: {ex.Message}");
         }
         finally
         {
@@ -205,7 +413,7 @@ public static class WallpaperMediaHelper
         return sourcePath;
     }
 
-    private static async Task<bool> NeedsHighSpecOptimizationAsync(
+    private static async Task<MediaProbeInfo> ProbeHighSpecOptimizationAsync(
         string ffmpegPath,
         string sourcePath,
         CancellationToken cancellationToken
@@ -225,7 +433,7 @@ public static class WallpaperMediaHelper
             using var proc = Process.Start(psi);
             if (proc == null)
             {
-                return false;
+                return default;
             }
 
             var stderr = await proc.StandardError.ReadToEndAsync(cancellationToken);
@@ -236,27 +444,23 @@ public static class WallpaperMediaHelper
                 .FirstOrDefault(l => l.Contains("Video:", StringComparison.OrdinalIgnoreCase));
             if (string.IsNullOrWhiteSpace(streamLine))
             {
-                return false;
+                return default;
             }
 
-            if (
-                streamLine.Contains("hevc", StringComparison.OrdinalIgnoreCase)
-                || streamLine.Contains("h265", StringComparison.OrdinalIgnoreCase)
-                || streamLine.Contains("av1", StringComparison.OrdinalIgnoreCase)
-            )
-            {
-                return true;
-            }
+            uint width = 0;
+            uint height = 0;
+            double fps = 30.0;
+            uint bitrateBps = 0;
 
             var resMatch = global::System.Text.RegularExpressions.Regex.Match(streamLine, @"(\d{3,5})x(\d{3,5})");
             if (
                 resMatch.Success
-                && int.TryParse(resMatch.Groups[1].Value, out var w)
-                && int.TryParse(resMatch.Groups[2].Value, out var h)
-                && (w > 1920 || h > 1080)
+                && uint.TryParse(resMatch.Groups[1].Value, out var w)
+                && uint.TryParse(resMatch.Groups[2].Value, out var h)
             )
             {
-                return true;
+                width = w;
+                height = h;
             }
 
             var fpsMatch = global::System.Text.RegularExpressions.Regex.Match(streamLine, @"(\d+(?:\.\d+)?)\s+fps");
@@ -266,17 +470,30 @@ public static class WallpaperMediaHelper
                     fpsMatch.Groups[1].Value,
                     global::System.Globalization.NumberStyles.Float,
                     global::System.Globalization.CultureInfo.InvariantCulture,
-                    out var fps
+                    out var parsedFps
                 )
-                && fps > 30.5
             )
             {
-                return true;
+                fps = parsedFps;
             }
+
+            var bitrateMatch = global::System.Text.RegularExpressions.Regex.Match(streamLine, @"(\d+)\s+kb/s");
+            if (bitrateMatch.Success && uint.TryParse(bitrateMatch.Groups[1].Value, out var kbps))
+            {
+                bitrateBps = kbps * 1000;
+            }
+
+            var heavyCodec =
+                streamLine.Contains("hevc", StringComparison.OrdinalIgnoreCase)
+                || streamLine.Contains("h265", StringComparison.OrdinalIgnoreCase)
+                || streamLine.Contains("av1", StringComparison.OrdinalIgnoreCase);
+
+            var needsOptimize = heavyCodec || width > 1920 || height > 1080 || fps > 30.5;
+            return new MediaProbeInfo(needsOptimize, width, height, fps, bitrateBps);
         }
         catch { }
 
-        return false;
+        return default;
     }
 
     /// <summary>

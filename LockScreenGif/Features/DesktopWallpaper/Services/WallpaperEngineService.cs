@@ -130,6 +130,8 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
     {
         _performanceMonitor = new WallpaperPerformanceMonitor(this);
         _audioCaptureService.SpectrumReady += OnAudioSpectrumReady;
+        _performanceMonitor.AutoMuteStateChanged += OnAutoMuteStateChanged;
+        _performanceMonitor.AutoPauseStateChanged += OnAutoPauseStateChangedForAudio;
         WallpaperMediaHelper.CleanupStaleJobDirectories();
         RefreshMonitors();
         CheckExistingPlayerProcess();
@@ -162,6 +164,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
                         _playerProcess = proc;
                         Status = WallpaperEngineStatus.Running;
                         _performanceMonitor.Start();
+            RefreshAudioPolicyActive();
                         Logger.Info($"Detected active background wallpaper player process (PID {pid}).");
                     }
                 }
@@ -242,11 +245,12 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
                 effectiveSource = await WallpaperMediaHelper.CopySourceToWallpaperCacheAsync(item.SourcePathOrUrl, cancellationToken);
                 if (item.Type == WallpaperType.Video && _performanceMonitor.Rules.OptimizeHighSpecVideosOnImport)
                 {
-                    effectiveSource = await WallpaperMediaHelper.OptimizeHighSpecVideoForWallpaperAsync(effectiveSource, cancellationToken);
-                }
-                if (item.Type == WallpaperType.Video && _performanceMonitor.Rules.OptimizeHighSpecVideosOnImport)
-                {
-                    effectiveSource = await WallpaperMediaHelper.OptimizeHighSpecVideoForWallpaperAsync(effectiveSource, cancellationToken);
+                    effectiveSource = await WallpaperMediaHelper.OptimizeHighSpecVideoForWallpaperAsync(
+                        effectiveSource,
+                        item.FitMode,
+                        _performanceMonitor.Rules.UseMonitorAwareOptimizerMath,
+                        cancellationToken
+                    );
                 }
             }
 
@@ -297,6 +301,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
 
                     Status = WallpaperEngineStatus.Running;
                     _performanceMonitor.Start();
+            RefreshAudioPolicyActive();
                     return true;
                 }
             }
@@ -394,6 +399,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
 
             Status = WallpaperEngineStatus.Running;
             _performanceMonitor.Start();
+            RefreshAudioPolicyActive();
             Logger.Info($"Wallpaper '{item.Title}' applied and playing via isolated background process.");
             return true;
         }
@@ -644,6 +650,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
         {
             _currentWallpaper.Volume = volume;
         }
+        RefreshAudioPolicyActive();
         await SendCommandAsync($"VOLUME {(volume * 100.0).ToString("F1", CultureInfo.InvariantCulture)}");
     }
 
@@ -653,7 +660,36 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
         {
             _currentWallpaper.IsMuted = muted;
         }
+        RefreshAudioPolicyActive();
         await SendCommandAsync($"MUTE {(muted ? "true" : "false")}");
+    }
+
+    private void RefreshAudioPolicyActive()
+    {
+        var item = _currentWallpaper;
+        var hasAudioTrack = item != null && item.Type != WallpaperType.Image;
+        var active =
+            IsRunning
+            && !_performanceMonitor.IsAutoPaused
+            && hasAudioTrack
+            && item != null
+            && !item.IsMuted
+            && item.Volume > 0.001;
+        _performanceMonitor.SetAudioPolicyActive(active);
+    }
+
+    private void OnAutoPauseStateChangedForAudio(object? sender, (bool IsPaused, string? Reason) e)
+    {
+        RefreshAudioPolicyActive();
+    }
+
+    private void OnAutoMuteStateChanged(object? sender, (bool ShouldMute, string? Reason) e)
+    {
+        if (_currentWallpaper == null || _currentWallpaper.IsMuted || !IsRunning)
+        {
+            return;
+        }
+        _ = SendCommandAsync($"MUTE {(e.ShouldMute ? "true" : "false")}");
     }
 
     public async Task SetPlaybackRateAsync(double rate)
@@ -693,6 +729,8 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
 
         _performanceMonitor.Dispose();
         _audioCaptureService.Dispose();
+        _performanceMonitor.AutoMuteStateChanged -= OnAutoMuteStateChanged;
+        _performanceMonitor.AutoPauseStateChanged -= OnAutoPauseStateChangedForAudio;
         _inputForwarder.Dispose();
 
         // Note: Closing the main app does NOT kill the player process.

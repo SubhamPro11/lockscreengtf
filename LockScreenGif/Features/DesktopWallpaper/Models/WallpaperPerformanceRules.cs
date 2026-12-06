@@ -24,6 +24,14 @@ public sealed class WallpaperPerformanceRules
     public bool OptimizeHighSpecVideosOnImport { get; set; }
     public bool KeepRunningOnAppClose { get; set; }
 
+    // Safe feature toggles for ported Lite Wallpaper enhancements (fallback to legacy behavior when false)
+    public bool UseEnhancedLockDetection { get; set; } = true;
+    public bool UseEcoQos { get; set; } = true;
+    public bool UseMonitorAwareOptimizerMath { get; set; } = true;
+    public bool AutoMuteOnFullscreen { get; set; } = true;
+    public bool AutoMuteWhenOtherAppPlaysAudio { get; set; } = true;
+    public bool UseEventDrivenCoverage { get; set; } = true;
+
     // Extended rules for smart power & process management
     public bool PauseWhenIdle { get; set; }
     public int IdleMinutes { get; set; } = 5;
