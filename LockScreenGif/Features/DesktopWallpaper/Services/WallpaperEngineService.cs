@@ -471,17 +471,20 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
 
     private async Task<string?> SendCommandAsync(string command, int timeoutMs = 3000, CancellationToken cancellationToken = default)
     {
-        await _ipcGate.WaitAsync(cancellationToken);
+        using var timeoutCts = new CancellationTokenSource(timeoutMs);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
+        var gateAcquired = false;
         try
         {
+            await _ipcGate.WaitAsync(linkedCts.Token);
+            gateAcquired = true;
+
             await using var pipe = new NamedPipeClientStream(
                 ".",
                 WallpaperPlayerProcess.NamedPipeName,
                 PipeDirection.InOut,
                 PipeOptions.Asynchronous
             );
-            using var timeoutCts = new CancellationTokenSource(timeoutMs);
-            using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
 
             await pipe.ConnectAsync(linkedCts.Token);
 
@@ -504,7 +507,10 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
         }
         finally
         {
-            _ipcGate.Release();
+            if (gateAcquired)
+            {
+                _ipcGate.Release();
+            }
         }
     }
 
