@@ -30,11 +30,16 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
     /// <summary>Raised if mpv exits on its own (crash, killed). Not raised for a requested stop.</summary>
     public event Action? Exited;
 
-    public MpvWallpaperPlayer(string? mpvExePath = null) => _mpvExe = mpvExePath ?? DefaultPath;
+    public MpvWallpaperPlayer(string? mpvExePath = null) => _mpvExe = mpvExePath ?? ResolveDefaultPath();
 
-    public static string DefaultPath { get; } = Path.Combine(AppContext.BaseDirectory, "Wallpaper", "mpv", "mpv.exe");
+    public static string BundledPath { get; } = Path.Combine(AppContext.BaseDirectory, "Wallpaper", "mpv", "mpv.exe");
 
-    public static bool IsAvailable(string? mpvExePath = null) => File.Exists(mpvExePath ?? DefaultPath);
+    public static string DefaultPath => ResolveDefaultPath();
+
+    public static string ResolveDefaultPath() =>
+        File.Exists(MpvRuntimeDownloader.LocalMpvExePath) ? MpvRuntimeDownloader.LocalMpvExePath : BundledPath;
+
+    public static bool IsAvailable(string? mpvExePath = null) => File.Exists(mpvExePath ?? ResolveDefaultPath());
 
     public bool HasExited => _process is null || _process.HasExited;
     public bool IsPlaying => _isPlaying && !HasExited;

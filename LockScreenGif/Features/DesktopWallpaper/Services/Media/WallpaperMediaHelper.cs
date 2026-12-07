@@ -20,6 +20,8 @@ public static class WallpaperMediaHelper
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LockscreenGif", "wallpaper-cache");
 
     public const long LargeMediaStreamThresholdBytes = 64 * 1024 * 1024;
+    public const long DefaultMaxCacheBytes = 256L * 1024 * 1024;
+    private static readonly TimeSpan DefaultMaxCacheAge = TimeSpan.FromDays(14);
 
     private static string CacheDirectory => WallpaperCacheDirectory;
 
@@ -376,6 +378,7 @@ public static class WallpaperMediaHelper
             {
                 File.Move(tempOut, cachedOptPath, overwrite: true);
                 Logger.Info($"Created optimized H.264 wallpaper cache copy: {cachedOptPath}");
+                EnforceWallpaperCacheQuota(cachedOptPath);
                 return cachedOptPath;
             }
         }
@@ -479,6 +482,52 @@ public static class WallpaperMediaHelper
     }
 
     /// <summary>
+    /// Enforces a size cap and max age on %LocalAppData%\LockscreenGif\wallpaper-cache ONLY
+    /// (never touches the lockscreen cache), preserving the active wallpaper file.
+    /// </summary>
+    public static void EnforceWallpaperCacheQuota(string? activeFilePath = null, long maxBytes = DefaultMaxCacheBytes)
+    {
+        try
+        {
+            if (!Directory.Exists(CacheDirectory))
+            {
+                return;
+            }
+
+            var activeFull = string.IsNullOrWhiteSpace(activeFilePath) ? null : Path.GetFullPath(activeFilePath);
+            var cutoffUtc = DateTime.UtcNow - DefaultMaxCacheAge;
+            var entries = new DirectoryInfo(CacheDirectory)
+                .GetFiles("*", SearchOption.TopDirectoryOnly)
+                .Where(f => !string.Equals(f.FullName, activeFull, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(f => f.LastWriteTimeUtc)
+                .ToList();
+
+            long totalBytes = entries.Sum(f => f.Length);
+            if (!string.IsNullOrWhiteSpace(activeFull) && File.Exists(activeFull))
+            {
+                totalBytes += new FileInfo(activeFull).Length;
+            }
+
+            foreach (var file in entries)
+            {
+                if (file.LastWriteTimeUtc >= cutoffUtc && totalBytes <= maxBytes)
+                {
+                    continue;
+                }
+
+                var size = file.Length;
+                try
+                {
+                    file.Delete();
+                    totalBytes = Math.Max(0, totalBytes - size);
+                }
+                catch { }
+            }
+        }
+        catch { }
+    }
+
+    /// <summary>
     /// Copies a local source file into %LocalAppData%\LockscreenGif\wallpaper-cache using read-only
     /// shared access so the user's original file is never locked during rendering or FFmpeg processing.
     /// </summary>
@@ -544,6 +593,7 @@ public static class WallpaperMediaHelper
             }
 
             MoveIntoCacheSafe(tempPath, cachedPath);
+            EnforceWallpaperCacheQuota(cachedPath);
             return cachedPath;
         }
         finally

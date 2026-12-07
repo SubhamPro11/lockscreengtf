@@ -19,6 +19,7 @@
     <SupportedOSPlatformVersion>10.0.26100.0</SupportedOSPlatformVersion>
     <WindowsSdkPackageVersion>10.0.26100.87</WindowsSdkPackageVersion>
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
@@ -74,12 +75,6 @@
     <Folder Include="Properties\PublishProfiles\" />
     <Folder Include="Vendor\FFMPEG\" />
     <Folder Include="Vendor\gifski\" />
-    <Folder Include="Wallpaper\mpv\" />
-  </ItemGroup>
-  <ItemGroup>
-    <Content Include="Wallpaper\mpv\**">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
   </ItemGroup>
 
 

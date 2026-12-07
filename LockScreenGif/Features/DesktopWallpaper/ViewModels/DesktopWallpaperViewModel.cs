@@ -11,6 +11,8 @@ using LockscreenGif.Contracts.Services;
 using LockscreenGif.Features.DesktopWallpaper.Models;
 using LockscreenGif.Features.DesktopWallpaper.Services;
 using LockscreenGif.Features.DesktopWallpaper.Services.Library;
+using LockscreenGif.Features.DesktopWallpaper.Services.Media;
+using LockscreenGif.Features.DesktopWallpaper.Services.Renderers;
 using LockscreenGif.Features.DesktopWallpaper.Services.System;
 using Microsoft.UI.Dispatching;
 
@@ -122,6 +124,22 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
         get => _hasSyncNotice;
         set => SetProperty(ref _hasSyncNotice, value);
     }
+
+    private bool _isMpvDownloading;
+    public bool IsMpvDownloading
+    {
+        get => _isMpvDownloading;
+        set => SetProperty(ref _isMpvDownloading, value);
+    }
+
+    private double _mpvDownloadProgress;
+    public double MpvDownloadProgress
+    {
+        get => _mpvDownloadProgress;
+        set => SetProperty(ref _mpvDownloadProgress, value);
+    }
+
+    public System.Windows.Input.ICommand RetryMpvDownloadCommand => new RelayCommand(() => _ = EnsureMpvRuntimeInBackgroundAsync());
 
     public bool IsRunAtStartup
     {
@@ -1160,12 +1178,20 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
                 ErrorMessage = _engineService.CurrentErrorMessage ?? "Failed to apply wallpaper. Please try again.";
                 HasError = true;
             }
-            else if (SelectedMonitor != null)
+            else
             {
-                var entry = _libraryService.Items.FirstOrDefault(x => x.SourcePathOrUrl == SourceInput);
-                if (entry != null)
+                if (SelectedMonitor != null)
                 {
-                    await _libraryService.SetMonitorSelectionAsync(SelectedMonitor.DeviceName, entry.Id);
+                    var entry = _libraryService.Items.FirstOrDefault(x => x.SourcePathOrUrl == SourceInput);
+                    if (entry != null)
+                    {
+                        await _libraryService.SetMonitorSelectionAsync(SelectedMonitor.DeviceName, entry.Id);
+                    }
+                }
+
+                if (type == WallpaperType.Video && PreferMpvForVideos && !MpvWallpaperPlayer.IsAvailable())
+                {
+                    _ = EnsureMpvRuntimeInBackgroundAsync();
                 }
             }
         }
@@ -1252,6 +1278,48 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private async Task EnsureMpvRuntimeInBackgroundAsync()
+    {
+        if (IsMpvDownloading || MpvWallpaperPlayer.IsAvailable())
+        {
+            return;
+        }
+
+        IsMpvDownloading = true;
+        MpvDownloadProgress = 0;
+        var progress = new Progress<(double Percent, string Status)>(update =>
+        {
+            _dispatcherQueue.TryEnqueue(() =>
+            {
+                MpvDownloadProgress = update.Percent;
+                SyncNotice = update.Status;
+                HasSyncNotice = !string.IsNullOrWhiteSpace(update.Status);
+            });
+        });
+
+        try
+        {
+            var ok = await MpvRuntimeDownloader.EnsureInstalledAsync(progress);
+            _dispatcherQueue.TryEnqueue(() =>
+            {
+                if (ok)
+                {
+                    SyncNotice = "mpv runtime downloaded. It will be used on your next video wallpaper apply.";
+                    HasSyncNotice = true;
+                }
+                else if (!string.IsNullOrWhiteSpace(MpvRuntimeDownloader.LastError))
+                {
+                    SyncNotice = MpvRuntimeDownloader.LastError;
+                    HasSyncNotice = true;
+                }
+            });
+        }
+        finally
+        {
+            _dispatcherQueue.TryEnqueue(() => IsMpvDownloading = false);
         }
     }
 
