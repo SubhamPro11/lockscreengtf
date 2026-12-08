@@ -1,0 +1,35 @@
+name: Bug Report
+description: Report an issue with LockscreenGif (never attach diagnostic ZIPs publicly)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Privacy Notice:** GitHub issues are **public**. **Do NOT attach your `LockscreenGif-report-*.zip` file here.**
+        > Send the report ZIP privately by email to **crygenesis11@gmail.com** and include your Report ID below.
+  - type: input
+    id: report_id
+    attributes:
+      label: Report ID
+      description: Generated in the "Report a problem" dialog (e.g., LG-7K3Q)
+      placeholder: LG-XXXX
+    validations:
+      required: false
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+      description: Describe the issue (avoid pasting personal paths or filenames).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we reproduce this problem?
+      placeholder: |
+        1. Open LockscreenGif...
+        2. ...
+    validations:
+      required: true

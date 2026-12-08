@@ -403,6 +403,7 @@ public sealed partial class SettingsPage : Page
             UpdateStatusInfoBar.Title = "Download timed out";
             UpdateStatusInfoBar.Message = ex.Message;
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
         }
         catch (System.Net.Http.HttpRequestException ex)
         {
@@ -411,6 +412,7 @@ public sealed partial class SettingsPage : Page
             UpdateStatusInfoBar.Title = "Download failed (network error)";
             UpdateStatusInfoBar.Message = $"Network error while downloading update: {ex.Message}";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
         }
         catch (IOException ex)
         {
@@ -419,6 +421,7 @@ public sealed partial class SettingsPage : Page
             UpdateStatusInfoBar.Title = "Download failed (file/disk error)";
             UpdateStatusInfoBar.Message = ex.Message;
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -427,6 +430,7 @@ public sealed partial class SettingsPage : Page
             UpdateStatusInfoBar.Title = "Download failed (access denied)";
             UpdateStatusInfoBar.Message = ex.Message;
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
         }
         catch (Exception ex)
         {
@@ -435,13 +439,39 @@ public sealed partial class SettingsPage : Page
             UpdateStatusInfoBar.Title = "Download failed";
             UpdateStatusInfoBar.Message = ex.Message;
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
         }
         finally
         {
-            UpdateStatusInfoBar.ActionButton = null;
+            if (UpdateStatusInfoBar.Severity != InfoBarSeverity.Error)
+            {
+                UpdateStatusInfoBar.ActionButton = null;
+            }
             DownloadUpdateButton.IsEnabled = true;
             CheckUpdatesButton.IsEnabled = true;
         }
+    }
+
+    private Button CreateUpdateReportButton(string errorDetail)
+    {
+        var btn = new Button { Content = "Report a problem" };
+        btn.Click += async (_, _) =>
+        {
+            if (XamlRoot == null)
+            {
+                return;
+            }
+            var dialog = new LockscreenGif.Features.Reporting.ReportProblemDialog(
+                App.GetService<LockscreenGif.Features.Reporting.ProblemReportService>(),
+                LockscreenGif.Features.Reporting.ProblemArea.Update,
+                $"Update failed: {errorDetail}"
+            )
+            {
+                XamlRoot = XamlRoot,
+            };
+            await dialog.ShowAsync();
+        };
+        return btn;
     }
 
     private static void CleanupPartialFile(string? partPath)

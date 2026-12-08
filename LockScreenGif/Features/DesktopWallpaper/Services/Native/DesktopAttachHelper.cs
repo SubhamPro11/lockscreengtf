@@ -234,6 +234,9 @@ internal static class DesktopAttachHelper
         return null;
     }
 
+    private static readonly object _attachLogLock = new();
+    private const long MaxAttachLogBytes = 2L * 1024 * 1024;
+
     internal static void LogAttach(string message)
     {
         Logger.Info($"[WallpaperAttach] {message}");
@@ -242,9 +245,18 @@ internal static class DesktopAttachHelper
             var logDir = Logger.GetLogPath();
             if (!string.IsNullOrWhiteSpace(logDir))
             {
-                global::System.IO.Directory.CreateDirectory(logDir);
-                var attachLog = global::System.IO.Path.Combine(logDir, "wallpaper-attach.log");
-                global::System.IO.File.AppendAllText(attachLog, $"{DateTime.UtcNow:O} {message}{Environment.NewLine}");
+                lock (_attachLogLock)
+                {
+                    global::System.IO.Directory.CreateDirectory(logDir);
+                    var attachLog = global::System.IO.Path.Combine(logDir, "wallpaper-attach.log");
+                    var rotatedLog = global::System.IO.Path.Combine(logDir, "wallpaper-attach.1.log");
+                    var info = new global::System.IO.FileInfo(attachLog);
+                    if (info.Exists && info.Length >= MaxAttachLogBytes)
+                    {
+                        global::System.IO.File.Move(attachLog, rotatedLog, overwrite: true);
+                    }
+                    global::System.IO.File.AppendAllText(attachLog, $"{DateTime.UtcNow:O} {message}{Environment.NewLine}");
+                }
             }
         }
         catch { }

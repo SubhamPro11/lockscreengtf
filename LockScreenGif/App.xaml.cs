@@ -117,6 +117,7 @@ public partial class App : Application
                     services.AddSingleton<LockscreenGif.Features.DesktopWallpaper.Services.System.WallpaperTrayService>();
                     services.AddTransient<LockscreenGif.Features.DesktopWallpaper.ViewModels.DesktopWallpaperViewModel>();
                     services.AddTransient<LockscreenGif.Features.DesktopWallpaper.Views.DesktopWallpaperPage>();
+                    services.AddSingleton<LockscreenGif.Features.Reporting.ProblemReportService>();
 
                     // Views and ViewModels
                     services.AddTransient<MainViewModel>();

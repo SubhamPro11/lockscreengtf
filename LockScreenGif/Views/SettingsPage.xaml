@@ -422,6 +422,11 @@
                                         Click="SaveLogs_Click"
                                         Style="{StaticResource MaterialOutlinedButtonStyle}"
                                         AutomationProperties.Name="Save application logs as ZIP file" />
+                                <Button x:Name="ReportProblemButton"
+                                        Content="Report a problem"
+                                        Click="ReportProblem_Click"
+                                        Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                        AutomationProperties.Name="Report a problem and generate a diagnostic archive" />
                             </StackPanel>
                         </Grid>
 

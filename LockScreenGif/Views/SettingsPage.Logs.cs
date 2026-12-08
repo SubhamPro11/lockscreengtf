@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using LockscreenGif.Features.Reporting;
 using LockscreenGif.Services;
 using LockscreenGif.Services.Analytics;
 using Microsoft.UI.Xaml;
@@ -41,6 +42,16 @@ public sealed partial class SettingsPage
         {
             SetLogActionPending(false);
         }
+    }
+
+    private async void ReportProblem_Click(object sender, RoutedEventArgs args)
+    {
+        if (XamlRoot == null)
+        {
+            return;
+        }
+        var dialog = new ReportProblemDialog(App.GetService<ProblemReportService>()) { XamlRoot = XamlRoot };
+        await dialog.ShowAsync();
     }
 
     private async void SaveLogs_Click(object sender, RoutedEventArgs args)
