@@ -503,23 +503,43 @@ await RunTestAsync(
         await xwinwrap.StopAsync();
         Assert(x11Runner.Started[0].Killed, "xwinwrap should be killed on StopAsync");
 
-        // Process lifetime wrapper command check
+        // Process lifetime wrapper command check (setpriv outside AND inside setsid --wait)
         var wrapped = LinuxProcessLifetime.BuildLaunchCommand(
             new LinuxProcessStartInfo("mpvpaper", ["-o", "--no-config", "ALL", "v.mp4"], true, true),
             useSetpriv: true,
             useSetsid: true
         );
+        string[] expectedWrapped =
+        [
+            "setpriv",
+            "--pdeathsig",
+            "TERM",
+            "setsid",
+            "--wait",
+            "setpriv",
+            "--pdeathsig",
+            "TERM",
+            "mpvpaper",
+            "-o",
+            "--no-config",
+            "ALL",
+            "v.mp4",
+        ];
+        string[] actualWrapped = [wrapped.FileName, .. wrapped.Arguments];
+        Assert(actualWrapped.SequenceEqual(expectedWrapped), $"Unexpected setpriv wrapper: {string.Join(" ", actualWrapped)}");
+
+        // Fallback when setpriv is missing
+        var fallbackWrapped = LinuxProcessLifetime.BuildLaunchCommand(
+            new LinuxProcessStartInfo("mpvpaper", ["ALL", "v.mp4"], true, true),
+            useSetpriv: false,
+            useSetsid: true
+        );
         Assert(
-            wrapped.FileName == "setpriv"
-                && wrapped.Arguments[0] == "--pdeathsig"
-                && wrapped.Arguments[1] == "TERM"
-                && wrapped.Arguments[2] == "setsid"
-                && wrapped.Arguments[3] == "--wait"
-                && wrapped.Arguments[4] == "mpvpaper",
-            $"Unexpected setpriv wrapper: {wrapped.FileName} {string.Join(" ", wrapped.Arguments)}"
+            fallbackWrapped.FileName == "setsid" && fallbackWrapped.Arguments.SequenceEqual(["--wait", "mpvpaper", "ALL", "v.mp4"]),
+            "Fallback without setpriv should still use setsid --wait"
         );
 
-        // Pidfile + stale cleanup check against fake /proc
+        // Pidfile + /proc cmdline marker stale cleanup check against fake /proc
         var tempDir = Path.Combine(Path.GetTempPath(), $"lg-pids-{Guid.NewGuid():N}");
         var pidsDir = Path.Combine(tempDir, "pids");
         var procRoot = Path.Combine(tempDir, "proc");
@@ -529,15 +549,49 @@ await RunTestAsync(
             File.WriteAllText(Path.Combine(procRoot, "501", "comm"), "mpvpaper\n");
             Directory.CreateDirectory(Path.Combine(procRoot, "502"));
             File.WriteAllText(Path.Combine(procRoot, "502", "comm"), "bash\n");
+            File.WriteAllText(Path.Combine(procRoot, "502", "cmdline"), "bash\0-i\0");
+
+            // Matching mpv with our marker (no pidfile!)
+            Directory.CreateDirectory(Path.Combine(procRoot, "601"));
+            File.WriteAllText(Path.Combine(procRoot, "601", "comm"), "mpv\n");
+            File.WriteAllText(
+                Path.Combine(procRoot, "601", "cmdline"),
+                "mpv\0--no-config\0--input-ipc-server=/run/user/1000/lockscreengif-42.sock\0"
+            );
+
+            // Unrelated mpv without our marker (must NOT be killed)
+            Directory.CreateDirectory(Path.Combine(procRoot, "602"));
+            File.WriteAllText(Path.Combine(procRoot, "602", "comm"), "mpv\n");
+            File.WriteAllText(Path.Combine(procRoot, "602", "cmdline"), "mpv\0/home/user/movie.mp4\0");
 
             LinuxProcessLifetime.WritePidFile(pidsDir, 501, "mpvpaper");
             LinuxProcessLifetime.WritePidFile(pidsDir, 502, "mpvpaper"); // PID reused by bash
             LinuxProcessLifetime.WritePidFile(pidsDir, 503, "xwinwrap"); // already dead
 
-            var killedPids = new List<int>();
-            var cleaned = LinuxProcessLifetime.CleanupStaleProcesses(pidsDir, new ProcFsReader(procRoot), pid => killedPids.Add(pid));
+            var termPids = new List<int>();
+            var forcePids = new List<int>();
+            var cleaned = LinuxProcessLifetime.CleanupStaleProcesses(
+                pidsDir,
+                new ProcFsReader(procRoot),
+                runtimeMarker: "--input-ipc-server=/run/user/1000/lockscreengif-",
+                terminateProcess: pid =>
+                {
+                    termPids.Add(pid);
+                    // Simulate PID 501 exiting on SIGTERM, while PID 601 ignores SIGTERM and needs SIGKILL
+                    if (pid == 501)
+                    {
+                        Directory.Delete(Path.Combine(procRoot, "501"), recursive: true);
+                    }
+                },
+                forceKillProcess: pid => forcePids.Add(pid),
+                sigkillGrace: TimeSpan.FromMilliseconds(100)
+            );
 
-            Assert(cleaned == 1 && killedPids.SequenceEqual([501]), $"Expected only PID 501 killed, got [{string.Join(",", killedPids)}]");
+            Assert(
+                cleaned == 2 && termPids.OrderBy(x => x).SequenceEqual([501, 601]),
+                $"Expected SIGTERM on [501, 601] (not 502/602), got [{string.Join(",", termPids)}]"
+            );
+            Assert(forcePids.SequenceEqual([601]), $"Expected SIGKILL fallback on 601, got [{string.Join(",", forcePids)}]");
             Assert(Directory.GetFiles(pidsDir, "*.pid").Length == 0, "All stale pidfiles should be removed");
         }
         finally

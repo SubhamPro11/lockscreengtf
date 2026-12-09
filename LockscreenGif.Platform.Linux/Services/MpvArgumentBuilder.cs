@@ -11,6 +11,12 @@ public static class MpvArgumentBuilder
 {
     public const int MaxSocketPathBytes = 99;
 
+    public static string BuildIpcMarker(string? xdgRuntimeDir, uint uid = 1000)
+    {
+        var baseDir = string.IsNullOrWhiteSpace(xdgRuntimeDir) ? $"/tmp/lockscreengif-{uid}" : xdgRuntimeDir.TrimEnd('/');
+        return $"--input-ipc-server={baseDir}/lockscreengif-";
+    }
+
     public static string BuildIpcSocketPath(string? xdgRuntimeDir, string instanceId, uint uid = 1000, bool createDirectory = false)
     {
         var baseDir = string.IsNullOrWhiteSpace(xdgRuntimeDir) ? $"/tmp/lockscreengif-{uid}" : xdgRuntimeDir.TrimEnd('/');

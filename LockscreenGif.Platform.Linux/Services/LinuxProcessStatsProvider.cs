@@ -79,6 +79,12 @@ public sealed class ProcFsReader : IProcFs
         var path = Path.Combine(ProcRoot, pid.ToString(CultureInfo.InvariantCulture), "comm");
         return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
     }
+
+    public string? ReadCmdline(int pid)
+    {
+        var path = Path.Combine(ProcRoot, pid.ToString(CultureInfo.InvariantCulture), "cmdline");
+        return File.Exists(path) ? File.ReadAllText(path).Replace('\0', ' ').Trim() : null;
+    }
 }
 
 public sealed class LinuxProcessStatsProvider : IProcessStatsProvider

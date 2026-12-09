@@ -8,8 +8,8 @@ This guide covers verifying `LockscreenGif.Platform.Linux` and `LockscreenGif.Pl
 
 Child processes (`mpvpaper`, `xwinwrap`, `mpv`) are protected by three layers:
 1. **Normal stop / graceful exit**: `MpvPaperBackend.StopAsync` and `XwinwrapBackend.StopAsync` send `{"command":["quit"]}` over the mpv Unix socket, then `Kill(entireProcessTree: true)` and `WaitForExit(1500)`.
-2. **Crash or `SIGKILL` (`kill -9`)**: `LinuxProcessRunner` launches every child from **one long-lived dedicated background thread** (`LockscreenGif.LinuxProcessLauncher`) using `setpriv --pdeathsig TERM setsid --wait <exe> ...`. Because `PR_SET_PDEATHSIG` is bound to the creating kernel thread, when the app crashes or is killed with `SIGKILL`, the Linux kernel immediately delivers `SIGTERM` to the child process.
-3. **Fallback stale-process pidfile cleanup**: Every launched child records `<XDG_STATE_HOME>/lockscreengif/pids/<pid>.pid` with its expected `/proc/<pid>/comm` name (`mpvpaper` or `xwinwrap`). On next startup, `LinuxProcessLifetime.CleanupStaleProcesses` verifies `/proc/<pid>/comm` matches before killing, preventing PID-reuse mistakes.
+2. **Crash or `SIGKILL` (`kill -9`)**: Per `man prctl(2)`, `PR_SET_PDEATHSIG` is cleared on `fork(2)` (and `setsid --wait` forks per `man setsid(1)`). Therefore `LinuxProcessRunner` launches children from one long-lived dedicated thread using `setpriv --pdeathsig TERM setsid --wait setpriv --pdeathsig TERM <exe> ...` (and for `xwinwrap`, wraps the inner `mpv` with `setpriv --pdeathsig TERM mpv ...`), so both the `setsid` wrapper and the real child processes receive `SIGTERM` when their parent dies.
+3. **Fallback stale-process cleanup**: On startup (and `probe stop`), `LinuxProcessLifetime.CleanupStaleProcesses` checks `<XDG_STATE_HOME>/lockscreengif/pids/*.pid` (verifying `/proc/<pid>/comm`) AND scans `/proc` for `mpv`, `mpvpaper`, or `xwinwrap` whose `/proc/<pid>/cmdline` contains `--input-ipc-server=<runtime-dir>/lockscreengif-` (never killing by name alone), sending `SIGTERM` followed by `SIGKILL` after 2s.
 
 ---
 
@@ -33,9 +33,9 @@ Note: Windows-only options (`--media-controls=no`, `--gpu-api=d3d11`, `--hwdec=d
 
 ## 3. Build / Publish the Probe Tool
 
-From Windows (or inside the Linux VM):
+From Windows (or inside the Linux VM), publish as a **self-contained single file** so the VM needs no .NET runtime:
 ```bash
-dotnet publish LockscreenGif.Platform.Linux.Probe/LockscreenGif.Platform.Linux.Probe.csproj -r linux-x64 --self-contained -o ./probe-linux-x64
+dotnet publish LockscreenGif.Platform.Linux.Probe/LockscreenGif.Platform.Linux.Probe.csproj -r linux-x64 --self-contained true -p:PublishSingleFile=true -o ./probe-linux-x64
 ```
 Copy `./probe-linux-x64` to the VM and make the binary executable:
 ```bash
@@ -67,12 +67,9 @@ chmod +x ./LockscreenGif.Platform.Linux.Probe
    # Verify mpv does NOT hijack media keys or fail to launch due to --media-controls=no
    ./LockscreenGif.Platform.Linux.Probe stop
    ```
-6. Test `kill -9` cleanup:
-   Start `play` again in Terminal 1, note the probe PID (`pgrep -f LockscreenGif.Platform.Linux.Probe`), then in Terminal 2 run:
+6. Test `kill -9` cleanup automatically with `lifetime-test` (starts `play` in a child probe, sends `SIGKILL`, waits 3s, verifies no marked process remains, and runs next-startup cleanup):
    ```bash
-   kill -9 $(pgrep -f LockscreenGif.Platform.Linux.Probe)
-   sleep 1
-   pgrep -af "xwinwrap|mpv" || echo "Clean: no orphans left"
+   ./LockscreenGif.Platform.Linux.Probe lifetime-test ~/wallpaper.mp4 --muted --fill
    ```
 
 ---

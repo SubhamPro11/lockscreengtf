@@ -43,4 +43,5 @@ public interface IProcFs
     string? ReadStat(int pid);
     string? ReadStatus(int pid);
     string? ReadComm(int pid);
+    string? ReadCmdline(int pid);
 }

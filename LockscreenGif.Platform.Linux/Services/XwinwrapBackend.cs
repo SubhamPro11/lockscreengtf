@@ -58,9 +58,16 @@ public sealed class XwinwrapBackend : IWallpaperBackend
         }
     }
 
-    public static IReadOnlyList<string> BuildXwinwrapArguments(WallpaperItem item, string socketPath)
+    public static IReadOnlyList<string> BuildXwinwrapArguments(WallpaperItem item, string socketPath, bool wrapChildMpvWithSetpriv = true)
     {
-        var args = new List<string> { "-ov", "-ni", "-nf", "-un", "-b", "-s", "-st", "-sp", "-fdt", "--", "mpv" };
+        var args = new List<string> { "-ov", "-ni", "-nf", "-un", "-b", "-s", "-st", "-sp", "-fdt", "--" };
+        if (wrapChildMpvWithSetpriv)
+        {
+            args.Add("setpriv");
+            args.Add("--pdeathsig");
+            args.Add("TERM");
+        }
+        args.Add("mpv");
         args.AddRange(
             MpvArgumentBuilder.BuildDirectMpvCommand(
                 sourcePathOrUrl: item.SourcePathOrUrl,
@@ -93,7 +100,8 @@ public sealed class XwinwrapBackend : IWallpaperBackend
             _env.UserId,
             createDirectory: true
         );
-        var args = BuildXwinwrapArguments(item, socketPath);
+        var hasSetpriv = _env.FindExecutableOnPath("setpriv") != null;
+        var args = BuildXwinwrapArguments(item, socketPath, wrapChildMpvWithSetpriv: hasSetpriv);
         var proc = _processRunner.Start(new LinuxProcessStartInfo("xwinwrap", args, CreateProcessGroup: true, KillOnParentDeath: true));
         if (!string.IsNullOrEmpty(_pidsDirectory))
         {

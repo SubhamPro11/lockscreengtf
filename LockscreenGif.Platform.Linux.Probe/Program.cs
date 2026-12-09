@@ -1,6 +1,8 @@
+using System.Diagnostics;
 using System.Text.Json;
 using LockscreenGif.Core.Abstractions;
 using LockscreenGif.Features.DesktopWallpaper.Models;
+using LockscreenGif.Platform.Linux.Abstractions;
 using LockscreenGif.Platform.Linux.Services;
 
 var env = new SystemEnvironment();
@@ -8,6 +10,7 @@ var paths = new LinuxAppPathsStore(env);
 var detector = new LinuxDesktopEnvironmentDetector(env);
 var procFs = new ProcFsReader();
 var probeStateFile = Path.Combine(Path.GetDirectoryName(paths.LogDirectory)!, "probe-state.json");
+var marker = MpvArgumentBuilder.BuildIpcMarker(env.GetEnvironmentVariable("XDG_RUNTIME_DIR"), env.UserId);
 
 if (args.Length == 0)
 {
@@ -34,6 +37,8 @@ switch (command)
         return RunStats();
     case "stop":
         return await RunStopAsync();
+    case "lifetime-test":
+        return await RunLifetimeTestAsync(args[1..]);
     default:
         PrintUsage();
         return 1;
@@ -42,11 +47,12 @@ switch (command)
 int RunDetect()
 {
     var detail = detector.DetectDetailed();
-    Console.WriteLine($"Session:  {detail.Info.SessionType}");
-    Console.WriteLine($"Desktop:  {detail.Info.DesktopName}");
+    Console.WriteLine($"Session:    {detail.Info.SessionType}");
+    Console.WriteLine($"Desktop:    {detail.Info.DesktopName}");
     Console.WriteLine(
-        $"Tools:    mpv={detail.Tools.HasMpv}, mpvpaper={detail.Tools.HasMpvpaper}, xwinwrap={detail.Tools.HasXwinwrap}, ffmpeg={detail.Tools.HasFfmpeg}"
+        $"Tools:      mpv={detail.Tools.HasMpv}, mpvpaper={detail.Tools.HasMpvpaper}, xwinwrap={detail.Tools.HasXwinwrap}, ffmpeg={detail.Tools.HasFfmpeg}"
     );
+    Console.WriteLine($"Protection: {LinuxProcessLifetime.DescribeProtection(env)}");
     Console.WriteLine("Backends:");
     foreach (var b in detector.DetectAllBackends())
     {
@@ -69,18 +75,34 @@ int RunArgs(string[] rest)
         $"{Environment.ProcessId}-{output}",
         env.UserId
     );
+    var hasSetpriv = env.FindExecutableOnPath("setpriv") != null;
+    var hasSetsid = env.FindExecutableOnPath("setsid") != null;
+
+    Console.WriteLine($"Protection: {LinuxProcessLifetime.DescribeProtection(env)}");
 
     if (detail.Backend == LinuxBackendKind.WlrootsMpvpaper)
     {
         var cmdArgs = MpvPaperBackend.BuildMpvpaperArguments(output, item, sock);
-        Console.WriteLine($"mpvpaper {FormatArgs(cmdArgs)}");
+        var (exe, launchArgs) = LinuxProcessLifetime.BuildLaunchCommand(
+            new LinuxProcessStartInfo("mpvpaper", cmdArgs, true, true),
+            useSetpriv: hasSetpriv,
+            useSetsid: hasSetsid
+        );
+        Console.WriteLine($"Backend cmd: mpvpaper {FormatArgs(cmdArgs)}");
+        Console.WriteLine($"Launch argv: {exe} {FormatArgs(launchArgs)}");
         return 0;
     }
 
     if (detail.Backend == LinuxBackendKind.X11Xwinwrap)
     {
-        var cmdArgs = XwinwrapBackend.BuildXwinwrapArguments(item, sock);
-        Console.WriteLine($"xwinwrap {FormatArgs(cmdArgs)}");
+        var cmdArgs = XwinwrapBackend.BuildXwinwrapArguments(item, sock, wrapChildMpvWithSetpriv: hasSetpriv);
+        var (exe, launchArgs) = LinuxProcessLifetime.BuildLaunchCommand(
+            new LinuxProcessStartInfo("xwinwrap", cmdArgs, true, true),
+            useSetpriv: hasSetpriv,
+            useSetsid: hasSetsid
+        );
+        Console.WriteLine($"Backend cmd: xwinwrap {FormatArgs(cmdArgs)}");
+        Console.WriteLine($"Launch argv: {exe} {FormatArgs(launchArgs)}");
         return 0;
     }
 
@@ -95,7 +117,7 @@ async Task<int> RunPlayAsync(string[] rest)
         return 1;
     }
 
-    var cleaned = LinuxProcessLifetime.CleanupStaleProcesses(paths.StatePidsDirectory, procFs);
+    var cleaned = LinuxProcessLifetime.CleanupStaleProcesses(paths.StatePidsDirectory, procFs, marker);
     if (cleaned > 0)
     {
         Console.WriteLine($"Cleaned up {cleaned} stale wallpaper process(es).");
@@ -139,7 +161,8 @@ async Task<int> RunPlayAsync(string[] rest)
     }
 
     SaveProbeState(new ProbeState(pids.ToArray(), sockets.ToArray()));
-    Console.WriteLine($"Playing via {detail.Backend}. PIDs=[{string.Join(",", pids)}] Sockets=[{string.Join(",", sockets)}]");
+    Console.WriteLine($"Playing via {detail.Backend}. Protection: {LinuxProcessLifetime.DescribeProtection(env)}");
+    Console.WriteLine($"PIDs=[{string.Join(",", pids)}] Sockets=[{string.Join(",", sockets)}]");
     Console.WriteLine("Press Ctrl+C or run 'probe stop' from another terminal to stop.");
 
     using var stopCts = new CancellationTokenSource();
@@ -221,23 +244,90 @@ int RunStats()
 async Task<int> RunStopAsync()
 {
     var state = LoadProbeState();
-    if (state == null)
+    if (state != null)
     {
-        Console.Error.WriteLine("No active probe session found.");
+        foreach (var sock in state.SocketPaths)
+        {
+            try
+            {
+                await new MpvIpcClient(sock, TimeSpan.FromMilliseconds(500)).QuitAsync();
+            }
+            catch { }
+        }
+        TryDeleteProbeState();
+    }
+
+    var cleaned = LinuxProcessLifetime.CleanupStaleProcesses(paths.StatePidsDirectory, procFs, marker);
+    Console.WriteLine(
+        state != null ? $"Stop signal sent. Cleanup removed {cleaned} process(es)." : $"Cleanup removed {cleaned} stale process(es)."
+    );
+    return 0;
+}
+
+async Task<int> RunLifetimeTestAsync(string[] rest)
+{
+    if (!TryParsePlayArgs(rest, out _, out _, out _, out _))
+    {
         return 1;
     }
 
-    foreach (var sock in state.SocketPaths)
+    var selfExe = Environment.ProcessPath;
+    if (string.IsNullOrEmpty(selfExe))
     {
+        Console.Error.WriteLine("Cannot determine probe executable path.");
+        return 1;
+    }
+
+    TryDeleteProbeState();
+    var psi = new ProcessStartInfo { FileName = selfExe, UseShellExecute = false };
+    psi.ArgumentList.Add("play");
+    foreach (var a in rest)
+    {
+        psi.ArgumentList.Add(a);
+    }
+
+    using var childProbe = Process.Start(psi);
+    if (childProbe == null)
+    {
+        Console.Error.WriteLine("Failed to spawn probe play process.");
+        return 1;
+    }
+
+    var deadline = DateTime.UtcNow.AddSeconds(5);
+    while (DateTime.UtcNow < deadline && !File.Exists(probeStateFile))
+    {
+        await Task.Delay(100);
+    }
+
+    if (!File.Exists(probeStateFile))
+    {
+        Console.Error.WriteLine("Probe play did not become ready within 5s.");
         try
         {
-            await new MpvIpcClient(sock, TimeSpan.FromMilliseconds(500)).QuitAsync();
+            childProbe.Kill();
         }
         catch { }
+        return 2;
     }
+
+    Console.WriteLine($"Sending SIGKILL to probe PID {childProbe.Id}...");
+    childProbe.Kill();
+    await childProbe.WaitForExitAsync();
+
+    Console.WriteLine("Waiting 3 seconds...");
+    await Task.Delay(3000);
+
+    var remaining = LinuxProcessLifetime.FindRunningMarkedProcesses(procFs, marker);
+    Console.WriteLine($"Marked processes still running after SIGKILL + 3s: {remaining.Count}");
+    foreach (var (pid, comm) in remaining)
+    {
+        Console.WriteLine($"  - PID {pid} ({comm})");
+    }
+
+    var removed = LinuxProcessLifetime.CleanupStaleProcesses(paths.StatePidsDirectory, procFs, marker);
     TryDeleteProbeState();
-    Console.WriteLine("Stop signal sent.");
-    return 0;
+    Console.WriteLine($"Next-startup cleanup removed: {removed} process(es).");
+    return remaining.Count == 0 ? 0 : 3;
 }
 
 static bool TryParsePlayArgs(string[] rest, out string file, out string output, out bool muted, out bool fill)
@@ -322,6 +412,7 @@ static void PrintUsage()
     Console.WriteLine("  detect");
     Console.WriteLine("  args <file> [--output NAME] [--monitor N] [--muted] [--fill]");
     Console.WriteLine("  play <file> [--output NAME] [--monitor N] [--muted] [--fill]");
+    Console.WriteLine("  lifetime-test <file> [--output NAME] [--muted] [--fill]");
     Console.WriteLine("  pause | resume | stop | hwdec | stats");
 }
 

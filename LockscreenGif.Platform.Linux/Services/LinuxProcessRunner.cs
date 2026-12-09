@@ -45,11 +45,33 @@ public sealed class SystemEnvironment : IEnvironment
 
 public static class LinuxProcessLifetime
 {
+    private const int SIGTERM = 15;
+    private const int SIGKILL = 9;
+    private static readonly HashSet<string> WallpaperComms = new(StringComparer.Ordinal) { "mpv", "mpvpaper", "xwinwrap" };
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int kill(int pid, int sig);
+
+    public static string DescribeProtection(IEnvironment env)
+    {
+        var hasSetpriv = env.FindExecutableOnPath("setpriv") != null;
+        var hasSetsid = env.FindExecutableOnPath("setsid") != null;
+
+        return (hasSetpriv, hasSetsid) switch
+        {
+            (true, true) => "Full (setpriv --pdeathsig TERM on wrapper + child, setsid process group, pidfile + /proc marker scan)",
+            (false, true) => "Degraded (setsid process group + pidfile + /proc marker scan; setpriv not found)",
+            (true, false) => "Partial (setpriv --pdeathsig TERM + pidfile + /proc marker scan; setsid not found)",
+            (false, false) => "FallbackOnly (pidfile + /proc marker scan only; setpriv and setsid not found)",
+        };
+    }
+
     /// <summary>
     /// Builds the command and arguments used to launch a child process with process-group isolation
     /// and parent-death termination.
-    /// When <paramref name="useSetpriv"/> is true, wraps with <c>setpriv --pdeathsig TERM</c> so the
-    /// Linux kernel sends SIGTERM to the child when the creating parent thread dies (even on SIGKILL).
+    /// Because fork() clears PR_SET_PDEATHSIG (man prctl) and `setsid --wait` forks (man setsid),
+    /// `setpriv --pdeathsig TERM` is applied both outside `setsid --wait` (to protect setsid)
+    /// and inside `setsid --wait` (to protect the real child after setsid's fork).
     /// </summary>
     public static (string FileName, IReadOnlyList<string> Arguments) BuildLaunchCommand(
         LinuxProcessStartInfo info,
@@ -60,19 +82,27 @@ public static class LinuxProcessLifetime
         var cmd = info.FileName;
         var args = new List<string>(info.Arguments);
 
-        if (info.CreateProcessGroup && useSetsid)
-        {
-            args.Insert(0, cmd);
-            args.Insert(0, "--wait");
-            cmd = "setsid";
-        }
-
         if (info.KillOnParentDeath && useSetpriv)
         {
             args.Insert(0, cmd);
             args.Insert(0, "TERM");
             args.Insert(0, "--pdeathsig");
             cmd = "setpriv";
+        }
+
+        if (info.CreateProcessGroup && useSetsid)
+        {
+            args.Insert(0, cmd);
+            args.Insert(0, "--wait");
+            cmd = "setsid";
+
+            if (info.KillOnParentDeath && useSetpriv)
+            {
+                args.Insert(0, cmd);
+                args.Insert(0, "TERM");
+                args.Insert(0, "--pdeathsig");
+                cmd = "setpriv";
+            }
         }
 
         return (cmd, args);
@@ -98,48 +128,152 @@ public static class LinuxProcessLifetime
         catch { }
     }
 
-    public static int CleanupStaleProcesses(string pidsDirectory, IProcFs procFs, Action<int>? killProcess = null)
+    public static IReadOnlyList<(int Pid, string Comm)> FindRunningMarkedProcesses(IProcFs procFs, string runtimeMarker)
     {
-        if (!Directory.Exists(pidsDirectory))
+        var matches = new List<(int Pid, string Comm)>();
+        if (string.IsNullOrWhiteSpace(runtimeMarker))
         {
-            return 0;
+            return matches;
         }
 
-        var killer = killProcess ?? DefaultKillByPid;
-        var killedCount = 0;
-
-        foreach (var file in Directory.EnumerateFiles(pidsDirectory, "*.pid"))
+        foreach (var pid in procFs.EnumeratePids())
         {
-            try
+            var comm = procFs.ReadComm(pid)?.Trim();
+            if (string.IsNullOrEmpty(comm) || !WallpaperComms.Contains(comm))
             {
-                var stem = Path.GetFileNameWithoutExtension(file);
-                if (int.TryParse(stem, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pid) && pid > 0)
-                {
-                    var expectedComm = File.ReadAllText(file).Trim();
-                    var actualComm = procFs.ReadComm(pid)?.Trim();
-                    if (!string.IsNullOrEmpty(expectedComm) && string.Equals(expectedComm, actualComm, StringComparison.Ordinal))
-                    {
-                        killer(pid);
-                        killedCount++;
-                    }
-                }
+                continue;
             }
-            catch { }
-            finally
+
+            var cmdline = procFs.ReadCmdline(pid);
+            if (cmdline != null && cmdline.Contains(runtimeMarker, StringComparison.Ordinal))
+            {
+                matches.Add((pid, comm));
+            }
+        }
+
+        return matches;
+    }
+
+    public static int CleanupStaleProcesses(
+        string pidsDirectory,
+        IProcFs procFs,
+        string? runtimeMarker = null,
+        Action<int>? terminateProcess = null,
+        Action<int>? forceKillProcess = null,
+        TimeSpan? sigkillGrace = null
+    )
+    {
+        var term = terminateProcess ?? DefaultTerminateByPid;
+        var force = forceKillProcess ?? DefaultForceKillByPid;
+        var grace = sigkillGrace ?? TimeSpan.FromSeconds(2);
+        var terminatedPids = new HashSet<int>();
+
+        if (Directory.Exists(pidsDirectory))
+        {
+            foreach (var file in Directory.EnumerateFiles(pidsDirectory, "*.pid"))
             {
                 try
                 {
-                    File.Delete(file);
+                    var stem = Path.GetFileNameWithoutExtension(file);
+                    if (int.TryParse(stem, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pid) && pid > 0)
+                    {
+                        var expectedComm = File.ReadAllText(file).Trim();
+                        var actualComm = procFs.ReadComm(pid)?.Trim();
+                        if (!string.IsNullOrEmpty(expectedComm) && string.Equals(expectedComm, actualComm, StringComparison.Ordinal))
+                        {
+                            term(pid);
+                            terminatedPids.Add(pid);
+                        }
+                    }
                 }
                 catch { }
+                finally
+                {
+                    try
+                    {
+                        File.Delete(file);
+                    }
+                    catch { }
+                }
             }
         }
 
-        return killedCount;
+        if (!string.IsNullOrWhiteSpace(runtimeMarker))
+        {
+            foreach (var (pid, _) in FindRunningMarkedProcesses(procFs, runtimeMarker))
+            {
+                if (terminatedPids.Add(pid))
+                {
+                    try
+                    {
+                        term(pid);
+                    }
+                    catch { }
+                }
+            }
+        }
+
+        if (terminatedPids.Count > 0)
+        {
+            var deadline = DateTime.UtcNow + grace;
+            while (DateTime.UtcNow < deadline)
+            {
+                var anyAlive = false;
+                foreach (var pid in terminatedPids)
+                {
+                    if (procFs.ReadComm(pid) != null)
+                    {
+                        anyAlive = true;
+                        break;
+                    }
+                }
+                if (!anyAlive)
+                {
+                    break;
+                }
+                Thread.Sleep(50);
+            }
+
+            foreach (var pid in terminatedPids)
+            {
+                if (procFs.ReadComm(pid) != null)
+                {
+                    try
+                    {
+                        force(pid);
+                    }
+                    catch { }
+                }
+            }
+        }
+
+        return terminatedPids.Count;
     }
 
-    private static void DefaultKillByPid(int pid)
+    private static void DefaultTerminateByPid(int pid)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            _ = kill(pid, SIGTERM);
+            return;
+        }
+
+        try
+        {
+            using var proc = Process.GetProcessById(pid);
+            proc.Kill(entireProcessTree: true);
+        }
+        catch { }
+    }
+
+    private static void DefaultForceKillByPid(int pid)
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            _ = kill(pid, SIGKILL);
+            return;
+        }
+
         try
         {
             using var proc = Process.GetProcessById(pid);
