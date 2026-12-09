@@ -1,8 +1,10 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using LockscreenGif.Features.DesktopWallpaper.Services;
 using LockscreenGif.Features.DesktopWallpaper.ViewModels;
 using LockscreenGif.Helpers;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -29,11 +31,37 @@ public sealed partial class DesktopWallpaperPage : Page
     {
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         UpdatePrimaryButtonState();
+        UpdateSamplingState(isVisible: true);
+        if (App.MainWindow?.AppWindow != null)
+        {
+            App.MainWindow.AppWindow.Changed += MainWindow_Changed;
+        }
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        if (App.MainWindow?.AppWindow != null)
+        {
+            App.MainWindow.AppWindow.Changed -= MainWindow_Changed;
+        }
+        UpdateSamplingState(isVisible: false);
+    }
+
+    private void MainWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        UpdateSamplingState(isVisible: IsLoaded);
+    }
+
+    private static void UpdateSamplingState(bool isVisible)
+    {
+        try
+        {
+            var isMinimized =
+                App.MainWindow?.AppWindow?.Presenter is OverlappedPresenter op && op.State == OverlappedPresenterState.Minimized;
+            App.GetService<IWallpaperEngineService>().PerformanceMonitor.SetSamplingContext(isVisible, isMinimized);
+        }
+        catch { }
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

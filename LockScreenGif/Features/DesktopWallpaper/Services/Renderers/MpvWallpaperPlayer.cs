@@ -137,6 +137,7 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
         Arg("--input-vo-keyboard=no");
         Arg("--input-cursor=no");
         Arg("--cursor-autohide=no");
+        Arg("--media-controls=no");
 
         if (fill)
         {
@@ -309,6 +310,66 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
 
         await StopAsync();
         throw new TimeoutException("Timed out waiting for mpv to start.");
+    }
+
+    public Task<string?> GetHwdecAsync(CancellationToken ct = default) => QueryPropertyAsync("hwdec-current", ct);
+
+    /// <summary>
+    /// Verifies that the installed mpv binary meets the minimum version (0.37+) required for --media-controls=no.
+    /// </summary>
+    public static async Task<(bool Supported, Version? Version, string? Message)> CheckMpvVersionAsync(
+        string? mpvExePath = null,
+        CancellationToken ct = default
+    )
+    {
+        var path = mpvExePath ?? ResolveDefaultPath();
+        if (!File.Exists(path))
+        {
+            return (false, null, "mpv runtime is not installed. Using WebView2 fallback.");
+        }
+
+        try
+        {
+            var psi = new ProcessStartInfo(path, "--version")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            using var proc = Process.Start(psi);
+            if (proc == null)
+            {
+                return (false, null, "Could not start mpv.exe to verify version. Using WebView2 fallback.");
+            }
+
+            var output = await proc.StandardOutput.ReadToEndAsync(ct);
+            await proc.WaitForExitAsync(ct);
+
+            var m = global::System.Text.RegularExpressions.Regex.Match(output, @"mpv\s+v?(\d+)\.(\d+)(?:\.(\d+))?");
+            if (m.Success && int.TryParse(m.Groups[1].Value, out var major) && int.TryParse(m.Groups[2].Value, out var minor))
+            {
+                var patch = m.Groups[3].Success && int.TryParse(m.Groups[3].Value, out var p) ? p : 0;
+                var ver = new Version(major, minor, patch);
+                var minVer = new Version(0, 37, 0);
+                if (ver < minVer)
+                {
+                    return (
+                        false,
+                        ver,
+                        $"mpv {ver.Major}.{ver.Minor} is older than required 0.37 (needed for --media-controls=no). Using WebView2 fallback."
+                    );
+                }
+                return (true, ver, null);
+            }
+
+            // Dev builds or custom builds that don't match numeric semver still run if exit 0
+            return (true, null, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, null, $"mpv version check failed ({ex.Message}). Using WebView2 fallback.");
+        }
     }
 
     public async Task<string> GetDiagnosticsSummaryAsync(CancellationToken ct = default)
