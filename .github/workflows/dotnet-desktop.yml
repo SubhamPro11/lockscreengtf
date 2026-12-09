@@ -124,9 +124,101 @@ jobs:
           compression-level: 0
           retention-days: 14
 
-  prerelease:
+  linux-build:
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Run Core & Linux unit tests
+        run: |
+          dotnet run --project Tests/DesktopWallpaper.Tests/DesktopWallpaper.Tests.csproj -c Release
+          dotnet run --project Tests/LinuxPlatform.Tests/LinuxPlatform.Tests.csproj -c Release
+
+      - name: Publish self-contained linux-x64 and package release assets
+        env:
+          BUILD_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          dotnet publish LockscreenGif.App.Linux/LockscreenGif.App.Linux.csproj \
+            -c Release -r linux-x64 --self-contained true \
+            -p:PublishSingleFile=true "-p:Version=$BUILD_VERSION" -o artifacts/linux-x64
+
+          mkdir -p linux-release-assets
+          tar -czf "linux-release-assets/LockscreenGif-$BUILD_VERSION-linux-x64.tar.gz" -C artifacts/linux-x64 .
+
+          PKG_DIR="artifacts/deb-pkg"
+          mkdir -p "$PKG_DIR/DEBIAN" "$PKG_DIR/opt/lockscreengif" "$PKG_DIR/usr/bin" "$PKG_DIR/usr/share/applications"
+          cp -r artifacts/linux-x64/* "$PKG_DIR/opt/lockscreengif/"
+          chmod +x "$PKG_DIR/opt/lockscreengif/LockscreenGif.App.Linux"
+          ln -sf /opt/lockscreengif/LockscreenGif.App.Linux "$PKG_DIR/usr/bin/lockscreengif"
+
+          cat > "$PKG_DIR/DEBIAN/control" <<EOF
+          Package: lockscreengif
+          Version: $BUILD_VERSION
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: SubhamPro11
+          Recommends: mpv, ffmpeg
+          Description: LockscreenGif Desktop Wallpaper player for Linux (Wayland & X11)
+          EOF
+
+          cat > "$PKG_DIR/usr/share/applications/lockscreengif.desktop" <<'EOF'
+          [Desktop Entry]
+          Name=LockscreenGif
+          Comment=Desktop Wallpaper player for Linux
+          Exec=/usr/bin/lockscreengif
+          Type=Application
+          Categories=Utility;AudioVideo;
+          EOF
+
+          dpkg-deb --build "$PKG_DIR" "linux-release-assets/LockscreenGif-$BUILD_VERSION-amd64.deb"
+
+          APPDIR="artifacts/LockscreenGif.AppDir"
+          mkdir -p "$APPDIR/usr/bin"
+          cp -r artifacts/linux-x64/* "$APPDIR/usr/bin/"
+          chmod +x "$APPDIR/usr/bin/LockscreenGif.App.Linux"
+
+          cat > "$APPDIR/AppRun" <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/LockscreenGif.App.Linux" "$@"
+          EOF
+          chmod +x "$APPDIR/AppRun"
+
+          cat > "$APPDIR/lockscreengif.desktop" <<'EOF'
+          [Desktop Entry]
+          Name=LockscreenGif
+          Exec=LockscreenGif.App.Linux
+          Icon=lockscreengif
+          Type=Application
+          Categories=Utility;
+          EOF
+
+          printf '\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82' > "$APPDIR/lockscreengif.png"
+
+          curl -sSL -o /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 /tmp/appimagetool "$APPDIR" "linux-release-assets/LockscreenGif-$BUILD_VERSION-x86_64.AppImage"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: linux-release-assets/*
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          retention-days: 14
+
+  prerelease:
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    needs: [build, linux-build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -139,6 +231,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: windows-release
+          path: release-assets
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-release
           path: release-assets
           merge-multiple: true
       - name: Generate changelog and publish prerelease
@@ -177,11 +274,18 @@ jobs:
               printf 'Changes since [%s](%s/%s/compare/%s...%s):\n\n' "$previous_tag" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$previous_tag" "$GITHUB_SHA"
             fi
             git log "$commit_range" --first-parent --pretty=format:'- %s (`%h`)'
-            printf '\n\n### Downloads\n\nRequires Windows 11 24H2 (build 26100) or later, x64, and the .NET 10 Desktop Runtime.\n\n- Windows x64 MSI installer\n- Windows x64 app ZIP\n- SHA256SUMS for verification\n'
+            printf '\n\n### Downloads\n\n- **Windows** (Windows 11 24H2 build 26100+ x64, .NET 10 Desktop Runtime): MSI installer & app ZIP\n- **Linux** (x64, self-contained): AppImage, Debian `.deb`, & `.tar.gz` (requires `mpv` + `mpvpaper`/`xwinwrap`)\n- `SHA256SUMS` for verification\n'
             printf '\nThe app logs its version, commit and build attempt at startup and displays them on the Diagnostics screen.\n'
           } > "$notes"
-          (cd release-assets && sha256sum *.zip *.msi > SHA256SUMS)
-          assets=("release-assets/LockscreenGif-$BUILD_VERSION-win-x64.zip" "release-assets/LockscreenGif-$BUILD_VERSION-x64.msi" release-assets/SHA256SUMS)
+          (cd release-assets && sha256sum *.zip *.msi *.tar.gz *.deb *.AppImage > SHA256SUMS)
+          assets=(
+            "release-assets/LockscreenGif-$BUILD_VERSION-win-x64.zip"
+            "release-assets/LockscreenGif-$BUILD_VERSION-x64.msi"
+            "release-assets/LockscreenGif-$BUILD_VERSION-linux-x64.tar.gz"
+            "release-assets/LockscreenGif-$BUILD_VERSION-amd64.deb"
+            "release-assets/LockscreenGif-$BUILD_VERSION-x86_64.AppImage"
+            release-assets/SHA256SUMS
+          )
           for asset in "${assets[@]}"; do test -s "$asset"; done
           title="Lockscreen Gif build $GITHUB_RUN_NUMBER (${GITHUB_SHA::12})"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
