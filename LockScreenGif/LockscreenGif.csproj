@@ -79,6 +79,7 @@
 
 
   <ItemGroup>
+    <ProjectReference Include="..\LockscreenGif.Core\LockscreenGif.Core.csproj" />
     <ProjectReference Include="..\Logger\Logger.csproj" />
   </ItemGroup>
   
