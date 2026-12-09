@@ -193,6 +193,7 @@ public sealed partial class ShellPage : Page
         }
         TitleBarHelper.ApplySystemThemeToCaptionButtons();
         UpdateNavCapsuleVisuals();
+        FadeInOnStartup();
 
         if (!_isAmbientLoaded)
         {
@@ -202,6 +203,43 @@ public sealed partial class ShellPage : Page
 
             GlassFallbackManager.FallbackStateChanged += GlassFallbackManager_FallbackStateChanged;
             AmbientColorExtractor.ColorsChanged += AmbientColorExtractor_ColorsChanged;
+        }
+    }
+
+    private void FadeInOnStartup()
+    {
+        if (Opacity >= 1.0)
+        {
+            return;
+        }
+
+        try
+        {
+            var uiSettings = new Windows.UI.ViewManagement.UISettings();
+            if (!uiSettings.AnimationsEnabled || GlassFallbackManager.IsFallbackActive)
+            {
+                Opacity = 1.0;
+                return;
+            }
+
+            var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(this);
+            var compositor = visual.Compositor;
+            visual.Opacity = 0f;
+            Opacity = 1.0;
+
+            var fade = compositor.CreateScalarKeyFrameAnimation();
+            fade.Duration = TimeSpan.FromMilliseconds(150);
+            fade.InsertKeyFrame(0f, 0f);
+            fade.InsertKeyFrame(
+                1f,
+                1f,
+                compositor.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(0.1f, 0.9f), new System.Numerics.Vector2(0.2f, 1f))
+            );
+            visual.StartAnimation("Opacity", fade);
+        }
+        catch
+        {
+            Opacity = 1.0;
         }
     }
 
@@ -309,6 +347,7 @@ public sealed partial class ShellPage : Page
     {
         TitleBarHelper.ApplySystemThemeToCaptionButtons();
         UpdateNavCapsuleVisuals();
+        FadeInOnStartup();
         UpdateAmbientColors();
         UpdateNavCapsuleVisuals();
     }

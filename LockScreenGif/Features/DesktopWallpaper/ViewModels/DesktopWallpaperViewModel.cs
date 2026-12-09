@@ -1306,6 +1306,12 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
             _engineService.SelectedMonitor = SelectedMonitor;
 
             var type = WallpaperItem.DetectType(SourceInput);
+            if (!Services.Media.WallpaperInputValidator.ValidateMediaSource(SourceInput, type, out var validationError))
+            {
+                ErrorMessage = validationError;
+                HasError = true;
+                return;
+            }
             var fitMode = FitModeIndex switch
             {
                 1 => WallpaperFitMode.Fit,
@@ -1502,6 +1508,19 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
 
         if (_engineService.CurrentWallpaper != null)
         {
+            if (
+                !Services.Media.WallpaperInputValidator.ValidateMediaSource(
+                    _engineService.CurrentWallpaper.SourcePathOrUrl,
+                    _engineService.CurrentWallpaper.Type,
+                    out var validationError
+                )
+            )
+            {
+                ErrorMessage = validationError;
+                HasError = true;
+                return;
+            }
+
             IsBusy = true;
             try
             {
@@ -1511,7 +1530,8 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
             }
             catch (Exception ex)
             {
-                ErrorMessage = ex.Message;
+                Logger.Warn($"Wallpaper StartAsync failed: {ex.Message}");
+                ErrorMessage = Services.Media.WallpaperInputValidator.MapRuntimeExceptionToFriendlyMessage(ex);
                 HasError = true;
             }
             finally
@@ -1548,7 +1568,8 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            ErrorMessage = ex.Message;
+            Logger.Warn($"Wallpaper StopAsync failed: {ex.Message}");
+            ErrorMessage = Services.Media.WallpaperInputValidator.MapRuntimeExceptionToFriendlyMessage(ex);
             HasError = true;
         }
         finally

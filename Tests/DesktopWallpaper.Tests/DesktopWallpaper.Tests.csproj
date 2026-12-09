@@ -16,6 +16,7 @@
     <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperPlaylist.cs" Link="Production/Models/WallpaperPlaylist.cs" />
     <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperType.cs" Link="Production/Models/WallpaperType.cs" />
     <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Services/Library/WallpaperSettingsPersistence.cs" Link="Production/Services/Library/WallpaperSettingsPersistence.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Services/Media/WallpaperInputValidator.cs" Link="Production/Services/Media/WallpaperInputValidator.cs" />
     <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/ViewModels/WallpaperSubscriptionBinder.cs" Link="Production/ViewModels/WallpaperSubscriptionBinder.cs" />
   </ItemGroup>
 </Project>

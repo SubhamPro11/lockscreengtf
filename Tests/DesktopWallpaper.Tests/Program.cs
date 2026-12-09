@@ -1,5 +1,6 @@
 using LockscreenGif.Features.DesktopWallpaper.Models;
 using LockscreenGif.Features.DesktopWallpaper.Services.Library;
+using LockscreenGif.Features.DesktopWallpaper.Services.Media;
 using LockscreenGif.Features.DesktopWallpaper.ViewModels;
 
 var testsRun = 0;
@@ -120,6 +121,55 @@ RunTest(
             File.WriteAllText(path, "{\"LastActiveWallpaperId\":\"legacy-id\"}");
             var (fromOld, notice5) = WallpaperSettingsPersistence.LoadWithRecovery(path);
             Assert(fromOld.LastActiveWallpaperId == "legacy-id" && notice5 == null, "Old-format JSON should load cleanly with null notice");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+);
+
+// B-08: Input validation (missing, zero-byte, locked, valid, web URL)
+RunTest(
+    "B-08 WallpaperInputValidator rejects missing, empty, and locked files and accepts valid media",
+    () =>
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"lg-input-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            Assert(
+                !WallpaperInputValidator.ValidateMediaSource(Path.Combine(tempDir, "missing.mp4"), WallpaperType.Video, out var errMissing)
+                    && errMissing != null,
+                "Missing file should fail"
+            );
+
+            var emptyFile = Path.Combine(tempDir, "empty.mp4");
+            File.WriteAllBytes(emptyFile, []);
+            Assert(
+                !WallpaperInputValidator.ValidateMediaSource(emptyFile, WallpaperType.Video, out var errEmpty)
+                    && errEmpty!.Contains("empty", StringComparison.OrdinalIgnoreCase),
+                "Empty file should fail"
+            );
+
+            var lockedFile = Path.Combine(tempDir, "locked.mp4");
+            File.WriteAllBytes(lockedFile, [1, 2, 3, 4]);
+            using (var exclusive = new FileStream(lockedFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Assert(
+                    !WallpaperInputValidator.ValidateMediaSource(lockedFile, WallpaperType.Video, out var errLocked) && errLocked != null,
+                    "Exclusively locked file should fail"
+                );
+            }
+
+            Assert(
+                WallpaperInputValidator.ValidateMediaSource(lockedFile, WallpaperType.Video, out var errValid) && errValid == null,
+                "Unlocked non-empty file should pass"
+            );
+            Assert(WallpaperInputValidator.ValidateMediaSource("https://example.com", WallpaperType.Web, out _), "Web URL should pass");
         }
         finally
         {

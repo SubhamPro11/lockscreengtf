@@ -11,6 +11,7 @@ public sealed partial class MainWindow : WindowEx
 {
     private const uint WM_QUERYENDSESSION = 0x0011;
     private const uint WM_ENDSESSION = 0x0016;
+    private const uint WM_DISPLAYCHANGE = 0x007E;
 
     private Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue;
 
@@ -43,7 +44,7 @@ public sealed partial class MainWindow : WindowEx
         ClampWindowToWorkArea();
     }
 
-    private void ClampWindowToWorkArea()
+    internal void ClampWindowToWorkArea()
     {
         try
         {
@@ -117,7 +118,11 @@ public sealed partial class MainWindow : WindowEx
 
     private nint MainWindowWndProc(nint hWnd, uint msg, nint wParam, nint lParam)
     {
-        if (msg == WM_QUERYENDSESSION || (msg == WM_ENDSESSION && wParam != 0))
+        if (msg == WM_DISPLAYCHANGE)
+        {
+            dispatcherQueue.TryEnqueue(ClampWindowToWorkArea);
+        }
+        else if (msg == WM_QUERYENDSESSION || (msg == WM_ENDSESSION && wParam != 0))
         {
             App.IsSystemSessionEnding = true;
             Logger.Info($"System session ending (msg=0x{msg:X}); allowing normal app exit.");

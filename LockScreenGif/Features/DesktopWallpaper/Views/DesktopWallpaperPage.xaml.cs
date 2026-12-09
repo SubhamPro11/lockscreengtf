@@ -164,6 +164,12 @@ public sealed partial class DesktopWallpaperPage : Page
 
     private void DropTarget_DragOver(object sender, DragEventArgs e)
     {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = DataPackageOperation.None;
+            return;
+        }
+
         e.AcceptedOperation = DataPackageOperation.Copy;
         e.DragUIOverride.Caption = "Drop media or web file to set as wallpaper";
         e.DragUIOverride.IsCaptionVisible = true;
@@ -198,6 +204,11 @@ public sealed partial class DesktopWallpaperPage : Page
                 if (items.Count > 0 && items[0] is StorageFile file)
                 {
                     await ViewModel.LoadSourceAsync(file.Path);
+                }
+                else
+                {
+                    ViewModel.ErrorMessage = "Please drop a supported video, GIF, image, or web file (folders cannot be used).";
+                    ViewModel.HasError = true;
                 }
             }
             catch (Exception ex)

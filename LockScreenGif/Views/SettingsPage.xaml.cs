@@ -218,7 +218,7 @@ public sealed partial class SettingsPage : Page
         {
             Logger.Error("Update check network error", ex);
             UpdateStatusInfoBar.Title = "Update check failed (network error)";
-            UpdateStatusInfoBar.Message = $"Could not reach GitHub: {ex.Message}";
+            UpdateStatusInfoBar.Message = "Could not reach GitHub. Please check your internet connection and try again.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
             UpdateStatusInfoBar.IsOpen = true;
         }
@@ -415,43 +415,44 @@ public sealed partial class SettingsPage : Page
             Logger.Error("Update download stalled", ex);
             CleanupPartialFile(partPath);
             UpdateStatusInfoBar.Title = "Download timed out";
-            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Message = "The update download stalled or timed out. Please try again.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
-            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton("Update download timed out");
         }
         catch (System.Net.Http.HttpRequestException ex)
         {
             Logger.Error("Update download network error", ex);
             CleanupPartialFile(partPath);
             UpdateStatusInfoBar.Title = "Download failed (network error)";
-            UpdateStatusInfoBar.Message = $"Network error while downloading update: {ex.Message}";
+            UpdateStatusInfoBar.Message = "A network error interrupted the update download. Please check your connection and try again.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
-            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton("Update download network error");
         }
         catch (IOException ex)
         {
             Logger.Error("Update download file/disk error", ex);
             CleanupPartialFile(partPath);
             UpdateStatusInfoBar.Title = "Download failed (file/disk error)";
-            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Message = "Could not write the update installer to disk. Check free disk space and folder permissions.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
-            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton("Update download disk error");
         }
         catch (UnauthorizedAccessException ex)
         {
             Logger.Error("Update download permission error", ex);
             CleanupPartialFile(partPath);
             UpdateStatusInfoBar.Title = "Download failed (access denied)";
-            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Message =
+                "Permission was denied while saving the update installer. Check folder permissions and try again.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
-            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton("Update download access denied");
         }
         catch (Exception ex)
         {
             Logger.Error("Update download failed", ex);
             CleanupPartialFile(partPath);
             UpdateStatusInfoBar.Title = "Download failed";
-            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Message = "The update download could not be completed. Please try again.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
             UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
         }

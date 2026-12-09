@@ -202,6 +202,8 @@
                                     <Border Background="#38FFB4A8" BorderBrush="#55FFB4A8" BorderThickness="1"
                                             CornerRadius="12" Padding="12,4">
                                         <TextBlock Text="{x:Bind ViewModel.StateBadgeText, Mode=OneWay}"
+                                                   AutomationProperties.LiveSetting="Polite"
+                                                   AutomationProperties.Name="Wallpaper playback status"
                                                    FontFamily="{StaticResource GlassFontMonospace}" FontSize="11" FontWeight="SemiBold"
                                                    Foreground="#FFDAD5" />
                                     </Border>

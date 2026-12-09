@@ -42,6 +42,8 @@ public static class Program
         // Non-main launches (e.g. --wallpaper-player, helper, diagnostics, converters) are exempt.
         global::System.Threading.Mutex? singleInstanceMutex = null;
         global::System.Threading.EventWaitHandle? restoreEvent = null;
+        global::System.Threading.ManualResetEventSlim? shutdownEvent = null;
+        global::System.Threading.Thread? listenerThread = null;
         if (IsMainAppLaunch(args))
         {
             singleInstanceMutex = new global::System.Threading.Mutex(
@@ -67,13 +69,20 @@ public static class Program
                 return;
             }
 
-            var listenerThread = new global::System.Threading.Thread(() =>
+            shutdownEvent = new global::System.Threading.ManualResetEventSlim(false);
+            var waitHandles = new global::System.Threading.WaitHandle[] { restoreEvent, shutdownEvent.WaitHandle };
+            listenerThread = new global::System.Threading.Thread(() =>
             {
                 while (true)
                 {
                     try
                     {
-                        restoreEvent.WaitOne();
+                        var signaled = global::System.Threading.WaitHandle.WaitAny(waitHandles);
+                        if (signaled != 0)
+                        {
+                            break;
+                        }
+
                         var dq = App.MainWindow?.DispatcherQueue;
                         dq?.TryEnqueue(() => Features.DesktopWallpaper.Services.System.WallpaperTrayService.RestoreMainWindow());
                     }
@@ -90,22 +99,40 @@ public static class Program
             listenerThread.Start();
         }
 
-        global::Microsoft.UI.Xaml.Application.Start(
-            (p) =>
-            {
-                var context = new global::Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(
-                    global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()
-                );
-                global::System.Threading.SynchronizationContext.SetSynchronizationContext(context);
-                new App();
-            }
-        );
-
-        restoreEvent?.Dispose();
-        if (singleInstanceMutex != null)
+        try
         {
-            global::System.GC.KeepAlive(singleInstanceMutex);
-            singleInstanceMutex.Dispose();
+            global::Microsoft.UI.Xaml.Application.Start(
+                (p) =>
+                {
+                    var context = new global::Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(
+                        global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread()
+                    );
+                    global::System.Threading.SynchronizationContext.SetSynchronizationContext(context);
+                    new App();
+                }
+            );
+        }
+        finally
+        {
+            try
+            {
+                shutdownEvent?.Set();
+                listenerThread?.Join(500);
+            }
+            catch { }
+
+            shutdownEvent?.Dispose();
+            restoreEvent?.Dispose();
+            if (singleInstanceMutex != null)
+            {
+                try
+                {
+                    singleInstanceMutex.ReleaseMutex();
+                }
+                catch { }
+                global::System.GC.KeepAlive(singleInstanceMutex);
+                singleInstanceMutex.Dispose();
+            }
         }
     }
 
