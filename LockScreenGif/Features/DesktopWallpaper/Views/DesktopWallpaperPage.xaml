@@ -181,11 +181,13 @@
 
                                 <StackPanel Spacing="4" HorizontalAlignment="Center">
                                     <TextBlock Text="{x:Bind ViewModel.WallpaperTitle, Mode=OneWay}"
+                                               ToolTipService.ToolTip="{x:Bind ViewModel.WallpaperTitle, Mode=OneWay}"
                                                FontFamily="{StaticResource GlassFontDisplay}"
                                                FontSize="24" FontWeight="SemiBold"
                                                Foreground="#F5EDE5" TextAlignment="Center"
                                                TextTrimming="CharacterEllipsis" MaxWidth="520" />
                                     <TextBlock Text="{x:Bind ViewModel.SourceInput, Mode=OneWay, TargetNullValue='No file or URL selected yet.'}"
+                                               ToolTipService.ToolTip="{x:Bind ViewModel.SourceInput, Mode=OneWay}"
                                                FontFamily="{StaticResource GlassFontMonospace}"
                                                FontSize="12" Foreground="#D8C2BE"
                                                TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="480" />
@@ -199,9 +201,10 @@
                                                    FontFamily="{StaticResource GlassFontUi}" FontSize="11" FontWeight="SemiBold"
                                                    Foreground="#F5EDE5" />
                                     </Border>
-                                    <Border Background="#38FFB4A8" BorderBrush="#55FFB4A8" BorderThickness="1"
+                                    <Border x:Name="StatusChipBorder" MinWidth="110" Background="#38FFB4A8" BorderBrush="#55FFB4A8" BorderThickness="1"
                                             CornerRadius="12" Padding="12,4">
                                         <TextBlock Text="{x:Bind ViewModel.StateBadgeText, Mode=OneWay}"
+                                                   TextAlignment="Center"
                                                    AutomationProperties.LiveSetting="Polite"
                                                    AutomationProperties.Name="Wallpaper playback status"
                                                    FontFamily="{StaticResource GlassFontMonospace}" FontSize="11" FontWeight="SemiBold"
@@ -445,7 +448,8 @@
                         BorderThickness="1"
                         CornerRadius="18"
                         Padding="14,8">
-                    <Expander IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    <Expander x:Name="PerfExpander" IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              Expanding="PerfExpander_Expanding"
                               Background="Transparent" AutomationProperties.Name="Performance and power rules">
                         <Expander.Resources>
                             <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />

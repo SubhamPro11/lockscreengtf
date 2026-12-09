@@ -37,6 +37,15 @@ public sealed partial class DesktopWallpaperPage : Page
         {
             App.MainWindow.AppWindow.Changed += MainWindow_Changed;
         }
+        if (Helpers.MotionHelper.ShouldRunFirstVisitEntrance(typeof(DesktopWallpaperPage)))
+        {
+            Helpers.MotionHelper.AnimateStaggerGroup(LayoutRootGrid.Children.Cast<UIElement>().ToArray());
+        }
+    }
+
+    private void PerfExpander_Expanding(Expander sender, ExpanderExpandingEventArgs args)
+    {
+        DispatcherQueue.TryEnqueue(() => sender.StartBringIntoView());
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -71,6 +80,18 @@ public sealed partial class DesktopWallpaperPage : Page
         if (e.PropertyName == nameof(DesktopWallpaperViewModel.IsMediaLoaded))
         {
             UpdatePrimaryButtonState();
+        }
+        else if (e.PropertyName == nameof(DesktopWallpaperViewModel.StateBadgeText) && StatusChipBorder != null)
+        {
+            Helpers.MotionHelper.AnimateSwapFade(StatusChipBorder, 120);
+        }
+        else if (e.PropertyName == nameof(DesktopWallpaperViewModel.WallpaperTitle) && ActivePreviewBorder != null)
+        {
+            Helpers.MotionHelper.AnimateSwapFade(ActivePreviewBorder, 150);
+        }
+        else if (e.PropertyName == nameof(DesktopWallpaperViewModel.IsRunning) && ViewModel.IsRunning && StatusChipBorder != null)
+        {
+            Helpers.MotionHelper.AnimateSuccessCheck(StatusChipBorder, 200);
         }
     }
 

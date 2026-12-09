@@ -16,6 +16,7 @@ public sealed partial class ShellPage : Page
 {
     private readonly INavigationService _navigationService;
     private string _activeTabTag = "Lockscreen";
+    private int _activeTabIndex;
     private bool _analyticsReady;
     private bool _isAmbientLoaded;
 
@@ -66,13 +67,39 @@ public sealed partial class ShellPage : Page
             AnalyticsNotice.IsOpen = false;
         }
 
-        _activeTabTag =
+        var nextTag =
             args.SourcePageType == typeof(SettingsPage) ? "Settings"
             : args.SourcePageType == typeof(DiagnosticsPage) ? "Diagnostics"
             : args.SourcePageType == typeof(LockscreenGif.Features.DesktopWallpaper.Views.DesktopWallpaperPage) ? "Wallpaper"
             : "Lockscreen";
 
+        var nextIndex = nextTag switch
+        {
+            "Wallpaper" => 1,
+            "Diagnostics" => 2,
+            "Settings" => 3,
+            _ => 0,
+        };
+        var direction = nextIndex - _activeTabIndex;
+        _activeTabTag = nextTag;
+        _activeTabIndex = nextIndex;
+
         UpdateNavCapsuleVisuals();
+        if (direction != 0)
+        {
+            MotionHelper.AnimateEntrance(ContentFrame, slideX: direction > 0 ? 14f : -14f, slideY: 0f, durationMs: 200);
+            var activeBtn = nextIndex switch
+            {
+                1 => WallpaperNavButton,
+                2 => DiagnosticsNavButton,
+                3 => SettingsNavButton,
+                _ => LockscreenNavButton,
+            };
+            if (activeBtn != null)
+            {
+                MotionHelper.AnimateEntrance(activeBtn, slideX: direction > 0 ? -12f : 12f, slideY: 0f, durationMs: 180);
+            }
+        }
 
         if (_analyticsReady)
         {
@@ -215,8 +242,7 @@ public sealed partial class ShellPage : Page
 
         try
         {
-            var uiSettings = new Windows.UI.ViewManagement.UISettings();
-            if (!uiSettings.AnimationsEnabled || GlassFallbackManager.IsFallbackActive)
+            if (!MotionHelper.ShouldAnimate())
             {
                 Opacity = 1.0;
                 return;

@@ -106,6 +106,39 @@
                         </Border>
                     </Grid>
                 </Border>
+
+                <!-- Reduce Motion Toggle -->
+                <Border Background="{ThemeResource GlassRaisedBrush}"
+                        BorderBrush="{ThemeResource GlassHairlineBrush}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource GlassRadiusControl}"
+                        Padding="20,12">
+                    <Grid ColumnSpacing="16" MinHeight="48">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock Text="Reduce motion"
+                                       FontFamily="{StaticResource GlassFontUi}"
+                                       FontSize="14"
+                                       FontWeight="Medium"
+                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                            <TextBlock Text="Minimize page transitions and slide animations. Follows Windows Animation effects by default."
+                                       FontFamily="{StaticResource GlassFontUi}"
+                                       FontSize="12"
+                                       TextWrapping="Wrap"
+                                       Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                        </StackPanel>
+                        <ToggleSwitch x:Name="ReduceMotionToggle"
+                                      Grid.Column="1"
+                                      VerticalAlignment="Center"
+                                      OnContent="On"
+                                      OffContent="Off"
+                                      Toggled="ReduceMotionToggle_Toggled"
+                                      AutomationProperties.Name="Reduce motion" />
+                    </Grid>
+                </Border>
             </StackPanel>
 
             <!-- 3. Lock Screen Behavior & System Integration -->

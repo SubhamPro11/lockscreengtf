@@ -32,6 +32,37 @@ public sealed partial class SettingsPage : Page
         RefreshPreference();
         InitializeWindowsImageFeatureSettings();
         UpdateThemeButtons(ViewModel.ElementTheme);
+        Loaded += SettingsPage_Loaded;
+        InitializeReduceMotionToggle();
+    }
+
+    private void SettingsPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (
+            Helpers.MotionHelper.ShouldRunFirstVisitEntrance(typeof(SettingsPage))
+            && Content is ScrollViewer sv
+            && sv.Content is Panel root
+        )
+        {
+            Helpers.MotionHelper.AnimateStaggerGroup(root.Children.Cast<UIElement>().ToArray());
+        }
+    }
+
+    private void InitializeReduceMotionToggle()
+    {
+        _updatingToggle = true;
+        ReduceMotionToggle.IsOn = Helpers.MotionHelper.IsReduceMotionEnabled;
+        _updatingToggle = false;
+    }
+
+    private void ReduceMotionToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_updatingToggle)
+        {
+            return;
+        }
+
+        Helpers.MotionHelper.IsReduceMotionEnabled = ReduceMotionToggle.IsOn;
     }
 
     private async void ThemeOption_Click(object sender, RoutedEventArgs e)
