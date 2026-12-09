@@ -360,38 +360,10 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             return;
         }
 
-        string? triggerReason = null;
-
-        // Rule 0: Remote Desktop (RDP) session
-        if (DesktopNativeMethods.GetSystemMetrics(DesktopNativeMethods.SM_REMOTESESSION) != 0)
-        {
-            triggerReason = "Remote desktop session active";
-        }
-
-        // Rule 0b: Idle timeout
-        if (triggerReason == null && Rules.PauseWhenIdle && Rules.IdleMinutes > 0)
-        {
-            var idleMs = GetIdleTimeMs();
-            if (idleMs >= (uint)(Rules.IdleMinutes * 60 * 1000))
-            {
-                triggerReason = $"System idle for over {Rules.IdleMinutes} min";
-            }
-        }
-
-        // Rule 0c: Per-app pause/never-pause list check
+        var isRemoteSession = DesktopNativeMethods.GetSystemMetrics(DesktopNativeMethods.SM_REMOTESESSION) != 0;
+        var idleMs = (Rules.PauseWhenIdle && Rules.IdleMinutes > 0) ? GetIdleTimeMs() : 0u;
         var fgProc = GetForegroundProcessName();
-        if (triggerReason == null && fgProc != null && Rules.PauseProcessNames.Contains(fgProc))
-        {
-            triggerReason = $"Target app '{fgProc}' is active";
-        }
-
-        var isExcludedFromOcclusion = fgProc != null && Rules.NeverPauseProcessNames.Contains(fgProc);
-
-        // Rule 1: PC Locked or Display Off
-        if (triggerReason == null && Rules.PauseWhenLockedOrDisplayOff && IsWorkstationLocked())
-        {
-            triggerReason = "Paused: screen locked";
-        }
+        var isLocked = Rules.PauseWhenLockedOrDisplayOff && IsWorkstationLocked();
 
         // Rule 2 & 3: Power and Energy Saver (auto-switch to BatterySaver on battery, back on AC)
         var onBattery = false;
@@ -410,34 +382,14 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             }
         }
 
-        EffectivePowerMode = (onBattery || saverOn) ? WallpaperPowerMode.BatterySaver : Rules.PowerMode;
-        if (triggerReason == null && (Rules.PauseOnBattery || Rules.PauseInBatterySaver))
-        {
-            if (Rules.PauseInBatterySaver && saverOn)
-            {
-                triggerReason = "Paused: on battery";
-            }
-            else if (Rules.PauseOnBattery && onBattery)
-            {
-                triggerReason = "Paused: on battery";
-            }
-        }
-
-        // Rule 4: Fullscreen App or Game
-        if (triggerReason == null && Rules.PauseWhenFullscreenAppActive && !isExcludedFromOcclusion)
-        {
-            if (IsForegroundAppFullscreen())
-            {
-                triggerReason = "Paused: game is fullscreen";
-            }
-        }
-
-        // Rule 5: Desktop Covered (maximized or >=95% work-area foreground window, or sweep-line multi-window coverage)
-        if (triggerReason == null && Rules.PauseWhenDesktopCovered && !isExcludedFromOcclusion)
+        var isExcludedFromOcclusion = fgProc != null && Rules.NeverPauseProcessNames.Contains(fgProc);
+        var isFullscreen = Rules.PauseWhenFullscreenAppActive && !isExcludedFromOcclusion && IsForegroundAppFullscreen();
+        var isCovered = false;
+        if (Rules.PauseWhenDesktopCovered && !isExcludedFromOcclusion && !isFullscreen)
         {
             if (IsForegroundCoveringWorkArea95())
             {
-                triggerReason = "Paused: covered by a window";
+                isCovered = true;
             }
             else if (Rules.UseEventDrivenCoverage)
             {
@@ -453,7 +405,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
                 if (eval.AllMonitorsCovered)
                 {
                     _coverageCertificateExpiresUtc = DateTime.UtcNow.AddMilliseconds(DesktopCoverageEvaluator.CertificateAgeMs);
-                    triggerReason = "Paused: covered by a window";
+                    isCovered = true;
                 }
                 else
                 {
@@ -462,9 +414,19 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             }
             else if (IsForegroundAppMaximized())
             {
-                triggerReason = "Paused: covered by a window";
+                isCovered = true;
             }
         }
+
+        var decision = WallpaperPolicyEvaluator.Evaluate(
+            Rules,
+            new LockscreenGif.Core.Abstractions.PowerAndSessionSnapshot(onBattery, saverOn, isLocked, isRemoteSession),
+            new LockscreenGif.Core.Abstractions.CoverageSnapshot(isFullscreen, isCovered),
+            idleMs,
+            fgProc
+        );
+        EffectivePowerMode = decision.EffectivePowerMode;
+        var triggerReason = decision.PauseReason;
 
         // Apply state transition
         lock (_stateLock)

@@ -1,6 +1,11 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
+using LockscreenGif.Core.Abstractions;
+using LockscreenGif.Core.Features.Updates;
 using LockscreenGif.Features.DesktopWallpaper.Models;
+using LockscreenGif.Features.DesktopWallpaper.Services;
 using LockscreenGif.Features.DesktopWallpaper.Services.Media;
+using LockscreenGif.Features.DesktopWallpaper.Services.Performance;
 
 var testsRun = 0;
 
@@ -257,6 +262,151 @@ RunTest(
         rules.PauseOnBattery = false;
         rules.PauseInBatterySaver = false;
         Assert(rules.EffectiveFps == 60, "Adaptive FPS without battery pause should be 60");
+    }
+);
+
+// 7. FFmpeg optimizer argument builder
+RunTest(
+    "VideoOptimizerCalculator builds expected FFmpeg arguments with and without audio",
+    () =>
+    {
+        var noAudio = VideoOptimizerCalculator.BuildFfmpegOptimizeArguments(
+            "in.mp4",
+            "out.mp4",
+            "-vf \"scale=1920:1080,fps=30\"",
+            "-crf 23",
+            keepAudio: false
+        );
+        Assert(
+            noAudio
+                == "-y -i \"in.mp4\" -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p -vf \"scale=1920:1080,fps=30\" -an -movflags +faststart \"out.mp4\"",
+            $"Unexpected noAudio args: {noAudio}"
+        );
+
+        var withAudio = VideoOptimizerCalculator.BuildFfmpegOptimizeArguments(
+            "in.mp4",
+            "out.mp4",
+            "-vf \"scale=1280:720,fps=24\"",
+            "-crf 23",
+            keepAudio: true
+        );
+        Assert(
+            withAudio
+                == "-y -i \"in.mp4\" -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p -vf \"scale=1280:720,fps=24\" -c:a aac -b:a 128k -movflags +faststart \"out.mp4\"",
+            $"Unexpected withAudio args: {withAudio}"
+        );
+    }
+);
+
+// 8. Pause and power decision logic
+RunTest(
+    "WallpaperPolicyEvaluator evaluates pause reasons and power mode",
+    () =>
+    {
+        var rules = new WallpaperPerformanceRules { PowerMode = WallpaperPowerMode.Quality };
+
+        var clear = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(false, false, false, false),
+            new CoverageSnapshot(false, false),
+            0,
+            null
+        );
+        Assert(clear.PauseReason == null && clear.EffectivePowerMode == WallpaperPowerMode.Quality, "Clear state mismatch");
+
+        var battery = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(true, false, false, false),
+            new CoverageSnapshot(false, false),
+            0,
+            null
+        );
+        Assert(
+            battery.PauseReason == "Paused: on battery" && battery.EffectivePowerMode == WallpaperPowerMode.BatterySaver,
+            "Battery state mismatch"
+        );
+
+        var fullscreen = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(false, false, false, false),
+            new CoverageSnapshot(true, false),
+            0,
+            null
+        );
+        Assert(fullscreen.PauseReason == "Paused: game is fullscreen", "Fullscreen state mismatch");
+
+        var covered = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(false, false, false, false),
+            new CoverageSnapshot(false, true),
+            0,
+            null
+        );
+        Assert(covered.PauseReason == "Paused: covered by a window", "Covered state mismatch");
+
+        rules.NeverPauseProcessNames.Add("whitelistapp");
+        var exempted = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(false, false, false, false),
+            new CoverageSnapshot(true, true),
+            0,
+            "whitelistapp"
+        );
+        Assert(exempted.PauseReason == null, "NeverPauseProcessNames should exempt fullscreen/covered");
+    }
+);
+
+// 9. Engine selector
+RunTest(
+    "WallpaperEngineSelector chooses Mpv vs WebView properly",
+    () =>
+    {
+        Assert(WallpaperEngineSelector.SelectEngine(WallpaperType.Video, true, true) == WallpaperEngineKind.Mpv, "Expected Mpv");
+        Assert(
+            WallpaperEngineSelector.SelectEngine(WallpaperType.Video, false, true) == WallpaperEngineKind.WebView,
+            "Expected WebView when not preferred"
+        );
+        Assert(
+            WallpaperEngineSelector.SelectEngine(WallpaperType.Video, true, false) == WallpaperEngineKind.WebView,
+            "Expected WebView when mpv missing"
+        );
+        Assert(
+            WallpaperEngineSelector.SelectEngine(WallpaperType.Web, true, true) == WallpaperEngineKind.WebView,
+            "Expected WebView for Web"
+        );
+        Assert(WallpaperEngineSelector.SelectEngine(WallpaperType.Image, true, true) == WallpaperEngineKind.Image, "Expected Image");
+        Assert(
+            WallpaperEngineSelector.SelectEngine(WallpaperType.Application, true, true) == WallpaperEngineKind.Application,
+            "Expected Application"
+        );
+    }
+);
+
+// 10. Update asset picker
+RunTest(
+    "UpdateAssetPicker picks .msi on Windows, .AppImage then .deb on Linux, and null when missing",
+    () =>
+    {
+        var assets = new[]
+        {
+            new ReleaseAsset("LockscreenGif-linux-x64.deb", "https://example.com/app.deb"),
+            new ReleaseAsset("LockscreenGif-linux-x64.AppImage", "https://example.com/app.AppImage"),
+            new ReleaseAsset("LockscreenGif-win-x64.msi", "https://example.com/app.msi"),
+        };
+
+        Assert(UpdateAssetPicker.PickAssetUrl(assets, OSPlatform.Windows) == "https://example.com/app.msi", "Windows should pick .msi");
+        Assert(
+            UpdateAssetPicker.PickAssetUrl(assets, OSPlatform.Linux) == "https://example.com/app.AppImage",
+            "Linux should prefer .AppImage"
+        );
+
+        var debOnly = new[] { new ReleaseAsset("LockscreenGif-linux-x64.deb", "https://example.com/app.deb") };
+        Assert(
+            UpdateAssetPicker.PickAssetUrl(debOnly, OSPlatform.Linux) == "https://example.com/app.deb",
+            "Linux should fall back to .deb"
+        );
+        Assert(UpdateAssetPicker.PickAssetUrl(debOnly, OSPlatform.Windows) == null, "Windows with no .msi should return null");
+        Assert(UpdateAssetPicker.PickAssetUrl([], OSPlatform.Linux) == null, "Empty assets should return null");
     }
 );
 
