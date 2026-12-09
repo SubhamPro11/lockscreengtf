@@ -348,7 +348,15 @@ public sealed class WallpaperTrayService : IDisposable
             var mainWin = App.MainWindow;
             if (mainWin != null)
             {
+                if (mainWin is MainWindow mw)
+                {
+                    mw.ClampWindowToWorkArea();
+                }
                 mainWin.AppWindow.Show();
+                if (mainWin.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+                {
+                    presenter.Restore();
+                }
                 var hwnd = WindowNative.GetWindowHandle(mainWin);
                 if (hwnd != 0)
                 {
@@ -358,6 +366,7 @@ public sealed class WallpaperTrayService : IDisposable
                     );
                     DesktopNativeMethods.SetForegroundWindow(hwnd);
                 }
+                mainWin.Activate();
                 Logger.Info("Tray: restored main window");
             }
         }

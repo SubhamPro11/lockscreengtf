@@ -29,11 +29,15 @@ public class ActivationService : IActivationService
         // Execute tasks before activation.
         await InitializeAsync();
 
-        // Set the MainWindow Content.
+        // Set the MainWindow Content hidden (Opacity = 0) until theme & first layout are ready to avoid white flash.
         if (App.MainWindow.Content == null)
         {
-            App.MainWindow.Content = _shell ?? new ShellPage();
+            _shell ??= new ShellPage { Opacity = 0 };
+            App.MainWindow.Content = _shell;
         }
+
+        // Apply requested theme before Activate() so there is no light/dark flash on launch.
+        await _themeSelectorService.SetRequestedThemeAsync();
 
         // Handle activation via ActivationHandlers.
         await HandleActivationAsync(activationArgs);

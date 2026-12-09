@@ -168,7 +168,7 @@ public partial class App : Application
 
     private void TaskScheduler_UnobservedTaskException(object? s, UnobservedTaskExceptionEventArgs e)
     {
-        HandleCrash(e.Exception, handledOnUIThread: false);
+        Logger.Error("Unobserved background task exception", e.Exception);
         e.SetObserved();
     }
 
@@ -351,12 +351,46 @@ public partial class App : Application
         }
         Logger.Fatal("App encountered a fatal exception", ex);
 
-        // Show a simple dialog – can't use MessageBox.Show from WinUI,
-        // so call the Win32 API directly or use a ContentDialog.
-        ShowDialog(ex);
+        // Stop active wallpaper player and child processes before terminating
+        StopWallpaperOnCrash();
+
+        if (handledOnUIThread)
+        {
+            ShowDialog(ex);
+        }
+        else if (MainWindow?.DispatcherQueue is { } dq)
+        {
+            using var shown = new System.Threading.ManualResetEventSlim(false);
+            if (
+                dq.TryEnqueue(() =>
+                {
+                    try
+                    {
+                        ShowDialog(ex);
+                    }
+                    finally
+                    {
+                        shown.Set();
+                    }
+                })
+            )
+            {
+                shown.Wait(TimeSpan.FromSeconds(15));
+            }
+        }
 
         StopAnalytics();
         Environment.Exit(1);
+    }
+
+    private static void StopWallpaperOnCrash()
+    {
+        try
+        {
+            var engine = GetService<LockscreenGif.Features.DesktopWallpaper.Services.IWallpaperEngineService>();
+            engine.StopAsync().Wait(TimeSpan.FromSeconds(2));
+        }
+        catch { }
     }
 
     private static void StopAnalytics()
@@ -371,13 +405,61 @@ public partial class App : Application
         }
     }
 
+    private static string BuildRedactedDiagnosticInfo(Exception ex)
+    {
+        var redactor = new DiagnosticRedactor(new Models.Diagnostics.DiagnosticSession());
+        var raw =
+            $"LockscreenGif v{BuildInfo.Version}\n"
+            + $"OS: {Environment.OSVersion}\n"
+            + $"Exception: {ex.GetType().Name} (0x{ex.HResult:X8})\n"
+            + $"Message: {ex.Message}\n"
+            + $"Stack:\n{ex.StackTrace}";
+        return redactor.Redact(raw) ?? $"Exception: {ex.GetType().Name} (0x{ex.HResult:X8})";
+    }
+
     private static void ShowDialog(Exception ex)
     {
+        if (MainWindow?.Content?.XamlRoot is { } xamlRoot)
+        {
+            try
+            {
+                var redactedInfo = BuildRedactedDiagnosticInfo(ex);
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
+                {
+                    XamlRoot = xamlRoot,
+                    Title = "LockscreenGif encountered an unexpected problem",
+                    Content =
+                        "LockscreenGif ran into an unexpected error and needs to close.\n\nNo personal paths, user names, or media names are included when copying diagnostic info.",
+                    PrimaryButtonText = "Copy diagnostic info",
+                    CloseButtonText = "Close",
+                    DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close,
+                };
+                dialog.PrimaryButtonClick += (_, _) =>
+                {
+                    try
+                    {
+                        var pkg = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                        pkg.SetText(redactedInfo);
+                        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(pkg);
+                    }
+                    catch { }
+                };
+                dialog.ShowAsync().AsTask().GetAwaiter().GetResult();
+                return;
+            }
+            catch { }
+        }
+
         const uint MB_ICONERROR = 0x00000010u;
         const uint MB_OK = 0x00000000u;
 
-        var hwnd = WindowNative.GetWindowHandle(MainWindow);
-        _ = MessageBox(hwnd, $"An uncaught exception was thrown:\n\n{ex.Message}\n\n{ex.StackTrace}", "Fatal error", MB_ICONERROR | MB_OK);
+        var hwnd = MainWindow != null ? WindowNative.GetWindowHandle(MainWindow) : IntPtr.Zero;
+        _ = MessageBox(
+            hwnd,
+            $"LockscreenGif encountered an unexpected error ({ex.GetType().Name}) and needs to close.\n\nDiagnostic details have been saved to your LockscreenGif logs folder.",
+            "LockscreenGif — Unexpected Error",
+            MB_ICONERROR | MB_OK
+        );
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]

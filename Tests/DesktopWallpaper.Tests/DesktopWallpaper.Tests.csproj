@@ -13,5 +13,8 @@
     <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Services/Native/DesktopNativeMethods.cs" Link="Production/Services/Native/DesktopNativeMethods.cs" />
     <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Services/Native/DesktopAttachHelper.cs" Link="Production/Services/Native/DesktopAttachHelper.cs" />
     <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Services/Media/WallpaperMediaHelper.cs" Link="Production/Services/Media/WallpaperMediaHelper.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Services/Library/WallpaperSettingsPersistence.cs" Link="Production/Services/Library/WallpaperSettingsPersistence.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Services/Media/WallpaperInputValidator.cs" Link="Production/Services/Media/WallpaperInputValidator.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/ViewModels/WallpaperSubscriptionBinder.cs" Link="Production/ViewModels/WallpaperSubscriptionBinder.cs" />
   </ItemGroup>
 </Project>

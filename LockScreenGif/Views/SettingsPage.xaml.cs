@@ -32,14 +32,52 @@ public sealed partial class SettingsPage : Page
         RefreshPreference();
         InitializeWindowsImageFeatureSettings();
         UpdateThemeButtons(ViewModel.ElementTheme);
+        Loaded += SettingsPage_Loaded;
+        InitializeReduceMotionToggle();
+    }
+
+    private void SettingsPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (
+            Helpers.MotionHelper.ShouldRunFirstVisitEntrance(typeof(SettingsPage))
+            && Content is ScrollViewer sv
+            && sv.Content is Panel root
+        )
+        {
+            Helpers.MotionHelper.AnimateStaggerGroup(root.Children.Cast<UIElement>().ToArray());
+        }
+    }
+
+    private void InitializeReduceMotionToggle()
+    {
+        _updatingToggle = true;
+        ReduceMotionToggle.IsOn = Helpers.MotionHelper.IsReduceMotionEnabled;
+        _updatingToggle = false;
+    }
+
+    private void ReduceMotionToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_updatingToggle)
+        {
+            return;
+        }
+
+        Helpers.MotionHelper.IsReduceMotionEnabled = ReduceMotionToggle.IsOn;
     }
 
     private async void ThemeOption_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button && button.Tag is string tag && Enum.TryParse<ElementTheme>(tag, out var theme))
+        try
         {
-            await ViewModel.SetThemeAsync(theme);
-            UpdateThemeButtons(theme);
+            if (sender is Button button && button.Tag is string tag && Enum.TryParse<ElementTheme>(tag, out var theme))
+            {
+                await ViewModel.SetThemeAsync(theme);
+                UpdateThemeButtons(theme);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to switch theme: {ex.Message}");
         }
     }
 
@@ -86,9 +124,16 @@ public sealed partial class SettingsPage : Page
 
     private async void ViewLicenses_Click(object sender, RoutedEventArgs args)
     {
-        if (XamlRoot is not null)
+        try
         {
-            await Dialogs.LicensesDialog.ShowAsync(XamlRoot);
+            if (XamlRoot is not null)
+            {
+                await Dialogs.LicensesDialog.ShowAsync(XamlRoot);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to open licenses dialog: {ex.Message}");
         }
     }
 
@@ -204,7 +249,7 @@ public sealed partial class SettingsPage : Page
         {
             Logger.Error("Update check network error", ex);
             UpdateStatusInfoBar.Title = "Update check failed (network error)";
-            UpdateStatusInfoBar.Message = $"Could not reach GitHub: {ex.Message}";
+            UpdateStatusInfoBar.Message = "Could not reach GitHub. Please check your internet connection and try again.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
             UpdateStatusInfoBar.IsOpen = true;
         }
@@ -401,43 +446,44 @@ public sealed partial class SettingsPage : Page
             Logger.Error("Update download stalled", ex);
             CleanupPartialFile(partPath);
             UpdateStatusInfoBar.Title = "Download timed out";
-            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Message = "The update download stalled or timed out. Please try again.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
-            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton("Update download timed out");
         }
         catch (System.Net.Http.HttpRequestException ex)
         {
             Logger.Error("Update download network error", ex);
             CleanupPartialFile(partPath);
             UpdateStatusInfoBar.Title = "Download failed (network error)";
-            UpdateStatusInfoBar.Message = $"Network error while downloading update: {ex.Message}";
+            UpdateStatusInfoBar.Message = "A network error interrupted the update download. Please check your connection and try again.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
-            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton("Update download network error");
         }
         catch (IOException ex)
         {
             Logger.Error("Update download file/disk error", ex);
             CleanupPartialFile(partPath);
             UpdateStatusInfoBar.Title = "Download failed (file/disk error)";
-            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Message = "Could not write the update installer to disk. Check free disk space and folder permissions.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
-            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton("Update download disk error");
         }
         catch (UnauthorizedAccessException ex)
         {
             Logger.Error("Update download permission error", ex);
             CleanupPartialFile(partPath);
             UpdateStatusInfoBar.Title = "Download failed (access denied)";
-            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Message =
+                "Permission was denied while saving the update installer. Check folder permissions and try again.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
-            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
+            UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton("Update download access denied");
         }
         catch (Exception ex)
         {
             Logger.Error("Update download failed", ex);
             CleanupPartialFile(partPath);
             UpdateStatusInfoBar.Title = "Download failed";
-            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Message = "The update download could not be completed. Please try again.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
             UpdateStatusInfoBar.ActionButton = CreateUpdateReportButton(ex.Message);
         }
