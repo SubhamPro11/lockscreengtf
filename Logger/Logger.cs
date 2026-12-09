@@ -4,10 +4,19 @@ public static class Logger
 {
     private static readonly object lockObj = new();
     private static string? logFilePath;
+    private static Func<string>? _logDirectoryProvider;
+
+    public static void SetLogDirectoryProvider(Func<string> provider)
+    {
+        _logDirectoryProvider = provider;
+        logFilePath = null;
+    }
 
     public static string GetLogPath()
     {
-        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LockscreenGif");
+        var path =
+            _logDirectoryProvider?.Invoke()
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LockscreenGif");
         if (!Directory.Exists(path))
         {
             Directory.CreateDirectory(path);

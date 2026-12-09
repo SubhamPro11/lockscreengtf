@@ -1,0 +1,144 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="LockscreenGif.App.Linux.MainWindow"
+        Title="LockscreenGif — Desktop Wallpaper (Linux)"
+        Width="900"
+        Height="720"
+        MinWidth="720"
+        MinHeight="560">
+  <DockPanel Margin="16">
+    <!-- Top Update Notification Banner (hidden until a newer release is found) -->
+    <Border x:Name="UpdateBanner"
+            DockPanel.Dock="Top"
+            IsVisible="False"
+            Margin="0,0,0,12"
+            Padding="12"
+            CornerRadius="10"
+            Background="#228E4A49"
+            BorderBrush="#8E4A49"
+            BorderThickness="1">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+          <Button x:Name="DownloadUpdateButton" Classes="accent" Content="Download" Click="DownloadUpdate_Click" />
+          <Button Content="Later" Click="DismissUpdate_Click" />
+        </StackPanel>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="UpdateTitleText" FontWeight="SemiBold" Text="Update available" />
+          <TextBlock x:Name="UpdateDetailText" FontSize="12" Opacity="0.85" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <TabControl x:Name="MainTabs" SelectionChanged="MainTabs_SelectionChanged">
+      <!-- TAB 1: DESKTOP WALLPAPER -->
+      <TabItem Header="Desktop wallpaper">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="14" Margin="4,12,12,24">
+            <!-- Backend Support Banner -->
+            <Border x:Name="BackendBanner" Classes="card">
+              <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBlock FontWeight="SemiBold" Text="Backend:" />
+                  <TextBlock x:Name="BackendSupportChip" FontWeight="Bold" />
+                </StackPanel>
+                <TextBlock x:Name="BackendReasonText" TextWrapping="Wrap" Opacity="0.9" />
+              </StackPanel>
+            </Border>
+
+            <!-- Status / Decoder / Stats Chips -->
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Border Classes="chip">
+                <TextBlock x:Name="StatusChipText" FontWeight="SemiBold" Text="Stopped" />
+              </Border>
+              <Border x:Name="DecoderChipBorder" Classes="chip" IsVisible="False">
+                <TextBlock x:Name="DecoderChipText" FontWeight="SemiBold" />
+              </Border>
+              <Border Classes="chip">
+                <TextBlock x:Name="StatsReadoutText" Text="CPU: 0.0% · RAM: 0 MB" />
+              </Border>
+            </StackPanel>
+
+            <!-- Media Selection & Actions -->
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock FontWeight="SemiBold" FontSize="15" Text="Wallpaper media" />
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                  <TextBox x:Name="MediaPathBox" Grid.Column="0" Margin="0,0,8,0" Watermark="Choose a video or animated file..." IsReadOnly="True" />
+                  <Button Grid.Column="1" Margin="0,0,8,0" Content="Browse..." Click="BrowseMedia_Click" />
+                  <Button x:Name="OptimizeButton" Grid.Column="2" Content="Optimize video" Click="OptimizeVideo_Click" />
+                </Grid>
+
+                <TextBlock x:Name="OptimizeStatusText" IsVisible="False" FontSize="12" Opacity="0.85" />
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button x:Name="ApplyButton" Classes="accent" Content="Apply wallpaper" Click="Apply_Click" />
+                  <Button x:Name="PauseResumeButton" Content="Pause" IsEnabled="False" Click="PauseResume_Click" />
+                  <Button x:Name="StopButton" Content="Stop" IsEnabled="False" Click="Stop_Click" />
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <!-- Playback & Scaling -->
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock FontWeight="SemiBold" FontSize="15" Text="Playback &amp; scaling" />
+                <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto">
+                  <TextBlock Grid.Row="0" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,10" Text="Scaling mode" />
+                  <ComboBox x:Name="FitModeCombo" Grid.Row="0" Grid.Column="1" Margin="0,0,0,10" SelectedIndex="0" Width="200">
+                    <ComboBoxItem Content="Fill" />
+                    <ComboBoxItem Content="Fit" />
+                    <ComboBoxItem Content="Stretch" />
+                    <ComboBoxItem Content="Center" />
+                  </ComboBox>
+
+                  <TextBlock Grid.Row="1" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,10" Text="Audio" />
+                  <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="0,0,0,10">
+                    <CheckBox x:Name="MuteCheck" Content="Muted (--aid=no)" IsChecked="True" IsCheckedChanged="MuteCheck_Changed" />
+                    <Slider x:Name="VolumeSlider" Width="180" Minimum="0" Maximum="100" Value="50" IsEnabled="False" />
+                  </StackPanel>
+
+                  <TextBlock Grid.Row="2" Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0" Text="Loop playback" />
+                  <CheckBox x:Name="LoopCheck" Grid.Row="2" Grid.Column="1" IsChecked="True" Content="Loop continuously" />
+                </Grid>
+              </StackPanel>
+            </Border>
+
+            <!-- Performance & Power Rules -->
+            <Border Classes="card">
+              <StackPanel Spacing="8">
+                <TextBlock FontWeight="SemiBold" FontSize="15" Text="Performance &amp; power rules" />
+                <Grid ColumnDefinitions="160,*">
+                  <TextBlock Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0" Text="Power mode" />
+                  <ComboBox x:Name="PowerModeCombo" Grid.Column="1" SelectedIndex="1" Width="200" SelectionChanged="RuleSelection_Changed">
+                    <ComboBoxItem Content="Quality" />
+                    <ComboBoxItem Content="Balanced" />
+                    <ComboBoxItem Content="BatterySaver" />
+                  </ComboBox>
+                </Grid>
+                <CheckBox x:Name="PauseBatteryCheck" IsChecked="True" Content="Pause on battery (UPower)" IsCheckedChanged="RuleCheck_Changed" />
+                <CheckBox x:Name="PauseSaverCheck" IsChecked="True" Content="Pause in battery saver (UPower PowerProfiles)" IsCheckedChanged="RuleCheck_Changed" />
+                <CheckBox x:Name="PauseLockedCheck" IsChecked="True" Content="Pause when screen is locked (systemd-logind)" IsCheckedChanged="RuleCheck_Changed" />
+                <CheckBox x:Name="PauseCoveredCheck" IsChecked="True" Content="Pause when desktop is covered / fullscreen" IsCheckedChanged="RuleCheck_Changed" />
+                <TextBlock x:Name="CoverageStatusText" FontSize="12" Opacity="0.8" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- TAB 2: DIAGNOSTICS -->
+      <TabItem Header="Diagnostics">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Spacing="12" Margin="4,12,12,24">
+            <Border Classes="card">
+              <StackPanel Spacing="6">
+                <TextBlock FontWeight="SemiBold" FontSize="15" Text="Linux session &amp; backend diagnostics" />
+                <TextBlock x:Name="DiagText" FontFamily="Monospace" TextWrapping="Wrap" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

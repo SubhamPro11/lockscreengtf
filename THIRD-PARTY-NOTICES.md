@@ -89,5 +89,17 @@ When `Wallpaper\mpv\mpv.exe` is present, LockscreenGif can optionally invoke the
 
 Bundled as `Assets\Fonts\BricolageGrotesque.ttf` for application UI typography.
 
+---
+
+## 9. Linux Platform External Tools & Libraries
+
+LockscreenGif for Linux (`LockscreenGif.App.Linux`, `LockscreenGif.Platform.Linux`) invokes external user-installed tools as separate OS processes (`System.Diagnostics.Process`) and does not bundle GPL source code:
+
+- **mpvpaper**: [https://github.com/GhostNaN/mpvpaper](https://github.com/GhostNaN/mpvpaper) — GNU General Public License v3.0 (GPLv3), invoked out-of-process on wlroots Wayland compositors.
+- **xwinwrap**: [https://github.com/ujjwal96/xwinwrap](https://github.com/ujjwal96/xwinwrap) — MIT / GPLv2, invoked out-of-process on X11 sessions.
+- **Avalonia UI** (`Avalonia`, `Avalonia.Desktop`, `Avalonia.Themes.Fluent`): [https://avaloniaui.net](https://avaloniaui.net) — MIT License.
+- **Tmds.DBus.Protocol**: [https://github.com/tmds/Tmds.DBus](https://github.com/tmds/Tmds.DBus) — MIT License.
+
+
 
 
