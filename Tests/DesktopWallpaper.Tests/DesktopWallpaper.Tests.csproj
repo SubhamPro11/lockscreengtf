@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/DisplayMonitor.cs" Link="Production/Models/DisplayMonitor.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperCustomProperty.cs" Link="Production/Models/WallpaperCustomProperty.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperEngineStatus.cs" Link="Production/Models/WallpaperEngineStatus.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperFitMode.cs" Link="Production/Models/WallpaperFitMode.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperItem.cs" Link="Production/Models/WallpaperItem.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperLayoutMode.cs" Link="Production/Models/WallpaperLayoutMode.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperLibraryEntry.cs" Link="Production/Models/WallpaperLibraryEntry.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperPerformanceRules.cs" Link="Production/Models/WallpaperPerformanceRules.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperPersistentSettings.cs" Link="Production/Models/WallpaperPersistentSettings.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperPlaylist.cs" Link="Production/Models/WallpaperPlaylist.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperResourceUsage.cs" Link="Production/Models/WallpaperResourceUsage.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperType.cs" Link="Production/Models/WallpaperType.cs" />
+    <Compile Include="../../Logger/Logger.cs" Link="Production/Logger/Logger.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Services/Native/DesktopNativeMethods.cs" Link="Production/Services/Native/DesktopNativeMethods.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Services/Native/DesktopAttachHelper.cs" Link="Production/Services/Native/DesktopAttachHelper.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Services/Media/WallpaperMediaHelper.cs" Link="Production/Services/Media/WallpaperMediaHelper.cs" />
+  </ItemGroup>
+</Project>
