@@ -19,17 +19,47 @@ public sealed class MpvPaperBackend : IWallpaperBackend
     private readonly object _lock = new();
     private IReadOnlyList<string> _outputs = ["ALL"];
 
-    public MpvPaperBackend(IProcessRunner processRunner, IEnvironment env, LinuxDesktopEnvironmentDetector? detector = null)
+    private readonly string? _pidsDirectory;
+
+    public MpvPaperBackend(
+        IProcessRunner processRunner,
+        IEnvironment env,
+        LinuxDesktopEnvironmentDetector? detector = null,
+        string? pidsDirectory = null
+    )
     {
         _processRunner = processRunner;
         _env = env;
         _detector = detector ?? new LinuxDesktopEnvironmentDetector(env);
+        _pidsDirectory = pidsDirectory;
     }
 
     public WallpaperEngineStatus Status { get; private set; } = WallpaperEngineStatus.Stopped;
     public event EventHandler<WallpaperEngineStatus>? StatusChanged;
 
     public DesktopEnvironmentInfo SupportStatus => _detector.Detect();
+
+    public IReadOnlyList<int> ActivePids
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _processes.Select(p => p.Id)];
+            }
+        }
+    }
+
+    public IReadOnlyList<string> ActiveSocketPaths
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _socketPaths];
+            }
+        }
+    }
 
     public void SetSelectedOutputs(IReadOnlyList<string> outputs)
     {
@@ -67,13 +97,22 @@ public sealed class MpvPaperBackend : IWallpaperBackend
             foreach (var output in _outputs)
             {
                 var safeOutput = string.Concat(output.Select(c => char.IsLetterOrDigit(c) ? c : '_'));
-                var socketPath = MpvArgumentBuilder.BuildIpcSocketPath(runtimeDir, $"{Environment.ProcessId}-{safeOutput}");
+                var socketPath = MpvArgumentBuilder.BuildIpcSocketPath(
+                    runtimeDir,
+                    $"{Environment.ProcessId}-{safeOutput}",
+                    _env.UserId,
+                    createDirectory: true
+                );
                 var args = BuildMpvpaperArguments(output, item, socketPath);
                 var proc = _processRunner.Start(
                     new LinuxProcessStartInfo("mpvpaper", args, CreateProcessGroup: true, KillOnParentDeath: true)
                 );
                 _processes.Add(proc);
                 _socketPaths.Add(socketPath);
+                if (!string.IsNullOrEmpty(_pidsDirectory))
+                {
+                    LinuxProcessLifetime.WritePidFile(_pidsDirectory, proc.Id, "mpvpaper");
+                }
             }
         }
 
@@ -160,6 +199,10 @@ public sealed class MpvPaperBackend : IWallpaperBackend
             catch { }
             finally
             {
+                if (!string.IsNullOrEmpty(_pidsDirectory))
+                {
+                    LinuxProcessLifetime.RemovePidFile(_pidsDirectory, proc.Id);
+                }
                 proc.Dispose();
             }
         }

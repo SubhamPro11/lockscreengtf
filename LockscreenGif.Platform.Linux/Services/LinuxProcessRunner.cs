@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -11,6 +13,11 @@ namespace LockscreenGif.Platform.Linux.Services;
 
 public sealed class SystemEnvironment : IEnvironment
 {
+    [DllImport("libc")]
+    private static extern uint geteuid();
+
+    public uint UserId => OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() ? geteuid() : 1000u;
+
     public string? GetEnvironmentVariable(string name) => Environment.GetEnvironmentVariable(name);
 
     public string HomeDirectory => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -38,69 +45,174 @@ public sealed class SystemEnvironment : IEnvironment
 
 public static class LinuxProcessLifetime
 {
-    private const int PR_SET_PDEATHSIG = 1;
-    private const int SIGTERM = 15;
-
-    [DllImport("libc", SetLastError = true)]
-    private static extern int prctl(int option, nint arg2, nint arg3, nint arg4, nint arg5);
-
-    [DllImport("libc", SetLastError = true)]
-    private static extern int setpgid(int pid, int pgid);
-
     /// <summary>
-    /// Builds the command and arguments used to launch a child in its own process group.
-    /// On Linux, setsid/setpgid isolates the child process group while PR_SET_PDEATHSIG(SIGTERM)
-    /// and fallback Kill(entireProcessTree: true) ensure no orphan mpv/mpvpaper/xwinwrap processes remain.
+    /// Builds the command and arguments used to launch a child process with process-group isolation
+    /// and parent-death termination.
+    /// When <paramref name="useSetpriv"/> is true, wraps with <c>setpriv --pdeathsig TERM</c> so the
+    /// Linux kernel sends SIGTERM to the child when the creating parent thread dies (even on SIGKILL).
     /// </summary>
-    public static (string FileName, IReadOnlyList<string> Arguments) BuildLaunchCommand(LinuxProcessStartInfo info)
+    public static (string FileName, IReadOnlyList<string> Arguments) BuildLaunchCommand(
+        LinuxProcessStartInfo info,
+        bool useSetpriv = true,
+        bool useSetsid = true
+    )
     {
-        if (info.CreateProcessGroup)
+        var cmd = info.FileName;
+        var args = new List<string>(info.Arguments);
+
+        if (info.CreateProcessGroup && useSetsid)
         {
-            var args = new List<string>(info.Arguments.Count + 2) { "--wait", info.FileName };
-            args.AddRange(info.Arguments);
-            return ("setsid", args);
+            args.Insert(0, cmd);
+            args.Insert(0, "--wait");
+            cmd = "setsid";
         }
 
-        return (info.FileName, info.Arguments);
+        if (info.KillOnParentDeath && useSetpriv)
+        {
+            args.Insert(0, cmd);
+            args.Insert(0, "TERM");
+            args.Insert(0, "--pdeathsig");
+            cmd = "setpriv";
+        }
+
+        return (cmd, args);
     }
 
-    public static void ConfigureCurrentChildProcessGroupAndParentDeathSignal()
+    public static void WritePidFile(string pidsDirectory, int pid, string expectedComm)
     {
-        if (!OperatingSystem.IsLinux())
-        {
-            return;
-        }
+        Directory.CreateDirectory(pidsDirectory);
+        var path = Path.Combine(pidsDirectory, $"{pid.ToString(CultureInfo.InvariantCulture)}.pid");
+        File.WriteAllText(path, expectedComm.Trim());
+    }
 
+    public static void RemovePidFile(string pidsDirectory, int pid)
+    {
+        var path = Path.Combine(pidsDirectory, $"{pid.ToString(CultureInfo.InvariantCulture)}.pid");
         try
         {
-            _ = setpgid(0, 0);
-            _ = prctl(PR_SET_PDEATHSIG, SIGTERM, 0, 0, 0);
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
         }
-        catch
+        catch { }
+    }
+
+    public static int CleanupStaleProcesses(string pidsDirectory, IProcFs procFs, Action<int>? killProcess = null)
+    {
+        if (!Directory.Exists(pidsDirectory))
         {
-            // Fallback: parent tracks spawned PIDs and calls Process.Kill(entireProcessTree: true) on stop/exit.
+            return 0;
         }
+
+        var killer = killProcess ?? DefaultKillByPid;
+        var killedCount = 0;
+
+        foreach (var file in Directory.EnumerateFiles(pidsDirectory, "*.pid"))
+        {
+            try
+            {
+                var stem = Path.GetFileNameWithoutExtension(file);
+                if (int.TryParse(stem, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pid) && pid > 0)
+                {
+                    var expectedComm = File.ReadAllText(file).Trim();
+                    var actualComm = procFs.ReadComm(pid)?.Trim();
+                    if (!string.IsNullOrEmpty(expectedComm) && string.Equals(expectedComm, actualComm, StringComparison.Ordinal))
+                    {
+                        killer(pid);
+                        killedCount++;
+                    }
+                }
+            }
+            catch { }
+            finally
+            {
+                try
+                {
+                    File.Delete(file);
+                }
+                catch { }
+            }
+        }
+
+        return killedCount;
+    }
+
+    private static void DefaultKillByPid(int pid)
+    {
+        try
+        {
+            using var proc = Process.GetProcessById(pid);
+            proc.Kill(entireProcessTree: true);
+        }
+        catch { }
     }
 }
 
-public sealed class LinuxProcessRunner : IProcessRunner
+/// <summary>
+/// Launches child processes from a single long-lived dedicated thread so kernel PR_SET_PDEATHSIG
+/// (via setpriv --pdeathsig TERM) remains bound to a thread that outlives the launch call.
+/// </summary>
+public sealed class LinuxProcessRunner : IProcessRunner, IDisposable
 {
+    private readonly IEnvironment _env;
+    private readonly BlockingCollection<(LinuxProcessStartInfo Info, TaskCompletionSource<ILinuxProcess> Tcs)> _queue = new();
+    private readonly Thread _launcherThread;
+    private bool _disposed;
+
+    public LinuxProcessRunner(IEnvironment? env = null)
+    {
+        _env = env ?? new SystemEnvironment();
+        _launcherThread = new Thread(LauncherLoop) { IsBackground = true, Name = "LockscreenGif.LinuxProcessLauncher" };
+        _launcherThread.Start();
+    }
+
     public ILinuxProcess Start(LinuxProcessStartInfo startInfo)
     {
-        var (fileName, arguments) = LinuxProcessLifetime.BuildLaunchCommand(startInfo);
-        var psi = new ProcessStartInfo
-        {
-            FileName = fileName,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        foreach (var arg in arguments)
-        {
-            psi.ArgumentList.Add(arg);
-        }
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var tcs = new TaskCompletionSource<ILinuxProcess>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _queue.Add((startInfo, tcs));
+        return tcs.Task.GetAwaiter().GetResult();
+    }
 
-        var proc = Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start process '{fileName}'.");
-        return new ProcessAdapter(proc);
+    private void LauncherLoop()
+    {
+        var hasSetpriv = _env.FindExecutableOnPath("setpriv") != null;
+        var hasSetsid = _env.FindExecutableOnPath("setsid") != null;
+
+        foreach (var (info, tcs) in _queue.GetConsumingEnumerable())
+        {
+            try
+            {
+                var (fileName, arguments) = LinuxProcessLifetime.BuildLaunchCommand(info, useSetpriv: hasSetpriv, useSetsid: hasSetsid);
+                var psi = new ProcessStartInfo
+                {
+                    FileName = fileName,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                };
+                foreach (var arg in arguments)
+                {
+                    psi.ArgumentList.Add(arg);
+                }
+
+                var proc = Process.Start(psi) ?? throw new InvalidOperationException($"Failed to start process '{fileName}'.");
+                tcs.SetResult(new ProcessAdapter(proc));
+            }
+            catch (Exception ex)
+            {
+                tcs.SetException(ex);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            _queue.CompleteAdding();
+        }
     }
 
     private sealed class ProcessAdapter(Process process) : ILinuxProcess

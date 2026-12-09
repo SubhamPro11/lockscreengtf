@@ -1,16 +1,51 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using LockscreenGif.Features.DesktopWallpaper.Models;
 
 namespace LockscreenGif.Platform.Linux.Services;
 
 public static class MpvArgumentBuilder
 {
-    public static string BuildIpcSocketPath(string? xdgRuntimeDir, string instanceId)
+    public const int MaxSocketPathBytes = 99;
+
+    public static string BuildIpcSocketPath(string? xdgRuntimeDir, string instanceId, uint uid = 1000, bool createDirectory = false)
     {
-        var runtimeDir = string.IsNullOrWhiteSpace(xdgRuntimeDir) ? "/tmp" : xdgRuntimeDir.TrimEnd('/');
-        return Path.Combine(runtimeDir, $"lockscreengif-{instanceId}.sock").Replace('\\', '/');
+        var baseDir = string.IsNullOrWhiteSpace(xdgRuntimeDir) ? $"/tmp/lockscreengif-{uid}" : xdgRuntimeDir.TrimEnd('/');
+        var candidate = $"{baseDir}/lockscreengif-{instanceId}.sock".Replace('\\', '/');
+
+        if (Encoding.UTF8.GetByteCount(candidate) > MaxSocketPathBytes)
+        {
+            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(candidate)))[..12].ToLowerInvariant();
+            var shortBase = Encoding.UTF8.GetByteCount(baseDir) <= 70 ? baseDir : $"/tmp/lg-{uid}";
+            candidate = $"{shortBase}/lg-{hash}.sock".Replace('\\', '/');
+        }
+
+        if (createDirectory)
+        {
+            var dir = Path.GetDirectoryName(candidate)?.Replace('\\', '/');
+            if (!string.IsNullOrEmpty(dir))
+            {
+                EnsurePrivateDirectory(dir);
+            }
+        }
+
+        return candidate;
+    }
+
+    public static void EnsurePrivateDirectory(string directoryPath)
+    {
+        if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
+        {
+            Directory.CreateDirectory(directoryPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(directoryPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        else
+        {
+            Directory.CreateDirectory(directoryPath);
+        }
     }
 
     public static IReadOnlyList<string> BuildOptions(
@@ -22,7 +57,7 @@ public static class MpvArgumentBuilder
         string? wid = null
     )
     {
-        var args = new List<string>(28) { "--no-config" };
+        var args = new List<string>(26) { "--no-config" };
 
         if (!string.IsNullOrWhiteSpace(wid))
         {
@@ -34,7 +69,6 @@ public static class MpvArgumentBuilder
         args.Add("--keep-open=yes");
         args.Add("--hwdec=auto-safe");
         args.Add("--profile=fast");
-        args.Add("--media-controls=no");
         args.Add("--load-scripts=no");
         args.Add("--ytdl=no");
         args.Add("--sid=no");
@@ -53,7 +87,6 @@ public static class MpvArgumentBuilder
 
         if (isMuted)
         {
-            args.Add("--no-audio");
             args.Add("--aid=no");
         }
         else
@@ -74,9 +107,7 @@ public static class MpvArgumentBuilder
         string? wid = null
     )
     {
-        var args = new List<string>(BuildOptions(loop, isMuted, volume, fitMode, socketPath, wid));
-        args.Add("--");
-        args.Add(sourcePathOrUrl);
+        var args = new List<string>(BuildOptions(loop, isMuted, volume, fitMode, socketPath, wid)) { "--", sourcePathOrUrl };
         return args;
     }
 }

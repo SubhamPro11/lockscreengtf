@@ -23,6 +23,8 @@ public sealed class LinuxAppPathsStore : IAppPathsAndSettingsStore
 
     public string LogDirectory => Path.Combine(StateRoot, "lockscreengif", "logs");
 
+    public string StatePidsDirectory => Path.Combine(StateRoot, "lockscreengif", "pids");
+
     public string WallpaperCacheDirectory => Path.Combine(CacheRoot, "lockscreengif", "wallpaper-cache");
 
     public string SettingsFilePath => Path.Combine(ConfigRoot, "lockscreengif", "wallpaper-settings.json");

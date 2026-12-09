@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using LockscreenGif.Core.Abstractions;
 using LockscreenGif.Features.DesktopWallpaper.Models;
 using LockscreenGif.Platform.Linux.Abstractions;
@@ -10,13 +11,38 @@ namespace LockscreenGif.Platform.Linux.Services;
 
 public sealed class ProcFsReader : IProcFs
 {
+    private const int _SC_CLK_TCK = 2;
+
+    [DllImport("libc")]
+    private static extern long sysconf(int name);
+
     public string ProcRoot { get; }
     public int ProcessorCount { get; }
+    public long ClockTicksPerSecond { get; }
 
-    public ProcFsReader(string procRoot = "/proc", int? processorCount = null)
+    public ProcFsReader(string procRoot = "/proc", int? processorCount = null, long? clockTicksPerSecond = null)
     {
         ProcRoot = procRoot;
         ProcessorCount = processorCount ?? Environment.ProcessorCount;
+        ClockTicksPerSecond = clockTicksPerSecond ?? DetectClockTicksPerSecond();
+    }
+
+    private static long DetectClockTicksPerSecond()
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            try
+            {
+                var ticks = sysconf(_SC_CLK_TCK);
+                if (ticks > 0)
+                {
+                    return ticks;
+                }
+            }
+            catch { }
+        }
+
+        return 100;
     }
 
     public IEnumerable<int> EnumeratePids()
@@ -47,11 +73,16 @@ public sealed class ProcFsReader : IProcFs
         var path = Path.Combine(ProcRoot, pid.ToString(CultureInfo.InvariantCulture), "status");
         return File.Exists(path) ? File.ReadAllText(path) : null;
     }
+
+    public string? ReadComm(int pid)
+    {
+        var path = Path.Combine(ProcRoot, pid.ToString(CultureInfo.InvariantCulture), "comm");
+        return File.Exists(path) ? File.ReadAllText(path).Trim() : null;
+    }
 }
 
 public sealed class LinuxProcessStatsProvider : IProcessStatsProvider
 {
-    private const double ClockTicksPerSecond = 100.0;
     private readonly IProcFs _procFs;
     private readonly Func<DateTimeOffset> _clock;
     private readonly Dictionary<int, double> _prevCpuSeconds = [];
@@ -71,6 +102,7 @@ public sealed class LinuxProcessStatsProvider : IProcessStatsProvider
             return new WallpaperResourceUsage(0, 0, "Linux /proc", GpuPercent: null);
         }
 
+        var ticksPerSecond = _procFs.ClockTicksPerSecond > 0 ? (double)_procFs.ClockTicksPerSecond : 100.0;
         var treePids = CollectProcessTree(rootPid);
         var now = _clock();
 
@@ -84,7 +116,7 @@ public sealed class LinuxProcessStatsProvider : IProcessStatsProvider
             foreach (var pid in treePids)
             {
                 var stat = _procFs.ReadStat(pid);
-                if (stat != null && TryParseStat(stat, out _, out var cpuSeconds))
+                if (stat != null && TryParseStat(stat, ticksPerSecond, out _, out var cpuSeconds))
                 {
                     nextCpuSeconds[pid] = cpuSeconds;
                     if (_prevCpuSeconds.TryGetValue(pid, out var prevCpu) && elapsedSec > 0.05)
@@ -125,10 +157,11 @@ public sealed class LinuxProcessStatsProvider : IProcessStatsProvider
     private HashSet<int> CollectProcessTree(int rootPid)
     {
         var childrenByParent = new Dictionary<int, List<int>>();
+        var ticksPerSecond = _procFs.ClockTicksPerSecond > 0 ? (double)_procFs.ClockTicksPerSecond : 100.0;
         foreach (var pid in _procFs.EnumeratePids())
         {
             var stat = _procFs.ReadStat(pid);
-            if (stat != null && TryParseStat(stat, out var ppid, out _))
+            if (stat != null && TryParseStat(stat, ticksPerSecond, out var ppid, out _))
             {
                 if (!childrenByParent.TryGetValue(ppid, out var list))
                 {
@@ -161,7 +194,7 @@ public sealed class LinuxProcessStatsProvider : IProcessStatsProvider
         return result;
     }
 
-    internal static bool TryParseStat(string statLine, out int ppid, out double cpuSeconds)
+    internal static bool TryParseStat(string statLine, double clockTicksPerSecond, out int ppid, out double cpuSeconds)
     {
         ppid = 0;
         cpuSeconds = 0;
@@ -173,7 +206,6 @@ public sealed class LinuxProcessStatsProvider : IProcessStatsProvider
         }
 
         var tail = statLine[(rparen + 2)..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        // After ") ", tail[0] = state (field 3), tail[1] = ppid (field 4), tail[11] = utime (field 14), tail[12] = stime (field 15)
         if (tail.Length < 13)
         {
             return false;
@@ -192,7 +224,7 @@ public sealed class LinuxProcessStatsProvider : IProcessStatsProvider
             return false;
         }
 
-        cpuSeconds = (utime + stime) / ClockTicksPerSecond;
+        cpuSeconds = (utime + stime) / clockTicksPerSecond;
         return true;
     }
 

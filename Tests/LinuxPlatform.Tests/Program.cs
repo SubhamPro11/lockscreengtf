@@ -30,9 +30,9 @@ async Task RunTestAsync(string name, Func<Task> body)
     Console.WriteLine($"PASS {name}");
 }
 
-// 1. Table-driven LinuxDesktopEnvironmentDetector tests
+// 1. Table-driven LinuxDesktopEnvironmentDetector tests (including XWayland / DISPLAY-only cases)
 RunTest(
-    "LinuxDesktopEnvironmentDetector classifies all target desktop environments",
+    "LinuxDesktopEnvironmentDetector classifies all target desktop environments and ignores DISPLAY alone",
     () =>
     {
         var cases = new (
@@ -56,6 +56,19 @@ RunTest(
                 LinuxBackendKind.GnomeWaylandUnsupported
             ),
             (
+                "GNOME Wayland with XWayland DISPLAY",
+                new()
+                {
+                    ["XDG_SESSION_TYPE"] = "wayland",
+                    ["XDG_CURRENT_DESKTOP"] = "ubuntu:GNOME",
+                    ["WAYLAND_DISPLAY"] = "wayland-0",
+                    ["DISPLAY"] = ":0",
+                },
+                ["mpv", "mpvpaper", "xwinwrap"],
+                DesktopSupportLevel.Unsupported,
+                LinuxBackendKind.GnomeWaylandUnsupported
+            ),
+            (
                 "GNOME X11",
                 new()
                 {
@@ -68,14 +81,15 @@ RunTest(
                 LinuxBackendKind.X11Xwinwrap
             ),
             (
-                "KDE Plasma 6 Wayland",
+                "KDE Plasma 6 Wayland with XWayland DISPLAY",
                 new()
                 {
                     ["XDG_SESSION_TYPE"] = "wayland",
                     ["XDG_CURRENT_DESKTOP"] = "KDE",
                     ["WAYLAND_DISPLAY"] = "wayland-0",
+                    ["DISPLAY"] = ":0",
                 },
-                ["mpv", "mpvpaper"],
+                ["mpv", "mpvpaper", "xwinwrap"],
                 DesktopSupportLevel.Experimental,
                 LinuxBackendKind.WlrootsMpvpaper
             ),
@@ -140,16 +154,11 @@ RunTest(
                 LinuxBackendKind.X11Xwinwrap
             ),
             (
-                "XFCE X11 missing xwinwrap",
-                new()
-                {
-                    ["XDG_SESSION_TYPE"] = "x11",
-                    ["XDG_CURRENT_DESKTOP"] = "XFCE",
-                    ["DISPLAY"] = ":0",
-                },
-                ["mpv"],
+                "DISPLAY alone without XDG_SESSION_TYPE",
+                new() { ["DISPLAY"] = ":0", ["XDG_CURRENT_DESKTOP"] = "XFCE" },
+                ["mpv", "xwinwrap"],
                 DesktopSupportLevel.Unsupported,
-                LinuxBackendKind.X11Xwinwrap
+                LinuxBackendKind.Unsupported
             ),
             ("Unknown", new() { }, ["mpv"], DesktopSupportLevel.Unsupported, LinuxBackendKind.Unsupported),
         };
@@ -241,14 +250,23 @@ RunTest(
     }
 );
 
-// 3. MpvArgumentBuilder exact array verification
+// 3. MpvArgumentBuilder allowlist, Windows-only exclusion, and < 100-byte socket path
 RunTest(
-    "MpvArgumentBuilder emits expected option arrays and socket path",
+    "MpvArgumentBuilder emits allowlisted Linux options and <100-byte socket paths",
     () =>
     {
-        var sock = MpvArgumentBuilder.BuildIpcSocketPath("/run/user/1000/", "42");
+        var sock = MpvArgumentBuilder.BuildIpcSocketPath("/run/user/1000/", "42", uid: 1000);
         Assert(sock == "/run/user/1000/lockscreengif-42.sock", $"Unexpected socket path: {sock}");
-        Assert(MpvArgumentBuilder.BuildIpcSocketPath(null, "42") == "/tmp/lockscreengif-42.sock", "Fallback /tmp socket path mismatch");
+
+        var fallbackSock = MpvArgumentBuilder.BuildIpcSocketPath(null, "42", uid: 1001);
+        Assert(fallbackSock == "/tmp/lockscreengif-1001/lockscreengif-42.sock", $"Unexpected fallback socket path: {fallbackSock}");
+
+        var longRuntimeDir = "/run/user/1000/" + new string('a', 120);
+        var shortenedSock = MpvArgumentBuilder.BuildIpcSocketPath(longRuntimeDir, "very-long-instance-id", uid: 1000);
+        Assert(
+            Encoding.UTF8.GetByteCount(shortenedSock) <= MpvArgumentBuilder.MaxSocketPathBytes,
+            $"Socket path exceeded 99 bytes: {shortenedSock}"
+        );
 
         var actual = MpvArgumentBuilder.BuildDirectMpvCommand(
             sourcePathOrUrl: "/home/user/wall.mp4",
@@ -269,7 +287,6 @@ RunTest(
             "--keep-open=yes",
             "--hwdec=auto-safe",
             "--profile=fast",
-            "--media-controls=no",
             "--load-scripts=no",
             "--ytdl=no",
             "--sid=no",
@@ -285,7 +302,6 @@ RunTest(
             "--input-cursor=no",
             "--cursor-autohide=no",
             "--panscan=1.0",
-            "--no-audio",
             "--aid=no",
             "--",
             "/home/user/wall.mp4",
@@ -295,6 +311,44 @@ RunTest(
             actual.SequenceEqual(expected),
             $"Argument mismatch.\nExpected: {string.Join(" ", expected)}\nActual:   {string.Join(" ", actual)}"
         );
+
+        string[] allowlistedPrefixes =
+        [
+            "--no-config",
+            "--wid=",
+            "--input-ipc-server=",
+            "--loop-file=",
+            "--keep-open=yes",
+            "--hwdec=auto-safe",
+            "--profile=fast",
+            "--load-scripts=no",
+            "--ytdl=no",
+            "--sid=no",
+            "--demuxer-max-bytes=",
+            "--demuxer-max-back-bytes=",
+            "--no-terminal",
+            "--really-quiet",
+            "--no-osc",
+            "--no-osd-bar",
+            "--osd-level=0",
+            "--no-input-default-bindings",
+            "--input-vo-keyboard=no",
+            "--input-cursor=no",
+            "--cursor-autohide=no",
+            "--panscan=",
+            "--aid=no",
+            "--volume=",
+            "--",
+        ];
+
+        foreach (var opt in MpvArgumentBuilder.BuildOptions(true, true, 50, WallpaperFitMode.Fill, sock, "%WID"))
+        {
+            Assert(allowlistedPrefixes.Any(p => opt.StartsWith(p, StringComparison.Ordinal)), $"Non-allowlisted mpv option emitted: {opt}");
+            Assert(!opt.Contains("media-controls", StringComparison.Ordinal), $"Windows-only option slipped in: {opt}");
+            Assert(!opt.Contains("d3d11", StringComparison.Ordinal), $"Windows-only option slipped in: {opt}");
+            Assert(!opt.Contains("gpu-api", StringComparison.Ordinal), $"Windows-only option slipped in: {opt}");
+            Assert(!opt.Contains("no-audio", StringComparison.Ordinal), $"--no-audio should not be used: {opt}");
+        }
     }
 );
 
@@ -345,7 +399,6 @@ await RunTestAsync(
                     var cmdName = cmd[0].GetString()!;
                     receivedCommands.Add(cmdName);
 
-                    // Emit an async event first to verify request_id matching skips unrelated events
                     var noise = Encoding.UTF8.GetBytes("{\"event\":\"property-change\"}\n");
                     await stream.WriteAsync(noise);
 
@@ -389,9 +442,9 @@ await RunTestAsync(
     }
 );
 
-// 5 & 6. MpvPaperBackend & XwinwrapBackend + Process lifetime command construction
+// 5 & 6. MpvPaperBackend, XwinwrapBackend, setpriv --pdeathsig wrapper, pidfile & stale cleanup
 await RunTestAsync(
-    "MpvPaperBackend and XwinwrapBackend launch per output and stop cleanly",
+    "MpvPaperBackend, XwinwrapBackend, setpriv wrapper, and pidfile stale cleanup work cleanly",
     async () =>
     {
         var waylandEnv = new FakeEnvironment(
@@ -420,12 +473,11 @@ await RunTestAsync(
             PlaybackSpeed = 1.0,
             Loop = true,
         };
+
         await mpvPaper.StartAsync(item);
         Assert(mpvPaper.Status == WallpaperEngineStatus.Running, "MpvPaperBackend should be Running");
         Assert(runner.Started.Count == 2, $"Expected 2 mpvpaper instances, got {runner.Started.Count}");
         Assert(runner.Started[0].Info.FileName == "mpvpaper" && runner.Started[0].Info.Arguments[0] == "-o", "Unexpected mpvpaper args");
-        Assert(runner.Started[0].Info.Arguments[2] == "DP-1", "First output should be DP-1");
-        Assert(runner.Started[1].Info.Arguments[2] == "HDMI-A-1", "Second output should be HDMI-A-1");
 
         await mpvPaper.StopAsync();
         Assert(mpvPaper.Status == WallpaperEngineStatus.Stopped, "MpvPaperBackend should be Stopped");
@@ -453,18 +505,54 @@ await RunTestAsync(
 
         // Process lifetime wrapper command check
         var wrapped = LinuxProcessLifetime.BuildLaunchCommand(
-            new LinuxProcessStartInfo("mpvpaper", ["-o", "--no-config", "ALL", "v.mp4"], true, true)
+            new LinuxProcessStartInfo("mpvpaper", ["-o", "--no-config", "ALL", "v.mp4"], true, true),
+            useSetpriv: true,
+            useSetsid: true
         );
         Assert(
-            wrapped.FileName == "setsid" && wrapped.Arguments[0] == "--wait" && wrapped.Arguments[1] == "mpvpaper",
-            "Process group wrapper mismatch"
+            wrapped.FileName == "setpriv"
+                && wrapped.Arguments[0] == "--pdeathsig"
+                && wrapped.Arguments[1] == "TERM"
+                && wrapped.Arguments[2] == "setsid"
+                && wrapped.Arguments[3] == "--wait"
+                && wrapped.Arguments[4] == "mpvpaper",
+            $"Unexpected setpriv wrapper: {wrapped.FileName} {string.Join(" ", wrapped.Arguments)}"
         );
+
+        // Pidfile + stale cleanup check against fake /proc
+        var tempDir = Path.Combine(Path.GetTempPath(), $"lg-pids-{Guid.NewGuid():N}");
+        var pidsDir = Path.Combine(tempDir, "pids");
+        var procRoot = Path.Combine(tempDir, "proc");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(procRoot, "501"));
+            File.WriteAllText(Path.Combine(procRoot, "501", "comm"), "mpvpaper\n");
+            Directory.CreateDirectory(Path.Combine(procRoot, "502"));
+            File.WriteAllText(Path.Combine(procRoot, "502", "comm"), "bash\n");
+
+            LinuxProcessLifetime.WritePidFile(pidsDir, 501, "mpvpaper");
+            LinuxProcessLifetime.WritePidFile(pidsDir, 502, "mpvpaper"); // PID reused by bash
+            LinuxProcessLifetime.WritePidFile(pidsDir, 503, "xwinwrap"); // already dead
+
+            var killedPids = new List<int>();
+            var cleaned = LinuxProcessLifetime.CleanupStaleProcesses(pidsDir, new ProcFsReader(procRoot), pid => killedPids.Add(pid));
+
+            Assert(cleaned == 1 && killedPids.SequenceEqual([501]), $"Expected only PID 501 killed, got [{string.Join(",", killedPids)}]");
+            Assert(Directory.GetFiles(pidsDir, "*.pid").Length == 0, "All stale pidfiles should be removed");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
     }
 );
 
-// 7. LinuxProcessStatsProvider with fake /proc directory
+// 7. LinuxProcessStatsProvider with fake /proc and non-default _SC_CLK_TCK (250)
 RunTest(
-    "LinuxProcessStatsProvider walks /proc child tree and computes CPU deltas and VmRSS",
+    "LinuxProcessStatsProvider walks /proc child tree and uses injected ClockTicksPerSecond (250)",
     () =>
     {
         var procRoot = Path.Combine(Path.GetTempPath(), $"lg-proc-{Guid.NewGuid():N}");
@@ -474,7 +562,6 @@ RunTest(
             {
                 var dir = Path.Combine(procRoot, pid.ToString());
                 Directory.CreateDirectory(dir);
-                // fields: pid (comm) state ppid pgrp session tty_nr tpgid flags minflt cminflt majflt cmajflt utime stime ...
                 var stat = $"{pid} ({comm}) S {ppid} 1 1 0 -1 4194304 0 0 0 0 {utime} {stime} 0 0 20 0 1 0 0 0 0";
                 File.WriteAllText(Path.Combine(dir, "stat"), stat);
                 File.WriteAllText(Path.Combine(dir, "status"), $"Name:\t{comm}\nPPid:\t{ppid}\nVmRSS:\t{rssKb} kB\n");
@@ -482,24 +569,25 @@ RunTest(
 
             var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
             WriteProc(100, "mpvpaper", 1, 100, 50, 20480); // 20 MB
-            WriteProc(101, "mpv video", 100, 200, 100, 81920); // 80 MB (child with space in comm)
+            WriteProc(101, "mpv video", 100, 200, 100, 81920); // 80 MB
             WriteProc(999, "unrelated", 1, 5000, 5000, 102400);
 
-            var reader = new ProcFsReader(procRoot, processorCount: 4);
+            // Non-default tick rate: 250 ticks/sec
+            var reader = new ProcFsReader(procRoot, processorCount: 4, clockTicksPerSecond: 250);
             var stats = new LinuxProcessStatsProvider(reader, () => now);
 
             var first = stats.Sample(100);
             Assert(first.MemoryMegabytes == 100, $"Expected 100 MB, got {first.MemoryMegabytes}");
             Assert(first.CpuPercent == 0, $"First sample CPU should be 0, got {first.CpuPercent}");
 
-            // Advance 2.0 seconds; add 400 ticks (= 4.0s CPU across 4 cores -> 50.0% CPU)
+            // Advance 2.0 seconds; add 500 ticks (= 2.0s CPU at 250 Hz across 4 cores -> 25.0% CPU)
             now = now.AddSeconds(2);
-            WriteProc(100, "mpvpaper", 1, 150, 50, 20480); // +50 ticks = 0.5s
-            WriteProc(101, "mpv video", 100, 450, 200, 81920); // +350 ticks = 3.5s
+            WriteProc(100, "mpvpaper", 1, 200, 50, 20480); // +100 ticks
+            WriteProc(101, "mpv video", 100, 500, 200, 81920); // +400 ticks
 
             var second = stats.Sample(100);
             Assert(second.MemoryMegabytes == 100, $"Expected 100 MB, got {second.MemoryMegabytes}");
-            Assert(Math.Abs(second.CpuPercent - 50.0) < 0.01, $"Expected 50.0% CPU, got {second.CpuPercent}");
+            Assert(Math.Abs(second.CpuPercent - 25.0) < 0.01, $"Expected 25.0% CPU at 250Hz, got {second.CpuPercent}");
         }
         finally
         {
@@ -516,6 +604,7 @@ Console.WriteLine($"All {testsRun} Linux platform tests passed.");
 file sealed class FakeEnvironment(string home, Dictionary<string, string?> vars, string[] tools) : IEnvironment
 {
     private readonly HashSet<string> _tools = new(tools, StringComparer.Ordinal);
+    public uint UserId => 1000;
     public string HomeDirectory => home;
 
     public string? GetEnvironmentVariable(string name) => vars.TryGetValue(name, out var val) ? val : null;

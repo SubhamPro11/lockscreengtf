@@ -1,121 +1,106 @@
-# Linux Platform Manual Testing Guide (Ubuntu VM)
+# Linux Platform Manual Testing Guide (VMs & Probe CLI)
 
-This checklist verifies `LockscreenGif.Platform.Linux` in a Linux VM (Ubuntu 24.04 / 24.10+ on X11, Sway/Hyprland, or GNOME Wayland).
+This guide covers verifying `LockscreenGif.Platform.Linux` and `LockscreenGif.Platform.Linux.Probe` across **Ubuntu GNOME-on-Xorg**, **Sway / Hyprland**, and **KDE Plasma 6** VMs.
 
-## 1. Prerequisites
+---
 
-Install .NET 10 SDK and runtime tools:
+## 1. Process Lifetime & Orphan Cleanup Design
 
-```bash
-# Common tools
-sudo apt update
-sudo apt install -y mpv ffmpeg socat
+Child processes (`mpvpaper`, `xwinwrap`, `mpv`) are protected by three layers:
+1. **Normal stop / graceful exit**: `MpvPaperBackend.StopAsync` and `XwinwrapBackend.StopAsync` send `{"command":["quit"]}` over the mpv Unix socket, then `Kill(entireProcessTree: true)` and `WaitForExit(1500)`.
+2. **Crash or `SIGKILL` (`kill -9`)**: `LinuxProcessRunner` launches every child from **one long-lived dedicated background thread** (`LockscreenGif.LinuxProcessLauncher`) using `setpriv --pdeathsig TERM setsid --wait <exe> ...`. Because `PR_SET_PDEATHSIG` is bound to the creating kernel thread, when the app crashes or is killed with `SIGKILL`, the Linux kernel immediately delivers `SIGTERM` to the child process.
+3. **Fallback stale-process pidfile cleanup**: Every launched child records `<XDG_STATE_HOME>/lockscreengif/pids/<pid>.pid` with its expected `/proc/<pid>/comm` name (`mpvpaper` or `xwinwrap`). On next startup, `LinuxProcessLifetime.CleanupStaleProcesses` verifies `/proc/<pid>/comm` matches before killing, preventing PID-reuse mistakes.
 
-# For wlroots Wayland (Hyprland / Sway / niri)
-# Build or install mpvpaper from your distro / source:
-which mpvpaper
+---
 
-# For X11 (GNOME X11 / XFCE / KDE X11)
-which xwinwrap
+## 2. Exact `mpv` Argument Lists (Verify Against `mpv --list-options`)
+
+Run `mpv --list-options` in your VM and compare against the exact flags emitted by `MpvArgumentBuilder`:
+
+### `mpvpaper` (wlroots Wayland)
+```text
+mpvpaper -o "--no-config --input-ipc-server=/run/user/1000/lockscreengif-<pid>-<output>.sock --loop-file=inf --keep-open=yes --hwdec=auto-safe --profile=fast --load-scripts=no --ytdl=no --sid=no --demuxer-max-bytes=64MiB --demuxer-max-back-bytes=16MiB --no-terminal --really-quiet --no-osc --no-osd-bar --osd-level=0 --no-input-default-bindings --input-vo-keyboard=no --input-cursor=no --cursor-autohide=no --panscan=1.0 --aid=no" ALL /path/to/video.mp4
 ```
 
-## 2. Verify Automated Tests on Linux
-
-```bash
-cd LockscreenGif-master
-dotnet run --project Tests/DesktopWallpaper.Tests/DesktopWallpaper.Tests.csproj
-dotnet run --project Tests/LinuxPlatform.Tests/LinuxPlatform.Tests.csproj
+### `xwinwrap` + `mpv` (X11)
+```text
+xwinwrap -ov -ni -nf -un -b -s -st -sp -fdt -- mpv --no-config --wid=%WID --input-ipc-server=/run/user/1000/lockscreengif-<pid>-x11.sock --loop-file=inf --keep-open=yes --hwdec=auto-safe --profile=fast --load-scripts=no --ytdl=no --sid=no --demuxer-max-bytes=64MiB --demuxer-max-back-bytes=16MiB --no-terminal --really-quiet --no-osc --no-osd-bar --osd-level=0 --no-input-default-bindings --input-vo-keyboard=no --input-cursor=no --cursor-autohide=no --panscan=1.0 --aid=no -- /path/to/video.mp4
 ```
 
-Both suites should pass all tests with exit code `0`.
+Note: Windows-only options (`--media-controls=no`, `--gpu-api=d3d11`, `--hwdec=d3d11va`, `--no-audio`) are explicitly excluded and guarded by tests.
 
-## 3. Check Desktop Environment Detector
+---
 
-Inspect the environment variables that `LinuxDesktopEnvironmentDetector` reads:
+## 3. Build / Publish the Probe Tool
 
+From Windows (or inside the Linux VM):
 ```bash
-printf "XDG_SESSION_TYPE=%s\nXDG_CURRENT_DESKTOP=%s\nWAYLAND_DISPLAY=%s\nDISPLAY=%s\nHYPRLAND_INSTANCE_SIGNATURE=%s\nSWAYSOCK=%s\n" \
-  "$XDG_SESSION_TYPE" "$XDG_CURRENT_DESKTOP" "$WAYLAND_DISPLAY" "$DISPLAY" "$HYPRLAND_INSTANCE_SIGNATURE" "$SWAYSOCK"
-command -v mpv mpvpaper xwinwrap ffmpeg
+dotnet publish LockscreenGif.Platform.Linux.Probe/LockscreenGif.Platform.Linux.Probe.csproj -r linux-x64 --self-contained -o ./probe-linux-x64
+```
+Copy `./probe-linux-x64` to the VM and make the binary executable:
+```bash
+chmod +x ./LockscreenGif.Platform.Linux.Probe
 ```
 
-Expected classification:
-- **GNOME Wayland (`XDG_SESSION_TYPE=wayland`, `XDG_CURRENT_DESKTOP=*GNOME*`)**: `Unsupported` with guidance to use Hidamari/Hanabi or switch to X11/wlroots.
-- **Hyprland / Sway / niri**: `Supported` when `mpv` and `mpvpaper` are on `PATH`.
-- **KDE Plasma Wayland**: `Experimental` when `mpv` and `mpvpaper` are on `PATH`.
-- **GNOME X11 / KDE X11 / XFCE X11**: `Supported` when `mpv` and `xwinwrap` are on `PATH`.
+---
 
-## 4. Verify mpv Unix Socket IPC (`MpvIpcClient`)
+## 4. VM 1: Ubuntu GNOME on Xorg
 
-Start `mpv` in the background with the same flags `MpvArgumentBuilder` emits:
+1. Log in selecting **Ubuntu on Xorg** on the login screen (`echo "$XDG_SESSION_TYPE"` must output `x11`).
+2. Install dependencies: `sudo apt update && sudo apt install -y mpv xwinwrap ffmpeg`
+3. Run detector and dry-run args:
+   ```bash
+   ./LockscreenGif.Platform.Linux.Probe detect
+   ./LockscreenGif.Platform.Linux.Probe args ~/wallpaper.mp4 --muted --fill
+   ```
+   Confirm `xwinwrap (X11): Supported` and `GNOME Wayland: Unsupported`.
+4. Start playback in Terminal 1:
+   ```bash
+   ./LockscreenGif.Platform.Linux.Probe play ~/wallpaper.mp4 --muted --fill
+   ```
+5. In Terminal 2, verify IPC, decoder, stats, and **no media-controls regression**:
+   ```bash
+   ./LockscreenGif.Platform.Linux.Probe hwdec
+   ./LockscreenGif.Platform.Linux.Probe stats
+   ./LockscreenGif.Platform.Linux.Probe pause
+   ./LockscreenGif.Platform.Linux.Probe resume
+   # Verify mpv does NOT hijack media keys or fail to launch due to --media-controls=no
+   ./LockscreenGif.Platform.Linux.Probe stop
+   ```
+6. Test `kill -9` cleanup:
+   Start `play` again in Terminal 1, note the probe PID (`pgrep -f LockscreenGif.Platform.Linux.Probe`), then in Terminal 2 run:
+   ```bash
+   kill -9 $(pgrep -f LockscreenGif.Platform.Linux.Probe)
+   sleep 1
+   pgrep -af "xwinwrap|mpv" || echo "Clean: no orphans left"
+   ```
 
-```bash
-SOCK="${XDG_RUNTIME_DIR:-/tmp}/lockscreengif-manual.sock"
-rm -f "$SOCK"
-mpv --no-config --input-ipc-server="$SOCK" --loop-file=inf --keep-open=yes \
-  --hwdec=auto-safe --profile=fast --media-controls=no --load-scripts=no \
-  --ytdl=no --sid=no --demuxer-max-bytes=64MiB --demuxer-max-back-bytes=16MiB \
-  --no-terminal --really-quiet --no-osc --no-osd-bar --osd-level=0 \
-  --no-input-default-bindings --input-vo-keyboard=no --input-cursor=no \
-  --cursor-autohide=no --panscan=1.0 --no-audio --aid=no -- /path/to/test.mp4 &
-MPV_PID=$!
-```
+---
 
-Send IPC commands via `socat` (mirroring `MpvIpcClient`):
+## 5. VM 2: Sway or Hyprland (wlroots Wayland)
 
-```bash
-# Query hwdec-current
-echo '{"command":["get_property","hwdec-current"],"request_id":1}' | socat - "$SOCK"
+1. Log into Sway or Hyprland (`echo "$XDG_SESSION_TYPE"` outputs `wayland`).
+2. Ensure `mpv` and `mpvpaper` are installed (`command -v mpv mpvpaper`).
+3. Run detector (also verify XWayland `DISPLAY=:0` does not misclassify as X11):
+   ```bash
+   ./LockscreenGif.Platform.Linux.Probe detect
+   ./LockscreenGif.Platform.Linux.Probe args ~/wallpaper.mp4 --output DP-1 --muted --fill
+   ```
+4. Play on a specific output (or `ALL`):
+   ```bash
+   ./LockscreenGif.Platform.Linux.Probe play ~/wallpaper.mp4 --output DP-1 --muted --fill
+   ```
+5. In another terminal, test `hwdec`, `stats`, `pause`, `resume`, `stop`, and `kill -9` cleanup just as in Section 4.
 
-# Pause
-echo '{"command":["set_property","pause",true],"request_id":2}' | socat - "$SOCK"
+---
 
-# Resume
-echo '{"command":["set_property","pause",false],"request_id":3}' | socat - "$SOCK"
+## 6. VM 3: KDE Plasma 6 (Wayland & X11)
 
-# Quit cleanly
-echo '{"command":["quit"],"request_id":4}' | socat - "$SOCK"
-wait "$MPV_PID" 2>/dev/null || true
-rm -f "$SOCK"
-```
-
-## 5. Verify `MpvPaperBackend` (wlroots Wayland)
-
-Run in a Sway, Hyprland, or niri session:
-
-```bash
-SOCK="${XDG_RUNTIME_DIR:-/tmp}/lockscreengif-mpvpaper.sock"
-rm -f "$SOCK"
-setsid --wait mpvpaper -o "--no-config --input-ipc-server=$SOCK --loop-file=inf --keep-open=yes --hwdec=auto-safe --profile=fast --media-controls=no --load-scripts=no --ytdl=no --sid=no --demuxer-max-bytes=64MiB --demuxer-max-back-bytes=16MiB --no-terminal --really-quiet --no-osc --no-osd-bar --osd-level=0 --no-input-default-bindings --input-vo-keyboard=no --input-cursor=no --cursor-autohide=no --panscan=1.0 --no-audio --aid=no" ALL /path/to/test.mp4 &
-BACK_PID=$!
-
-# Verify /proc stats tree
-ps -o pid,ppid,rss,comm --forest -g "$BACK_PID"
-
-# Stop cleanly and verify no orphan mpv/mpvpaper remains
-echo '{"command":["quit"],"request_id":1}' | socat - "$SOCK" || true
-kill -TERM -"$BACK_PID" 2>/dev/null || true
-pgrep -af "mpvpaper|lockscreengif-mpvpaper" || echo "No orphans"
-```
-
-## 6. Verify `XwinwrapBackend` (X11)
-
-Run in an X11 session (`echo "$XDG_SESSION_TYPE"` prints `x11`):
-
-```bash
-SOCK="${XDG_RUNTIME_DIR:-/tmp}/lockscreengif-x11.sock"
-rm -f "$SOCK"
-setsid --wait xwinwrap -ov -ni -nf -un -b -s -st -sp -fdt -- mpv --no-config --wid=%WID \
-  --input-ipc-server="$SOCK" --loop-file=inf --keep-open=yes --hwdec=auto-safe \
-  --profile=fast --media-controls=no --load-scripts=no --ytdl=no --sid=no \
-  --demuxer-max-bytes=64MiB --demuxer-max-back-bytes=16MiB --no-terminal --really-quiet \
-  --no-osc --no-osd-bar --osd-level=0 --no-input-default-bindings --input-vo-keyboard=no \
-  --input-cursor=no --cursor-autohide=no --panscan=1.0 --no-audio --aid=no \
-  -- /path/to/test.mp4 &
-X11_PID=$!
-
-# Verify wallpaper sits behind desktop windows and icons, then stop cleanly
-echo '{"command":["quit"],"request_id":1}' | socat - "$SOCK" || true
-kill -TERM -"$X11_PID" 2>/dev/null || true
-pgrep -af "xwinwrap|lockscreengif-x11" || echo "No orphans"
-```
+1. **Plasma Wayland**:
+   ```bash
+   ./LockscreenGif.Platform.Linux.Probe detect
+   ```
+   Confirm `mpvpaper (wlroots Wayland): Experimental` (even when XWayland `DISPLAY` is set) and `xwinwrap (X11): Unsupported`.
+   Test `play`, `hwdec`, `stats`, `pause`, `resume`, `stop`, and `kill -9`.
+2. **Plasma X11**:
+   Confirm `xwinwrap (X11): Supported` and run the same `play` / IPC / `kill -9` checks.

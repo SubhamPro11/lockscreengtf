@@ -33,6 +33,8 @@ public sealed record LinuxToolAvailability(bool HasMpv, bool HasMpvpaper, bool H
     }
 }
 
+public sealed record LinuxBackendSupportReport(string BackendName, DesktopSupportLevel SupportLevel, string Reason);
+
 public sealed record LinuxEnvironmentDetectionResult(DesktopEnvironmentInfo Info, LinuxBackendKind Backend, LinuxToolAvailability Tools);
 
 public sealed class LinuxDesktopEnvironmentDetector : IDesktopEnvironmentDetector
@@ -51,7 +53,6 @@ public sealed class LinuxDesktopEnvironmentDetector : IDesktopEnvironmentDetecto
         var sessionRaw = _env.GetEnvironmentVariable("XDG_SESSION_TYPE")?.Trim() ?? string.Empty;
         var desktopRaw = _env.GetEnvironmentVariable("XDG_CURRENT_DESKTOP")?.Trim() ?? string.Empty;
         var waylandDisplay = _env.GetEnvironmentVariable("WAYLAND_DISPLAY");
-        var x11Display = _env.GetEnvironmentVariable("DISPLAY");
         var hyprSig = _env.GetEnvironmentVariable("HYPRLAND_INSTANCE_SIGNATURE");
         var swaySock = _env.GetEnvironmentVariable("SWAYSOCK");
 
@@ -62,18 +63,15 @@ public sealed class LinuxDesktopEnvironmentDetector : IDesktopEnvironmentDetecto
             HasFfmpeg: _env.FindExecutableOnPath("ffmpeg") != null
         );
 
+        // XDG_SESSION_TYPE decides. DISPLAY alone (including XWayland) must never select X11.
         var isWayland =
             string.Equals(sessionRaw, "wayland", StringComparison.OrdinalIgnoreCase)
-            || (string.IsNullOrEmpty(sessionRaw) && !string.IsNullOrEmpty(waylandDisplay))
-            || !string.IsNullOrEmpty(hyprSig)
-            || !string.IsNullOrEmpty(swaySock);
-
-        var isX11 =
-            !isWayland
-            && (
-                string.Equals(sessionRaw, "x11", StringComparison.OrdinalIgnoreCase)
-                || (string.IsNullOrEmpty(sessionRaw) && !string.IsNullOrEmpty(x11Display))
+            || (
+                string.IsNullOrEmpty(sessionRaw)
+                && (!string.IsNullOrEmpty(waylandDisplay) || !string.IsNullOrEmpty(hyprSig) || !string.IsNullOrEmpty(swaySock))
             );
+
+        var isX11 = string.Equals(sessionRaw, "x11", StringComparison.OrdinalIgnoreCase);
 
         var desktopName = string.IsNullOrWhiteSpace(desktopRaw)
             ? (!string.IsNullOrEmpty(hyprSig) ? "Hyprland" : (!string.IsNullOrEmpty(swaySock) ? "sway" : "Unknown"))
@@ -168,11 +166,39 @@ public sealed class LinuxDesktopEnvironmentDetector : IDesktopEnvironmentDetecto
                 string.IsNullOrWhiteSpace(sessionRaw) ? "unknown" : sessionRaw,
                 desktopName,
                 DesktopSupportLevel.Unsupported,
-                "Could not detect an active Wayland or X11 display session."
+                "XDG_SESSION_TYPE is not set to 'wayland' or 'x11'. DISPLAY alone is not sufficient."
             ),
             LinuxBackendKind.Unsupported,
             tools
         );
+    }
+
+    public IReadOnlyList<LinuxBackendSupportReport> DetectAllBackends()
+    {
+        var detail = DetectDetailed();
+        var isWayland = string.Equals(detail.Info.SessionType, "wayland", StringComparison.OrdinalIgnoreCase);
+        var isX11 = string.Equals(detail.Info.SessionType, "x11", StringComparison.OrdinalIgnoreCase);
+
+        var wlrootsReport =
+            detail.Backend == LinuxBackendKind.WlrootsMpvpaper
+                ? new LinuxBackendSupportReport("mpvpaper (wlroots Wayland)", detail.Info.SupportLevel, detail.Info.Reason ?? string.Empty)
+                : new LinuxBackendSupportReport(
+                    "mpvpaper (wlroots Wayland)",
+                    DesktopSupportLevel.Unsupported,
+                    isWayland ? (detail.Info.Reason ?? "Unsupported Wayland compositor.") : "Requires a wlroots/KDE Wayland session."
+                );
+
+        var x11Report = isX11
+            ? new LinuxBackendSupportReport("xwinwrap (X11)", detail.Info.SupportLevel, detail.Info.Reason ?? string.Empty)
+            : new LinuxBackendSupportReport("xwinwrap (X11)", DesktopSupportLevel.Unsupported, "Requires XDG_SESSION_TYPE=x11.");
+
+        var gnomeReport = new LinuxBackendSupportReport(
+            "GNOME Wayland",
+            DesktopSupportLevel.Unsupported,
+            "No wlr-layer-shell; use Hidamari/Hanabi or switch to GNOME on Xorg."
+        );
+
+        return [wlrootsReport, x11Report, gnomeReport];
     }
 
     private static LinuxEnvironmentDetectionResult EvaluateWlroots(

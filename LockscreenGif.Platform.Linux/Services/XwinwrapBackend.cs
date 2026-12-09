@@ -14,20 +14,49 @@ public sealed class XwinwrapBackend : IWallpaperBackend
     private readonly IEnvironment _env;
     private readonly LinuxDesktopEnvironmentDetector _detector;
     private readonly object _lock = new();
+    private readonly string? _pidsDirectory;
     private ILinuxProcess? _process;
     private string? _socketPath;
 
-    public XwinwrapBackend(IProcessRunner processRunner, IEnvironment env, LinuxDesktopEnvironmentDetector? detector = null)
+    public XwinwrapBackend(
+        IProcessRunner processRunner,
+        IEnvironment env,
+        LinuxDesktopEnvironmentDetector? detector = null,
+        string? pidsDirectory = null
+    )
     {
         _processRunner = processRunner;
         _env = env;
         _detector = detector ?? new LinuxDesktopEnvironmentDetector(env);
+        _pidsDirectory = pidsDirectory;
     }
 
     public WallpaperEngineStatus Status { get; private set; } = WallpaperEngineStatus.Stopped;
     public event EventHandler<WallpaperEngineStatus>? StatusChanged;
 
     public DesktopEnvironmentInfo SupportStatus => _detector.Detect();
+
+    public int? ActivePid
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _process?.Id;
+            }
+        }
+    }
+
+    public string? ActiveSocketPath
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _socketPath;
+            }
+        }
+    }
 
     public static IReadOnlyList<string> BuildXwinwrapArguments(WallpaperItem item, string socketPath)
     {
@@ -60,10 +89,16 @@ public sealed class XwinwrapBackend : IWallpaperBackend
 
         var socketPath = MpvArgumentBuilder.BuildIpcSocketPath(
             _env.GetEnvironmentVariable("XDG_RUNTIME_DIR"),
-            $"{Environment.ProcessId}-x11"
+            $"{Environment.ProcessId}-x11",
+            _env.UserId,
+            createDirectory: true
         );
         var args = BuildXwinwrapArguments(item, socketPath);
         var proc = _processRunner.Start(new LinuxProcessStartInfo("xwinwrap", args, CreateProcessGroup: true, KillOnParentDeath: true));
+        if (!string.IsNullOrEmpty(_pidsDirectory))
+        {
+            LinuxProcessLifetime.WritePidFile(_pidsDirectory, proc.Id, "xwinwrap");
+        }
 
         lock (_lock)
         {
@@ -154,6 +189,10 @@ public sealed class XwinwrapBackend : IWallpaperBackend
             catch { }
             finally
             {
+                if (!string.IsNullOrEmpty(_pidsDirectory))
+                {
+                    LinuxProcessLifetime.RemovePidFile(_pidsDirectory, proc.Id);
+                }
                 proc.Dispose();
             }
         }
