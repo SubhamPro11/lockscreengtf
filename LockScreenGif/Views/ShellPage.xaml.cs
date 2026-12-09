@@ -17,7 +17,6 @@ public sealed partial class ShellPage : Page
     private readonly INavigationService _navigationService;
     private string _activeTabTag = "Lockscreen";
     private bool _analyticsReady;
-    private Storyboard? _driftStoryboard;
     private bool _isAmbientLoaded;
 
     public Frame NavigationFrame => ContentFrame;
@@ -198,17 +197,11 @@ public sealed partial class ShellPage : Page
         if (!_isAmbientLoaded)
         {
             _isAmbientLoaded = true;
-            SetupDriftAnimations();
             ApplyFallbackState(GlassFallbackManager.IsFallbackActive);
             UpdateAmbientColors(AmbientColorExtractor.CurrentPrimary, AmbientColorExtractor.CurrentSecondary);
 
             GlassFallbackManager.FallbackStateChanged += GlassFallbackManager_FallbackStateChanged;
             AmbientColorExtractor.ColorsChanged += AmbientColorExtractor_ColorsChanged;
-
-            if (App.MainWindow != null)
-            {
-                App.MainWindow.Activated += MainWindow_Activated;
-            }
         }
     }
 
@@ -217,78 +210,6 @@ public sealed partial class ShellPage : Page
         _isAmbientLoaded = false;
         GlassFallbackManager.FallbackStateChanged -= GlassFallbackManager_FallbackStateChanged;
         AmbientColorExtractor.ColorsChanged -= AmbientColorExtractor_ColorsChanged;
-
-        if (App.MainWindow != null)
-        {
-            App.MainWindow.Activated -= MainWindow_Activated;
-        }
-
-        _driftStoryboard?.Stop();
-        _driftStoryboard = null;
-    }
-
-    private void SetupDriftAnimations()
-    {
-        _driftStoryboard = new Storyboard { RepeatBehavior = RepeatBehavior.Forever };
-
-        // Blob 1: ~40s drift cycle
-        var anim1X = new DoubleAnimation
-        {
-            From = 0,
-            To = 40,
-            Duration = new Duration(TimeSpan.FromSeconds(20)),
-            AutoReverse = true,
-            RepeatBehavior = RepeatBehavior.Forever,
-            EnableDependentAnimation = true,
-        };
-        Storyboard.SetTarget(anim1X, Blob1Transform);
-        Storyboard.SetTargetProperty(anim1X, "X");
-        _driftStoryboard.Children.Add(anim1X);
-
-        var anim1Y = new DoubleAnimation
-        {
-            From = 0,
-            To = -30,
-            Duration = new Duration(TimeSpan.FromSeconds(18)),
-            AutoReverse = true,
-            RepeatBehavior = RepeatBehavior.Forever,
-            EnableDependentAnimation = true,
-        };
-        Storyboard.SetTarget(anim1Y, Blob1Transform);
-        Storyboard.SetTargetProperty(anim1Y, "Y");
-        _driftStoryboard.Children.Add(anim1Y);
-
-        // Blob 2: ~48s drift cycle
-        var anim2X = new DoubleAnimation
-        {
-            From = 0,
-            To = -45,
-            Duration = new Duration(TimeSpan.FromSeconds(24)),
-            AutoReverse = true,
-            RepeatBehavior = RepeatBehavior.Forever,
-            EnableDependentAnimation = true,
-        };
-        Storyboard.SetTarget(anim2X, Blob2Transform);
-        Storyboard.SetTargetProperty(anim2X, "X");
-        _driftStoryboard.Children.Add(anim2X);
-
-        var anim2Y = new DoubleAnimation
-        {
-            From = 0,
-            To = 25,
-            Duration = new Duration(TimeSpan.FromSeconds(21)),
-            AutoReverse = true,
-            RepeatBehavior = RepeatBehavior.Forever,
-            EnableDependentAnimation = true,
-        };
-        Storyboard.SetTarget(anim2Y, Blob2Transform);
-        Storyboard.SetTargetProperty(anim2Y, "Y");
-        _driftStoryboard.Children.Add(anim2Y);
-
-        if (!GlassFallbackManager.IsFallbackActive && GlassFallbackManager.IsWindowActive)
-        {
-            _driftStoryboard.Begin();
-        }
     }
 
     private void GlassFallbackManager_FallbackStateChanged(object? sender, bool isFallback)
@@ -307,37 +228,7 @@ public sealed partial class ShellPage : Page
             return;
         }
 
-        if (isFallback)
-        {
-            AmbientCanvas.Visibility = Visibility.Collapsed;
-            _driftStoryboard?.Pause();
-        }
-        else
-        {
-            AmbientCanvas.Visibility = Visibility.Visible;
-            if (GlassFallbackManager.IsWindowActive)
-            {
-                _driftStoryboard?.Resume();
-            }
-        }
-    }
-
-    private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
-    {
-        bool isActive = args.WindowActivationState != WindowActivationState.Deactivated;
-        if (GlassFallbackManager.IsFallbackActive)
-        {
-            return;
-        }
-
-        if (isActive)
-        {
-            _driftStoryboard?.Resume();
-        }
-        else
-        {
-            _driftStoryboard?.Pause();
-        }
+        AmbientCanvas.Visibility = isFallback ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void AmbientColorExtractor_ColorsChanged(object? sender, (Color Primary, Color Secondary) colors)
