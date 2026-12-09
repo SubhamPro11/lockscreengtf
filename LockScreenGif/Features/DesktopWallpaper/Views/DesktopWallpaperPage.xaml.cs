@@ -29,6 +29,7 @@ public sealed partial class DesktopWallpaperPage : Page
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        ViewModel.AttachSubscriptions();
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         UpdatePrimaryButtonState();
         UpdateSamplingState(isVisible: true);
@@ -41,6 +42,7 @@ public sealed partial class DesktopWallpaperPage : Page
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        ViewModel.DetachSubscriptions();
         if (App.MainWindow?.AppWindow != null)
         {
             App.MainWindow.AppWindow.Changed -= MainWindow_Changed;

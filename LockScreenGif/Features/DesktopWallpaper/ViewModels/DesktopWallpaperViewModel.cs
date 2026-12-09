@@ -22,7 +22,7 @@ namespace LockscreenGif.Features.DesktopWallpaper.ViewModels;
 /// ViewModel for the Desktop Wallpaper page supporting library management, video/web/image/exe types,
 /// playlists, custom properties, and smart performance rules.
 /// </summary>
-public sealed class DesktopWallpaperViewModel : ObservableObject
+public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
 {
     private readonly IWallpaperEngineService _engineService;
     private readonly IWallpaperLibraryService _libraryService;
@@ -30,6 +30,7 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
     private readonly DispatcherQueue _dispatcherQueue;
     private readonly SemaphoreSlim _applyGate = new(1, 1);
     private CancellationTokenSource? _renderCts;
+    private readonly WallpaperSubscriptionBinder _subscriptionBinder;
 
     private string _statusText = "Stopped";
     public string StatusText
@@ -918,53 +919,77 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
         ToggleFavoriteCommand = new AsyncRelayCommand<WallpaperLibraryEntry>(ToggleFavoriteAsync);
         RotateNextCommand = new AsyncRelayCommand(RotateNextAsync);
 
-        _engineService.StatusChanged += EngineService_StatusChanged;
-
-        _engineService.PerformanceMonitor.ResourceUsageUpdated += (s, usage) =>
-        {
-            _dispatcherQueue.TryEnqueue(() =>
+        _subscriptionBinder = new WallpaperSubscriptionBinder(
+            () =>
             {
-                CpuUsageText = $"{usage.CpuPercent:F1}%";
-                MemoryUsageText = $"{usage.MemoryMegabytes} MB";
-                GpuDescriptionText = usage.GpuDescription;
-                GpuUsageText = usage.GpuPercent.HasValue ? $"{usage.GpuPercent.Value:F1}%" : null;
-                DecoderChipText =
-                    string.IsNullOrWhiteSpace(usage.HwdecBackend) || usage.HwdecBackend == "none"
-                        ? null
-                        : (
-                            string.Equals(usage.HwdecBackend, "no", StringComparison.OrdinalIgnoreCase)
-                                ? "Software decoding: high CPU. Try Optimize video."
-                                : $"GPU decode ({usage.HwdecBackend})"
-                        );
-            });
-        };
-
-        _engineService.PerformanceMonitor.AutoPauseStateChanged += (s, e) =>
-        {
-            _dispatcherQueue.TryEnqueue(() =>
+                _engineService.StatusChanged += EngineService_StatusChanged;
+                _engineService.PerformanceMonitor.ResourceUsageUpdated += PerformanceMonitor_ResourceUsageUpdated;
+                _engineService.PerformanceMonitor.AutoPauseStateChanged += PerformanceMonitor_AutoPauseStateChanged;
+                _libraryService.LibraryChanged += LibraryService_LibraryChanged;
+                _libraryService.ActiveWallpaperChanged += LibraryService_ActiveWallpaperChanged;
+            },
+            () =>
             {
-                IsAutoPaused = e.IsPaused;
-                AutoPausedReasonText = e.Reason;
-                OnPropertyChanged(nameof(StateBadgeText));
-            });
-        };
-
-        _libraryService.LibraryChanged += (s, e) =>
-        {
-            _dispatcherQueue.TryEnqueue(RefreshLibraryView);
-        };
-
-        _libraryService.ActiveWallpaperChanged += (s, entry) =>
-        {
-            _dispatcherQueue.TryEnqueue(async () =>
-            {
-                LoadSource(entry.SourcePathOrUrl);
-                await ApplyWallpaperAsync();
-            });
-        };
+                _engineService.StatusChanged -= EngineService_StatusChanged;
+                _engineService.PerformanceMonitor.ResourceUsageUpdated -= PerformanceMonitor_ResourceUsageUpdated;
+                _engineService.PerformanceMonitor.AutoPauseStateChanged -= PerformanceMonitor_AutoPauseStateChanged;
+                _libraryService.LibraryChanged -= LibraryService_LibraryChanged;
+                _libraryService.ActiveWallpaperChanged -= LibraryService_ActiveWallpaperChanged;
+            }
+        );
+        AttachSubscriptions();
 
         _ = InitializeLibraryAsync();
         RefreshFromEngine();
+    }
+
+    public void AttachSubscriptions() => _subscriptionBinder.Attach();
+
+    public void DetachSubscriptions() => _subscriptionBinder.Detach();
+
+    public void Dispose() => _subscriptionBinder.Dispose();
+
+    private void PerformanceMonitor_ResourceUsageUpdated(object? sender, WallpaperResourceUsage usage)
+    {
+        _dispatcherQueue.TryEnqueue(() =>
+        {
+            CpuUsageText = $"{usage.CpuPercent:F1}%";
+            MemoryUsageText = $"{usage.MemoryMegabytes} MB";
+            GpuDescriptionText = usage.GpuDescription;
+            GpuUsageText = usage.GpuPercent.HasValue ? $"{usage.GpuPercent.Value:F1}%" : null;
+            DecoderChipText =
+                string.IsNullOrWhiteSpace(usage.HwdecBackend) || usage.HwdecBackend == "none"
+                    ? null
+                    : (
+                        string.Equals(usage.HwdecBackend, "no", StringComparison.OrdinalIgnoreCase)
+                            ? "Software decoding: high CPU. Try Optimize video."
+                            : $"GPU decode ({usage.HwdecBackend})"
+                    );
+        });
+    }
+
+    private void PerformanceMonitor_AutoPauseStateChanged(object? sender, (bool IsPaused, string? Reason) e)
+    {
+        _dispatcherQueue.TryEnqueue(() =>
+        {
+            IsAutoPaused = e.IsPaused;
+            AutoPausedReasonText = e.Reason;
+            OnPropertyChanged(nameof(StateBadgeText));
+        });
+    }
+
+    private void LibraryService_LibraryChanged(object? sender, EventArgs e)
+    {
+        _dispatcherQueue.TryEnqueue(RefreshLibraryView);
+    }
+
+    private void LibraryService_ActiveWallpaperChanged(object? sender, WallpaperLibraryEntry entry)
+    {
+        _dispatcherQueue.TryEnqueue(async () =>
+        {
+            LoadSource(entry.SourcePathOrUrl);
+            await ApplyWallpaperAsync();
+        });
     }
 
     private async Task InitializeLibraryAsync()
