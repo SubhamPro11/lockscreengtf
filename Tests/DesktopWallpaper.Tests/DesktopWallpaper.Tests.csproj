@@ -6,6 +6,16 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperCustomProperty.cs" Link="Production/Models/WallpaperCustomProperty.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperFitMode.cs" Link="Production/Models/WallpaperFitMode.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperItem.cs" Link="Production/Models/WallpaperItem.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperLayoutMode.cs" Link="Production/Models/WallpaperLayoutMode.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperLibraryEntry.cs" Link="Production/Models/WallpaperLibraryEntry.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperPerformanceRules.cs" Link="Production/Models/WallpaperPerformanceRules.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperPersistentSettings.cs" Link="Production/Models/WallpaperPersistentSettings.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperPlaylist.cs" Link="Production/Models/WallpaperPlaylist.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Models/WallpaperType.cs" Link="Production/Models/WallpaperType.cs" />
+    <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/Services/Library/WallpaperSettingsPersistence.cs" Link="Production/Services/Library/WallpaperSettingsPersistence.cs" />
     <Compile Include="../../LockScreenGif/Features/DesktopWallpaper/ViewModels/WallpaperSubscriptionBinder.cs" Link="Production/ViewModels/WallpaperSubscriptionBinder.cs" />
   </ItemGroup>
 </Project>

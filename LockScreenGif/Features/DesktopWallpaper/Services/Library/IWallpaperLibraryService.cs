@@ -25,6 +25,7 @@ public interface IWallpaperLibraryService
     Task<string?> GetMonitorSelectionAsync(string deviceName);
     Task RotatePlaylistNextAsync();
     Task SaveSettingsAsync();
+    string? ConsumeRecoveryNotice();
 
     event EventHandler? LibraryChanged;
     event EventHandler<WallpaperLibraryEntry>? ActiveWallpaperChanged;

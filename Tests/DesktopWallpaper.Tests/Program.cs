@@ -1,3 +1,5 @@
+using LockscreenGif.Features.DesktopWallpaper.Models;
+using LockscreenGif.Features.DesktopWallpaper.Services.Library;
 using LockscreenGif.Features.DesktopWallpaper.ViewModels;
 
 var testsRun = 0;
@@ -65,6 +67,67 @@ RunTest(
         }
 
         Assert(host.TotalSubscriberCount == 0, $"Expected 0 subscribers after 5 create/dispose cycles, got {host.TotalSubscriberCount}");
+    }
+);
+
+// B-03: Atomic save (.tmp -> .bak -> target) and corrupt/empty/truncated/old-format recovery
+RunTest(
+    "B-03 WallpaperSettingsPersistence saves atomically with .bak and recovers from corrupt/empty/truncated/old-format files",
+    () =>
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"lg-persist-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var path = Path.Combine(tempDir, "WallpaperSettings.json");
+            var s1 = new WallpaperPersistentSettings { LastActiveWallpaperId = "first" };
+            WallpaperSettingsPersistence.SaveAtomicAsync(path, s1).GetAwaiter().GetResult();
+            var (loaded1, notice1) = WallpaperSettingsPersistence.LoadWithRecovery(path);
+            Assert(loaded1.LastActiveWallpaperId == "first" && notice1 == null, "Valid file load failed");
+
+            // Second save creates .bak containing "first"
+            var s2 = new WallpaperPersistentSettings { LastActiveWallpaperId = "second" };
+            WallpaperSettingsPersistence.SaveAtomicAsync(path, s2).GetAwaiter().GetResult();
+            Assert(File.Exists(path + ".bak"), ".bak file should exist after second save");
+
+            // Corrupt primary -> restores .bak ("first") and archives .corrupt-<timestamp>
+            File.WriteAllText(path, "{ invalid json !!!");
+            var (restored, notice2) = WallpaperSettingsPersistence.LoadWithRecovery(path);
+            Assert(restored.LastActiveWallpaperId == "first", $"Expected backup 'first', got '{restored.LastActiveWallpaperId}'");
+            Assert(notice2 != null && notice2.Contains("backup", StringComparison.OrdinalIgnoreCase), "Expected backup recovery notice");
+            Assert(
+                Directory.GetFiles(tempDir, "WallpaperSettings.json.corrupt-*").Length == 1,
+                "Damaged file should be archived as .corrupt-*"
+            );
+
+            // Remove .bak and test empty (0-byte) file -> defaults + notice + preserved .corrupt-*
+            File.Delete(path + ".bak");
+            File.WriteAllBytes(path, []);
+            var (fromEmpty, notice3) = WallpaperSettingsPersistence.LoadWithRecovery(path);
+            Assert(fromEmpty.LastActiveWallpaperId == null && notice3 != null, "Empty file should reset to defaults with notice");
+            Assert(
+                Directory.GetFiles(tempDir, "WallpaperSettings.json.corrupt-*").Length == 2,
+                "Empty file should be archived as .corrupt-*"
+            );
+
+            // Truncated JSON without .bak -> defaults + notice + preserved .corrupt-*
+            File.WriteAllText(path, "{\"Library\":[{\"Id\":\"abc\"");
+            var (fromTruncated, notice4) = WallpaperSettingsPersistence.LoadWithRecovery(path);
+            Assert(fromTruncated.Library.Count == 0 && notice4 != null, "Truncated file should reset to defaults with notice");
+            Assert(Directory.GetFiles(tempDir, "WallpaperSettings.json.corrupt-*").Length == 3, "Truncated file should be archived");
+
+            // Old-format JSON (missing newer fields like PerformanceRules) -> loads cleanly with no notice
+            File.WriteAllText(path, "{\"LastActiveWallpaperId\":\"legacy-id\"}");
+            var (fromOld, notice5) = WallpaperSettingsPersistence.LoadWithRecovery(path);
+            Assert(fromOld.LastActiveWallpaperId == "legacy-id" && notice5 == null, "Old-format JSON should load cleanly with null notice");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
     }
 );
 

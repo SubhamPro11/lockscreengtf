@@ -25,6 +25,7 @@ public sealed class WallpaperLibraryService : IWallpaperLibraryService, IDisposa
     private readonly SemaphoreSlim _lock = new(1, 1);
     private readonly Timer _playlistTimer;
     private WallpaperPersistentSettings _settings = new();
+    private string? _recoveryNotice;
     private bool _initialized;
     private bool _disposed;
 
@@ -55,23 +56,9 @@ public sealed class WallpaperLibraryService : IWallpaperLibraryService, IDisposa
                 return;
             }
 
-            if (File.Exists(SettingsFile))
-            {
-                try
-                {
-                    var json = await File.ReadAllTextAsync(SettingsFile);
-                    var loaded = JsonSerializer.Deserialize<WallpaperPersistentSettings>(json);
-                    if (loaded != null)
-                    {
-                        _settings = loaded;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Logger.Warn($"Failed to load wallpaper settings from disk: {ex.Message}");
-                    _settings = new WallpaperPersistentSettings();
-                }
-            }
+            var (loaded, notice) = WallpaperSettingsPersistence.LoadWithRecovery(SettingsFile, Logger.Warn);
+            _settings = loaded;
+            _recoveryNotice = notice;
 
             _initialized = true;
             UpdatePlaylistTimer();
@@ -342,15 +329,18 @@ public sealed class WallpaperLibraryService : IWallpaperLibraryService, IDisposa
         }
     }
 
+    public string? ConsumeRecoveryNotice()
+    {
+        var notice = _recoveryNotice;
+        _recoveryNotice = null;
+        return notice;
+    }
+
     private async Task SaveSettingsInternalAsync()
     {
         try
         {
-            Directory.CreateDirectory(SettingsFolder);
-            var json = JsonSerializer.Serialize(_settings, new JsonSerializerOptions { WriteIndented = true });
-            var tempFile = SettingsFile + ".tmp";
-            await File.WriteAllTextAsync(tempFile, json);
-            File.Move(tempFile, SettingsFile, true);
+            await WallpaperSettingsPersistence.SaveAtomicAsync(SettingsFile, _settings);
         }
         catch (Exception ex)
         {

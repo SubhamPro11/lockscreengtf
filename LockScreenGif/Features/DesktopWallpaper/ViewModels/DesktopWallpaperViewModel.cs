@@ -980,7 +980,16 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
 
     private void LibraryService_LibraryChanged(object? sender, EventArgs e)
     {
-        _dispatcherQueue.TryEnqueue(RefreshLibraryView);
+        var recoveryNotice = _libraryService.ConsumeRecoveryNotice();
+        _dispatcherQueue.TryEnqueue(() =>
+        {
+            RefreshLibraryView();
+            if (!string.IsNullOrWhiteSpace(recoveryNotice))
+            {
+                SyncNotice = recoveryNotice;
+                HasSyncNotice = true;
+            }
+        });
     }
 
     private void LibraryService_ActiveWallpaperChanged(object? sender, WallpaperLibraryEntry entry)
@@ -1003,7 +1012,16 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
                 await _libraryService.RemoveAsync(id);
             }
         }
-        _dispatcherQueue.TryEnqueue(RefreshLibraryView);
+        var recoveryNotice = _libraryService.ConsumeRecoveryNotice();
+        _dispatcherQueue.TryEnqueue(() =>
+        {
+            RefreshLibraryView();
+            if (!string.IsNullOrWhiteSpace(recoveryNotice))
+            {
+                SyncNotice = recoveryNotice;
+                HasSyncNotice = true;
+            }
+        });
     }
 
     private void RefreshLibraryView()
