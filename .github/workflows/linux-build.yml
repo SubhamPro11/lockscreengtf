@@ -1,0 +1,107 @@
+name: Linux Build and Package
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Run Core & Linux unit tests
+        run: |
+          dotnet run --project Tests/DesktopWallpaper.Tests/DesktopWallpaper.Tests.csproj -c Release
+          dotnet run --project Tests/LinuxPlatform.Tests/LinuxPlatform.Tests.csproj -c Release
+
+      - name: Publish self-contained linux-x64
+        run: |
+          dotnet publish LockscreenGif.App.Linux/LockscreenGif.App.Linux.csproj \
+            -c Release -r linux-x64 --self-contained true \
+            -p:PublishSingleFile=true -o artifacts/linux-x64
+
+          dotnet publish LockscreenGif.Platform.Linux.Probe/LockscreenGif.Platform.Linux.Probe.csproj \
+            -c Release -r linux-x64 --self-contained true \
+            -p:PublishSingleFile=true -o artifacts/linux-probe-x64
+
+          tar -czf artifacts/lockscreengif-linux-x64.tar.gz -C artifacts/linux-x64 .
+
+      - name: Build .deb package
+        run: |
+          PKG_DIR="artifacts/deb-pkg"
+          mkdir -p "$PKG_DIR/DEBIAN" "$PKG_DIR/opt/lockscreengif" "$PKG_DIR/usr/bin" "$PKG_DIR/usr/share/applications"
+          cp -r artifacts/linux-x64/* "$PKG_DIR/opt/lockscreengif/"
+          chmod +x "$PKG_DIR/opt/lockscreengif/LockscreenGif.App.Linux"
+          ln -sf /opt/lockscreengif/LockscreenGif.App.Linux "$PKG_DIR/usr/bin/lockscreengif"
+
+          cat > "$PKG_DIR/DEBIAN/control" <<'EOF'
+          Package: lockscreengif
+          Version: 3.0.58
+          Section: utils
+          Priority: optional
+          Architecture: amd64
+          Maintainer: SubhamPro11
+          Recommends: mpv, ffmpeg
+          Description: LockscreenGif Desktop Wallpaper player for Linux (Wayland & X11)
+          EOF
+
+          cat > "$PKG_DIR/usr/share/applications/lockscreengif.desktop" <<'EOF'
+          [Desktop Entry]
+          Name=LockscreenGif
+          Comment=Desktop Wallpaper player for Linux
+          Exec=/usr/bin/lockscreengif
+          Type=Application
+          Categories=Utility;AudioVideo;
+          EOF
+
+          dpkg-deb --build "$PKG_DIR" artifacts/lockscreengif_amd64.deb
+
+      - name: Build AppImage
+        run: |
+          APPDIR="artifacts/LockscreenGif.AppDir"
+          mkdir -p "$APPDIR/usr/bin"
+          cp -r artifacts/linux-x64/* "$APPDIR/usr/bin/"
+          chmod +x "$APPDIR/usr/bin/LockscreenGif.App.Linux"
+
+          cat > "$APPDIR/AppRun" <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/LockscreenGif.App.Linux" "$@"
+          EOF
+          chmod +x "$APPDIR/AppRun"
+
+          cat > "$APPDIR/lockscreengif.desktop" <<'EOF'
+          [Desktop Entry]
+          Name=LockscreenGif
+          Exec=LockscreenGif.App.Linux
+          Icon=lockscreengif
+          Type=Application
+          Categories=Utility;
+          EOF
+
+          # 1x1 transparent PNG icon placeholder for AppImage tooling
+          printf '\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15c4\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82' > "$APPDIR/lockscreengif.png"
+
+          curl -sSL -o /tmp/appimagetool https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x /tmp/appimagetool
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 /tmp/appimagetool "$APPDIR" artifacts/LockscreenGif-x86_64.AppImage
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lockscreengif-linux-x64
+          path: |
+            artifacts/lockscreengif-linux-x64.tar.gz
+            artifacts/lockscreengif_amd64.deb
+            artifacts/LockscreenGif-x86_64.AppImage
