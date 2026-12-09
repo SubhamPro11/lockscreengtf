@@ -399,6 +399,8 @@
       <ROW Component="PrivHelper_amd64_KernelTraceControl_dll" Attributes="256" Directory_="PrivilegedAmd64_Dir" ComponentId="{EFECCADB-CC1E-42A9-A5F1-27AD481F818F}" KeyPath="PrivHelper_amd64_KernelTraceControl_dll"/>
       <ROW Component="PrivHelper_amd64_msdia140_dll" Attributes="256" Directory_="PrivilegedAmd64_Dir" ComponentId="{985B6B70-10F8-467E-B997-C91C4CDB4002}" KeyPath="PrivHelper_amd64_msdia140_dll"/>
       <ROW Component="PrivilegedContractsMain" Attributes="256" Directory_="APPDIR" ComponentId="{DB4AB00F-F31E-4ED7-9546-EF0B68ED5216}" KeyPath="PrivilegedContractsMain"/>
+      <ROW Component="LockscreenGifCoreDll" Attributes="256" Directory_="APPDIR" ComponentId="{A8F3C2B1-9D4E-4B1A-8E21-102938475601}" KeyPath="LockscreenGifCoreDll"/>
+      <ROW Component="LockscreenGifPlatformWinDll" Attributes="256" Directory_="APPDIR" ComponentId="{A8F3C2B1-9D4E-4B1A-8E21-102938475602}" KeyPath="LockscreenGifPlatformWinDll"/>
   </COMPONENT>
   <COMPONENT cid="caphyon.advinst.msicomp.MsiFeatsComponent">
     <ROW Feature="MainFeature" Title="MainFeature" Description="Description" Display="1" Level="1" Directory_="APPDIR" Attributes="0"/>
@@ -816,6 +818,8 @@
       <ROW Version="65535.65535.65535.65535" FileName="PH000017.DLL|KernelTraceControl.dll" SelfReg="false" Component_="PrivHelper_amd64_KernelTraceControl_dll" File="PrivHelper_amd64_KernelTraceControl_dll" Attributes="0" SourcePath="..\artifacts\app\Helpers\Privileged\amd64\KernelTraceControl.dll"/>
       <ROW Version="65535.65535.65535.65535" FileName="PH000018.DLL|msdia140.dll" SelfReg="false" Component_="PrivHelper_amd64_msdia140_dll" File="PrivHelper_amd64_msdia140_dll" Attributes="0" SourcePath="..\artifacts\app\Helpers\Privileged\amd64\msdia140.dll"/>
       <ROW Version="65535.65535.65535.65535" FileName="PH000019.DLL|LockscreenGif.Privileged.Contracts.dll" SelfReg="false" Component_="PrivilegedContractsMain" File="PrivilegedContractsMain" Attributes="0" SourcePath="..\artifacts\app\LockscreenGif.Privileged.Contracts.dll"/>
+      <ROW Version="65535.65535.65535.65535" FileName="LGCORE01.DLL|LockscreenGif.Core.dll" SelfReg="false" Component_="LockscreenGifCoreDll" File="LockscreenGifCoreDll" Attributes="0" SourcePath="..\artifacts\app\LockscreenGif.Core.dll"/>
+      <ROW Version="65535.65535.65535.65535" FileName="LGWIN001.DLL|LockscreenGif.Platform.Windows.dll" SelfReg="false" Component_="LockscreenGifPlatformWinDll" File="LockscreenGifPlatformWinDll" Attributes="0" SourcePath="..\artifacts\app\LockscreenGif.Platform.Windows.dll"/>
   </COMPONENT>
   <COMPONENT cid="caphyon.advinst.msicomp.AiPersistentPropComponent">
     <ROW Property="AI_IA_ENABLE" Registry="AI_IA_ENABLE" HklmSearch="AI_IA_ENABLE" HkcuSearch="AI_IA_ENABLE_1"/>
@@ -1169,6 +1173,8 @@
       <ROW Component_="PrivHelper_amd64_KernelTraceControl_dll" Feature_="MainFeature"/>
       <ROW Component_="PrivHelper_amd64_msdia140_dll" Feature_="MainFeature"/>
       <ROW Component_="PrivilegedContractsMain" Feature_="MainFeature"/>
+      <ROW Component_="LockscreenGifCoreDll" Feature_="MainFeature"/>
+      <ROW Component_="LockscreenGifPlatformWinDll" Feature_="MainFeature"/>
   </COMPONENT>
   <COMPONENT cid="caphyon.advinst.msicomp.MsiIconsComponent">
     <ROW Name="LockscreenGif.exe" SourcePath="..\artifacts\app\LockscreenGif.exe" Index="0"/>

@@ -1,0 +1,413 @@
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using LockscreenGif.Core.Abstractions;
+using LockscreenGif.Core.Features.Updates;
+using LockscreenGif.Features.DesktopWallpaper.Models;
+using LockscreenGif.Features.DesktopWallpaper.Services;
+using LockscreenGif.Features.DesktopWallpaper.Services.Media;
+using LockscreenGif.Features.DesktopWallpaper.Services.Performance;
+
+var testsRun = 0;
+
+void Assert(bool condition, string message)
+{
+    if (!condition)
+    {
+        throw new InvalidOperationException($"FAIL: {message}");
+    }
+}
+
+void RunTest(string name, Action body)
+{
+    body();
+    testsRun++;
+    Console.WriteLine($"PASS {name}");
+}
+
+// 1. Characterization: JSON deserialization in exact user format (PascalCase, int enums, no $type)
+RunTest(
+    "Deserializes WallpaperPersistentSettings from exact user JSON format",
+    () =>
+    {
+        const string sampleJson = """
+            {
+              "Library": [
+                {
+                  "Id": "wp-001",
+                  "Title": "Neon Rain",
+                  "SourcePathOrUrl": "D:\\Wallpapers\\neon-rain.mp4",
+                  "Type": 0,
+                  "FitMode": 0,
+                  "Volume": 0.25,
+                  "IsMuted": true,
+                  "PlaybackSpeed": 1.25,
+                  "Loop": true,
+                  "ForwardInput": false,
+                  "ThumbnailPath": "C:\\Users\\demo\\AppData\\Local\\LockscreenGif\\wallpaper-cache\\thumb.jpg",
+                  "Tags": ["cyberpunk", "loop"],
+                  "IsFavorite": true,
+                  "DateAdded": "2026-01-15T10:30:00Z",
+                  "CustomProperties": {
+                    "speed": "1.5"
+                  }
+                }
+              ],
+              "MonitorSelections": {
+                "\\\\.\\DISPLAY1": "wp-001"
+              },
+              "Playlist": {
+                "Id": "pl-default",
+                "Name": "Favorites",
+                "ItemIds": ["wp-001"],
+                "Mode": 1,
+                "IntervalMinutes": 15,
+                "IsEnabled": true,
+                "CurrentIndex": 0,
+                "LastRotated": "2026-01-16T08:00:00Z"
+              },
+              "SavedLayoutMode": 0,
+              "PerformanceRules": {
+                "PowerMode": 1,
+                "ResumeWallpaperOnStartup": true,
+                "PauseWhenFullscreenAppActive": true,
+                "PauseWhenDesktopCovered": true,
+                "PauseOnBattery": true,
+                "PauseInBatterySaver": true,
+                "PauseWhenLockedOrDisplayOff": true,
+                "TargetFps": 30,
+                "LowerDecodeQuality": false,
+                "PreferMpvForVideos": true,
+                "OptimizeHighSpecVideosOnImport": true,
+                "KeepRunningOnAppClose": true,
+                "UseEnhancedLockDetection": true,
+                "UseEcoQos": true,
+                "UseMonitorAwareOptimizerMath": true,
+                "AutoMuteOnFullscreen": true,
+                "AutoMuteWhenOtherAppPlaysAudio": true,
+                "UseEventDrivenCoverage": true,
+                "PauseWhenIdle": false,
+                "IdleMinutes": 5
+              },
+              "AllowAdvancedExecutables": false,
+              "LastActiveWallpaperId": "wp-001"
+            }
+            """;
+
+        var settings = JsonSerializer.Deserialize<WallpaperPersistentSettings>(sampleJson);
+        Assert(settings != null, "Settings should deserialize");
+        Assert(settings!.Library.Count == 1, $"Expected 1 library entry, got {settings.Library.Count}");
+
+        var entry = settings.Library[0];
+        Assert(entry.Id == "wp-001", "Entry Id mismatch");
+        Assert(entry.Title == "Neon Rain", "Entry Title mismatch");
+        Assert(entry.Type == WallpaperType.Video, "Entry Type mismatch");
+        Assert(entry.FitMode == WallpaperFitMode.Fill, "Entry FitMode mismatch");
+        Assert(Math.Abs(entry.Volume - 0.25) < 0.0001, "Entry Volume mismatch");
+        Assert(entry.IsMuted, "Entry IsMuted mismatch");
+        Assert(Math.Abs(entry.PlaybackSpeed - 1.25) < 0.0001, "Entry PlaybackSpeed mismatch");
+        Assert(entry.IsFavorite, "Entry IsFavorite mismatch");
+        Assert(entry.Tags.Count == 2 && entry.Tags[0] == "cyberpunk", "Entry Tags mismatch");
+        Assert(entry.CustomProperties["speed"] == "1.5", "Entry CustomProperties mismatch");
+
+        Assert(settings.MonitorSelections["\\\\.\\DISPLAY1"] == "wp-001", "MonitorSelections mismatch");
+        Assert(settings.Playlist.Id == "pl-default", "Playlist Id mismatch");
+        Assert(settings.Playlist.Name == "Favorites", "Playlist Name mismatch");
+        Assert(settings.Playlist.Mode == PlaylistRotationMode.OnLogin, "Playlist Mode mismatch");
+        Assert(settings.Playlist.IntervalMinutes == 15, "Playlist IntervalMinutes mismatch");
+        Assert(settings.Playlist.IsEnabled, "Playlist IsEnabled mismatch");
+        Assert(settings.SavedLayoutMode == WallpaperLayoutMode.SingleMonitor, "SavedLayoutMode mismatch");
+        Assert(settings.PerformanceRules.PowerMode == WallpaperPowerMode.Balanced, "PowerMode mismatch");
+        Assert(settings.PerformanceRules.ResumeWallpaperOnStartup, "ResumeWallpaperOnStartup mismatch");
+        Assert(settings.PerformanceRules.TargetFps == 30, "TargetFps mismatch");
+        Assert(settings.LastActiveWallpaperId == "wp-001", "LastActiveWallpaperId mismatch");
+
+        var roundTrip = JsonSerializer.Serialize(settings);
+        Assert(!roundTrip.Contains("$type", StringComparison.Ordinal), "Serialized JSON must not contain $type metadata");
+    }
+);
+
+// 2. Characterization: Standalone WallpaperLibraryEntry and WallpaperPlaylist JSON deserialization
+RunTest(
+    "Deserializes standalone WallpaperLibraryEntry and WallpaperPlaylist",
+    () =>
+    {
+        const string entryJson = """{"Id":"e2","Title":"Waves","SourcePathOrUrl":"https://example.com","Type":1,"FitMode":1}""";
+        var entry = JsonSerializer.Deserialize<WallpaperLibraryEntry>(entryJson);
+        Assert(entry != null && entry.Type == WallpaperType.Web && entry.FitMode == WallpaperFitMode.Fit, "Entry deserialize failed");
+
+        const string playlistJson = """{"Id":"p2","Name":"Chill","ItemIds":["e1","e2"],"Mode":2,"IntervalMinutes":60,"IsEnabled":false}""";
+        var playlist = JsonSerializer.Deserialize<WallpaperPlaylist>(playlistJson);
+        Assert(
+            playlist != null && playlist.Mode == PlaylistRotationMode.TimeOfDay && playlist.ItemIds.Count == 2,
+            "Playlist deserialize failed"
+        );
+    }
+);
+
+// 3. Characterization: ComputeOptimizerTarget 4K60 -> 1080p30
+RunTest(
+    "ComputeOptimizerTarget downscales 4K60 to 1080p30 in efficient mode",
+    () =>
+    {
+        var target = WallpaperMediaHelper.ComputeOptimizerTarget(
+            sourceWidth: 3840,
+            sourceHeight: 2160,
+            fpsNumerator: 60,
+            fpsDenominator: 1,
+            sourceBitrateBps: 25_000_000,
+            monitorWidth: 1920,
+            monitorHeight: 1080,
+            monitorRefreshHz: 60.0,
+            preset: "efficient",
+            fitMode: WallpaperFitMode.Fill
+        );
+
+        Assert(target.Width == 1920, $"Expected width 1920, got {target.Width}");
+        Assert(target.Height == 1080, $"Expected height 1080, got {target.Height}");
+        Assert(
+            target.FpsNumerator == 60 && target.FpsDenominator == 2,
+            $"Expected 60/2 fps, got {target.FpsNumerator}/{target.FpsDenominator}"
+        );
+        Assert(target.BitrateBps == 4_354_560, $"Expected bitrate 4354560, got {target.BitrateBps}");
+    }
+);
+
+// 4. Characterization: ComputeOptimizerTarget 720p24 does not upscale
+RunTest(
+    "ComputeOptimizerTarget never upscales 720p24 on 1080p monitor",
+    () =>
+    {
+        var target = WallpaperMediaHelper.ComputeOptimizerTarget(
+            sourceWidth: 1280,
+            sourceHeight: 720,
+            fpsNumerator: 24,
+            fpsDenominator: 1,
+            sourceBitrateBps: 4_000_000,
+            monitorWidth: 1920,
+            monitorHeight: 1080,
+            monitorRefreshHz: 60.0,
+            preset: "efficient",
+            fitMode: WallpaperFitMode.Fit
+        );
+
+        Assert(target.Width == 1280, $"Expected width 1280 (no upscale), got {target.Width}");
+        Assert(target.Height == 720, $"Expected height 720 (no upscale), got {target.Height}");
+        Assert(
+            target.FpsNumerator == 24 && target.FpsDenominator == 1,
+            $"Expected 24/1 fps, got {target.FpsNumerator}/{target.FpsDenominator}"
+        );
+    }
+);
+
+// 5. Characterization: ComputeOptimizerTarget Fill / Fit / Stretch modes on ultrawide source
+RunTest(
+    "ComputeOptimizerTarget handles Fill, Fit, and Stretch modes deterministically",
+    () =>
+    {
+        var fill = WallpaperMediaHelper.ComputeOptimizerTarget(
+            3440,
+            1440,
+            60,
+            1,
+            20_000_000,
+            1920,
+            1080,
+            60.0,
+            "balanced",
+            WallpaperFitMode.Fill
+        );
+        var fit = WallpaperMediaHelper.ComputeOptimizerTarget(
+            3440,
+            1440,
+            60,
+            1,
+            20_000_000,
+            1920,
+            1080,
+            60.0,
+            "balanced",
+            WallpaperFitMode.Fit
+        );
+        var stretch = WallpaperMediaHelper.ComputeOptimizerTarget(
+            3440,
+            1440,
+            60,
+            1,
+            20_000_000,
+            1920,
+            1080,
+            60.0,
+            "balanced",
+            WallpaperFitMode.Stretch
+        );
+
+        Assert(fill.Width == 2580 && fill.Height == 1080, $"Fill expected 2580x1080, got {fill.Width}x{fill.Height}");
+        Assert(fit.Width == 1920 && fit.Height == 802, $"Fit expected 1920x802, got {fit.Width}x{fit.Height}");
+        Assert(stretch.Width == 1920 && stretch.Height == 1080, $"Stretch expected 1920x1080, got {stretch.Width}x{stretch.Height}");
+    }
+);
+
+// 6. Characterization: WallpaperPerformanceRules EffectiveFps and defaults
+RunTest(
+    "WallpaperPerformanceRules EffectiveFps and defaults match expectations",
+    () =>
+    {
+        var rules = new WallpaperPerformanceRules();
+        Assert(rules.PowerMode == WallpaperPowerMode.Balanced, "Default PowerMode should be Balanced");
+        Assert(rules.EffectiveFps == 60, "Default EffectiveFps should be 60");
+
+        rules.TargetFps = -1;
+        Assert(rules.IsAdaptiveFps && rules.EffectiveFps == 24, "Adaptive FPS with battery pause should be 24");
+
+        rules.PauseOnBattery = false;
+        rules.PauseInBatterySaver = false;
+        Assert(rules.EffectiveFps == 60, "Adaptive FPS without battery pause should be 60");
+    }
+);
+
+// 7. FFmpeg optimizer argument builder
+RunTest(
+    "VideoOptimizerCalculator builds expected FFmpeg arguments with and without audio",
+    () =>
+    {
+        var noAudio = VideoOptimizerCalculator.BuildFfmpegOptimizeArguments(
+            "in.mp4",
+            "out.mp4",
+            "-vf \"scale=1920:1080,fps=30\"",
+            "-crf 23",
+            keepAudio: false
+        );
+        Assert(
+            noAudio
+                == "-y -i \"in.mp4\" -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p -vf \"scale=1920:1080,fps=30\" -an -movflags +faststart \"out.mp4\"",
+            $"Unexpected noAudio args: {noAudio}"
+        );
+
+        var withAudio = VideoOptimizerCalculator.BuildFfmpegOptimizeArguments(
+            "in.mp4",
+            "out.mp4",
+            "-vf \"scale=1280:720,fps=24\"",
+            "-crf 23",
+            keepAudio: true
+        );
+        Assert(
+            withAudio
+                == "-y -i \"in.mp4\" -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p -vf \"scale=1280:720,fps=24\" -c:a aac -b:a 128k -movflags +faststart \"out.mp4\"",
+            $"Unexpected withAudio args: {withAudio}"
+        );
+    }
+);
+
+// 8. Pause and power decision logic
+RunTest(
+    "WallpaperPolicyEvaluator evaluates pause reasons and power mode",
+    () =>
+    {
+        var rules = new WallpaperPerformanceRules { PowerMode = WallpaperPowerMode.Quality };
+
+        var clear = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(false, false, false, false),
+            new CoverageSnapshot(false, false),
+            0,
+            null
+        );
+        Assert(clear.PauseReason == null && clear.EffectivePowerMode == WallpaperPowerMode.Quality, "Clear state mismatch");
+
+        var battery = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(true, false, false, false),
+            new CoverageSnapshot(false, false),
+            0,
+            null
+        );
+        Assert(
+            battery.PauseReason == "Paused: on battery" && battery.EffectivePowerMode == WallpaperPowerMode.BatterySaver,
+            "Battery state mismatch"
+        );
+
+        var fullscreen = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(false, false, false, false),
+            new CoverageSnapshot(true, false),
+            0,
+            null
+        );
+        Assert(fullscreen.PauseReason == "Paused: game is fullscreen", "Fullscreen state mismatch");
+
+        var covered = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(false, false, false, false),
+            new CoverageSnapshot(false, true),
+            0,
+            null
+        );
+        Assert(covered.PauseReason == "Paused: covered by a window", "Covered state mismatch");
+
+        rules.NeverPauseProcessNames.Add("whitelistapp");
+        var exempted = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(false, false, false, false),
+            new CoverageSnapshot(true, true),
+            0,
+            "whitelistapp"
+        );
+        Assert(exempted.PauseReason == null, "NeverPauseProcessNames should exempt fullscreen/covered");
+    }
+);
+
+// 9. Engine selector
+RunTest(
+    "WallpaperEngineSelector chooses Mpv vs WebView properly",
+    () =>
+    {
+        Assert(WallpaperEngineSelector.SelectEngine(WallpaperType.Video, true, true) == WallpaperEngineKind.Mpv, "Expected Mpv");
+        Assert(
+            WallpaperEngineSelector.SelectEngine(WallpaperType.Video, false, true) == WallpaperEngineKind.WebView,
+            "Expected WebView when not preferred"
+        );
+        Assert(
+            WallpaperEngineSelector.SelectEngine(WallpaperType.Video, true, false) == WallpaperEngineKind.WebView,
+            "Expected WebView when mpv missing"
+        );
+        Assert(
+            WallpaperEngineSelector.SelectEngine(WallpaperType.Web, true, true) == WallpaperEngineKind.WebView,
+            "Expected WebView for Web"
+        );
+        Assert(WallpaperEngineSelector.SelectEngine(WallpaperType.Image, true, true) == WallpaperEngineKind.Image, "Expected Image");
+        Assert(
+            WallpaperEngineSelector.SelectEngine(WallpaperType.Application, true, true) == WallpaperEngineKind.Application,
+            "Expected Application"
+        );
+    }
+);
+
+// 10. Update asset picker
+RunTest(
+    "UpdateAssetPicker picks .msi on Windows, .AppImage then .deb on Linux, and null when missing",
+    () =>
+    {
+        var assets = new[]
+        {
+            new ReleaseAsset("LockscreenGif-linux-x64.deb", "https://example.com/app.deb"),
+            new ReleaseAsset("LockscreenGif-linux-x64.AppImage", "https://example.com/app.AppImage"),
+            new ReleaseAsset("LockscreenGif-win-x64.msi", "https://example.com/app.msi"),
+        };
+
+        Assert(UpdateAssetPicker.PickAssetUrl(assets, OSPlatform.Windows) == "https://example.com/app.msi", "Windows should pick .msi");
+        Assert(
+            UpdateAssetPicker.PickAssetUrl(assets, OSPlatform.Linux) == "https://example.com/app.AppImage",
+            "Linux should prefer .AppImage"
+        );
+
+        var debOnly = new[] { new ReleaseAsset("LockscreenGif-linux-x64.deb", "https://example.com/app.deb") };
+        Assert(
+            UpdateAssetPicker.PickAssetUrl(debOnly, OSPlatform.Linux) == "https://example.com/app.deb",
+            "Linux should fall back to .deb"
+        );
+        Assert(UpdateAssetPicker.PickAssetUrl(debOnly, OSPlatform.Windows) == null, "Windows with no .msi should return null");
+        Assert(UpdateAssetPicker.PickAssetUrl([], OSPlatform.Linux) == null, "Empty assets should return null");
+    }
+);
+
+Console.WriteLine($"All {testsRun} desktop wallpaper tests passed.");

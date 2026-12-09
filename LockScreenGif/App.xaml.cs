@@ -115,6 +115,18 @@ public partial class App : Application
                         LockscreenGif.Features.DesktopWallpaper.Services.Library.WallpaperLibraryService
                     >();
                     services.AddSingleton<LockscreenGif.Features.DesktopWallpaper.Services.System.WallpaperTrayService>();
+                    services.AddSingleton<
+                        LockscreenGif.Core.Abstractions.IAppPathsAndSettingsStore,
+                        LockscreenGif.Platform.Windows.WindowsAppPathsAndSettingsStore
+                    >();
+                    services.AddSingleton<
+                        LockscreenGif.Core.Abstractions.IDesktopEnvironmentDetector,
+                        LockscreenGif.Platform.Windows.WindowsDesktopEnvironmentDetector
+                    >();
+                    services.AddSingleton<
+                        LockscreenGif.Core.Abstractions.IPowerAndSessionProvider,
+                        LockscreenGif.Platform.Windows.WindowsPowerAndSessionProvider
+                    >();
                     services.AddTransient<LockscreenGif.Features.DesktopWallpaper.ViewModels.DesktopWallpaperViewModel>();
                     services.AddTransient<LockscreenGif.Features.DesktopWallpaper.Views.DesktopWallpaperPage>();
                     services.AddSingleton<LockscreenGif.Features.Reporting.ProblemReportService>();
@@ -132,6 +144,7 @@ public partial class App : Application
             .Build();
 
         App.GetService<IAppNotificationService>().Initialize();
+        Logger.SetLogDirectoryProvider(() => App.GetService<LockscreenGif.Core.Abstractions.IAppPathsAndSettingsStore>().LogDirectory);
         Logger.CleanupOldLogFiles();
         UnhandledException += App_UnhandledException;
         AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
