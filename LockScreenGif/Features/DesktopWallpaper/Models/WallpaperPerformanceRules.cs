@@ -1,10 +1,19 @@
 namespace LockscreenGif.Features.DesktopWallpaper.Models;
 
+public enum WallpaperPowerMode
+{
+    Quality,
+    Balanced,
+    BatterySaver,
+}
+
 /// <summary>
 /// User-configurable rules for auto-pausing wallpaper and optimizing system resource usage.
 /// </summary>
 public sealed class WallpaperPerformanceRules
 {
+    public WallpaperPowerMode PowerMode { get; set; } = WallpaperPowerMode.Balanced;
+    public bool ResumeWallpaperOnStartup { get; set; } = false;
     public bool PauseWhenFullscreenAppActive { get; set; } = true;
     public bool PauseWhenDesktopCovered { get; set; } = true;
     public bool PauseOnBattery { get; set; } = true;

@@ -129,6 +129,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
     public WallpaperEngineService()
     {
         _performanceMonitor = new WallpaperPerformanceMonitor(this);
+        _performanceMonitor.HwdecQueryCallback = () => SendCommandAsync("GET_HWDEC", timeoutMs: 1000);
         _audioCaptureService.SpectrumReady += OnAudioSpectrumReady;
         _performanceMonitor.AutoMuteStateChanged += OnAutoMuteStateChanged;
         _performanceMonitor.AutoPauseStateChanged += OnAutoPauseStateChangedForAudio;
@@ -243,12 +244,16 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
             if (item.Type != WallpaperType.Application)
             {
                 effectiveSource = await WallpaperMediaHelper.CopySourceToWallpaperCacheAsync(item.SourcePathOrUrl, cancellationToken);
-                if (item.Type == WallpaperType.Video && _performanceMonitor.Rules.OptimizeHighSpecVideosOnImport)
+                var isSmallEnoughForAutoOpt =
+                    File.Exists(effectiveSource)
+                    && new FileInfo(effectiveSource).Length <= WallpaperMediaHelper.LargeMediaStreamThresholdBytes;
+                if (item.Type == WallpaperType.Video && _performanceMonitor.Rules.OptimizeHighSpecVideosOnImport && isSmallEnoughForAutoOpt)
                 {
                     effectiveSource = await WallpaperMediaHelper.OptimizeHighSpecVideoForWallpaperAsync(
                         effectiveSource,
                         item.FitMode,
                         _performanceMonitor.Rules.UseMonitorAwareOptimizerMath,
+                        keepAudio: !item.IsMuted,
                         cancellationToken
                     );
                 }
@@ -662,11 +667,24 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
 
     public async Task SetMutedAsync(bool muted)
     {
+        var wasMuted = _currentWallpaper?.IsMuted ?? true;
         if (_currentWallpaper != null)
         {
             _currentWallpaper.IsMuted = muted;
         }
         RefreshAudioPolicyActive();
+
+        if (
+            IsRunning
+            && _currentWallpaper?.Type == WallpaperType.Video
+            && wasMuted != muted
+            && _performanceMonitor.Rules.PreferMpvForVideos
+        )
+        {
+            await RestartAsync();
+            return;
+        }
+
         await SendCommandAsync($"MUTE {(muted ? "true" : "false")}");
     }
 

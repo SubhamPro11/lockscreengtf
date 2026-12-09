@@ -460,6 +460,15 @@ public static class WallpaperPlayerProcess
             var monitors = DesktopAttachHelper.GetMonitors();
 
             var useMpv = WallpaperEngineSelector.ShouldUseMpv(path, _preferMpv, webViewFailed: false);
+            if (useMpv)
+            {
+                var verCheck = await MpvWallpaperPlayer.CheckMpvVersionAsync();
+                if (!verCheck.Supported)
+                {
+                    DesktopAttachHelper.LogAttach(verCheck.Message ?? "mpv version unsupported; falling back to WebView2");
+                    useMpv = false;
+                }
+            }
 
             if (_layoutMode == WallpaperLayoutMode.SpanAllMonitors || monitors.Count == 0)
             {
@@ -749,6 +758,19 @@ public static class WallpaperPlayerProcess
                 else
                 {
                     await responseWriter.WriteLineAsync("ERROR Invalid mute parameter");
+                }
+                break;
+
+            case "GET_HWDEC":
+                var mpv = _renderers.OfType<MpvWallpaperPlayer>().FirstOrDefault();
+                if (mpv != null)
+                {
+                    var hwdec = await mpv.GetHwdecAsync() ?? "unknown";
+                    await responseWriter.WriteLineAsync($"OK {hwdec}");
+                }
+                else
+                {
+                    await responseWriter.WriteLineAsync("OK none");
                 }
                 break;
 

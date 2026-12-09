@@ -319,6 +319,7 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
         {
             if (SetProperty(ref _isMuted, value))
             {
+                OnPropertyChanged(nameof(IsVolumeSliderEnabled));
                 RunBackgroundTask(() => _engineService.SetMutedAsync(value), "Update wallpaper mute");
             }
         }
@@ -401,6 +402,52 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
         {
             _engineService.PerformanceMonitor.Rules.PauseWhenDesktopCovered = value;
             OnPropertyChanged();
+        }
+    }
+
+    public int PowerModeIndex
+    {
+        get => (int)_engineService.PerformanceMonitor.Rules.PowerMode;
+        set
+        {
+            var mode = value switch
+            {
+                0 => WallpaperPowerMode.Quality,
+                2 => WallpaperPowerMode.BatterySaver,
+                _ => WallpaperPowerMode.Balanced,
+            };
+            if (_engineService.PerformanceMonitor.Rules.PowerMode != mode)
+            {
+                _engineService.PerformanceMonitor.Rules.PowerMode = mode;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public int OnBatteryActionIndex
+    {
+        get => PauseOnBattery ? 0 : 1;
+        set
+        {
+            var pause = value == 0;
+            if (PauseOnBattery != pause)
+            {
+                PauseOnBattery = pause;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public bool ResumeWallpaperOnStartup
+    {
+        get => _engineService.PerformanceMonitor.Rules.ResumeWallpaperOnStartup;
+        set
+        {
+            if (_engineService.PerformanceMonitor.Rules.ResumeWallpaperOnStartup != value)
+            {
+                _engineService.PerformanceMonitor.Rules.ResumeWallpaperOnStartup = value;
+                OnPropertyChanged();
+            }
         }
     }
 
@@ -746,10 +793,54 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
             )
             : (IsMediaLoaded ? $"{WallpaperTitle} (Ready)" : "Nothing playing");
 
-    public string StateBadgeText => IsRunning ? (IsPaused ? "Paused" : "Playing") : "Stopped";
+    public string StateBadgeText =>
+        IsRunning
+            ? (IsAutoPaused && !string.IsNullOrWhiteSpace(AutoPausedReasonText) ? AutoPausedReasonText : (IsPaused ? "Paused" : "Playing"))
+            : "Stopped";
 
     public string CpuTextWithLabel => $"CPU: {CpuUsageText}";
     public string MemoryTextWithLabel => $"RAM: {MemoryUsageText}";
+
+    private string? _gpuUsageText;
+    public string? GpuUsageText
+    {
+        get => _gpuUsageText;
+        set
+        {
+            if (SetProperty(ref _gpuUsageText, value))
+            {
+                OnPropertyChanged(nameof(GpuTextWithLabel));
+                OnPropertyChanged(nameof(GpuUsageVisibility));
+            }
+        }
+    }
+
+    public string GpuTextWithLabel => string.IsNullOrWhiteSpace(GpuUsageText) ? string.Empty : $"GPU: {GpuUsageText}";
+
+    public Microsoft.UI.Xaml.Visibility GpuUsageVisibility =>
+        IsRunning && !string.IsNullOrWhiteSpace(GpuUsageText)
+            ? Microsoft.UI.Xaml.Visibility.Visible
+            : Microsoft.UI.Xaml.Visibility.Collapsed;
+
+    private string? _decoderChipText;
+    public string? DecoderChipText
+    {
+        get => _decoderChipText;
+        set
+        {
+            if (SetProperty(ref _decoderChipText, value))
+            {
+                OnPropertyChanged(nameof(DecoderChipVisibility));
+            }
+        }
+    }
+
+    public Microsoft.UI.Xaml.Visibility DecoderChipVisibility =>
+        IsRunning && !string.IsNullOrWhiteSpace(DecoderChipText)
+            ? Microsoft.UI.Xaml.Visibility.Visible
+            : Microsoft.UI.Xaml.Visibility.Collapsed;
+
+    public bool IsVolumeSliderEnabled => HasActiveWallpaper && !IsMuted;
 
     public Microsoft.UI.Xaml.Visibility ResourceUsageVisibility =>
         IsRunning ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
@@ -836,6 +927,15 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
                 CpuUsageText = $"{usage.CpuPercent:F1}%";
                 MemoryUsageText = $"{usage.MemoryMegabytes} MB";
                 GpuDescriptionText = usage.GpuDescription;
+                GpuUsageText = usage.GpuPercent.HasValue ? $"{usage.GpuPercent.Value:F1}%" : null;
+                DecoderChipText =
+                    string.IsNullOrWhiteSpace(usage.HwdecBackend) || usage.HwdecBackend == "none"
+                        ? null
+                        : (
+                            string.Equals(usage.HwdecBackend, "no", StringComparison.OrdinalIgnoreCase)
+                                ? "Software decoding: high CPU. Try Optimize video."
+                                : $"GPU decode ({usage.HwdecBackend})"
+                        );
             });
         };
 
@@ -844,7 +944,8 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
             _dispatcherQueue.TryEnqueue(() =>
             {
                 IsAutoPaused = e.IsPaused;
-                AutoPausedReasonText = e.Reason != null ? $"Auto-paused: {e.Reason}" : null;
+                AutoPausedReasonText = e.Reason;
+                OnPropertyChanged(nameof(StateBadgeText));
             });
         };
 
@@ -1023,6 +1124,9 @@ public sealed class DesktopWallpaperViewModel : ObservableObject
         OnPropertyChanged(nameof(StopButtonVisibility));
         OnPropertyChanged(nameof(NowPlayingTitle));
         OnPropertyChanged(nameof(StateBadgeText));
+        OnPropertyChanged(nameof(IsVolumeSliderEnabled));
+        OnPropertyChanged(nameof(GpuUsageVisibility));
+        OnPropertyChanged(nameof(DecoderChipVisibility));
         OnPropertyChanged(nameof(ResourceUsageVisibility));
         OnPropertyChanged(nameof(AutoPausedVisibility));
         OnPropertyChanged(nameof(HasActiveWallpaper));

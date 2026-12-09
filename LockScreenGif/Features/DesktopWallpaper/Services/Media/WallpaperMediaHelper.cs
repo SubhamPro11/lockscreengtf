@@ -272,12 +272,64 @@ public static class WallpaperMediaHelper
     }
 
     public static Task<string> OptimizeHighSpecVideoForWallpaperAsync(string sourcePath, CancellationToken cancellationToken = default) =>
-        OptimizeHighSpecVideoForWallpaperAsync(sourcePath, WallpaperFitMode.Fill, useMonitorAwareMath: true, cancellationToken);
+        OptimizeHighSpecVideoForWallpaperAsync(
+            sourcePath,
+            WallpaperFitMode.Fill,
+            useMonitorAwareMath: true,
+            keepAudio: false,
+            cancellationToken
+        );
+
+    public static async Task<(bool Suggested, bool Over64Mb, string Reason)> CheckOptimizationSuggestionAsync(
+        string sourcePath,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
+        {
+            return (false, false, string.Empty);
+        }
+
+        var ffmpegPath = FindFfmpegPath();
+        if (string.IsNullOrWhiteSpace(ffmpegPath))
+        {
+            return (false, false, string.Empty);
+        }
+
+        var over64 = new FileInfo(sourcePath).Length > LargeMediaStreamThresholdBytes;
+        var probe = await ProbeHighSpecOptimizationAsync(ffmpegPath, sourcePath, cancellationToken);
+        if (!probe.NeedsOptimize)
+        {
+            return (false, over64, string.Empty);
+        }
+
+        return (
+            true,
+            over64,
+            $"{probe.Width}x{probe.Height} @ {probe.Fps:0.#} fps — Optimize to 1080p 30 fps H.264 for lower GPU/battery use."
+        );
+    }
+
+    public static string ComputeMetadataKey(string sourcePath)
+    {
+        try
+        {
+            var fi = new FileInfo(sourcePath);
+            var raw = $"{Path.GetFullPath(sourcePath).ToLowerInvariant()}|{fi.Length}|{fi.LastWriteTimeUtc.Ticks}";
+            var hash = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
+            return Convert.ToHexString(hash)[..16];
+        }
+        catch
+        {
+            return ComputeFileHash(sourcePath);
+        }
+    }
 
     public static async Task<string> OptimizeHighSpecVideoForWallpaperAsync(
         string sourcePath,
         WallpaperFitMode fitMode,
         bool useMonitorAwareMath,
+        bool keepAudio = false,
         CancellationToken cancellationToken = default
     )
     {
@@ -297,7 +349,7 @@ public static class WallpaperMediaHelper
             return sourcePath;
         }
 
-        var fileHash = ComputeFileHash(sourcePath);
+        var fileHash = ComputeMetadataKey(sourcePath);
         Directory.CreateDirectory(CacheDirectory);
 
         var probe = await ProbeHighSpecOptimizationAsync(ffmpegPath, sourcePath, cancellationToken);
@@ -311,8 +363,8 @@ public static class WallpaperMediaHelper
         string rateArgs;
         if (useMonitorAwareMath && probe.Width > 0 && probe.Height > 0)
         {
-            var mw = (uint)Math.Max(0, DesktopNativeMethods.GetSystemMetrics(DesktopNativeMethods.SM_CXSCREEN));
-            var mh = (uint)Math.Max(0, DesktopNativeMethods.GetSystemMetrics(DesktopNativeMethods.SM_CYSCREEN));
+            var mw = Math.Min(1920u, (uint)Math.Max(0, DesktopNativeMethods.GetSystemMetrics(DesktopNativeMethods.SM_CXSCREEN)));
+            var mh = Math.Min(1080u, (uint)Math.Max(0, DesktopNativeMethods.GetSystemMetrics(DesktopNativeMethods.SM_CYSCREEN)));
             var fpsNum = (uint)Math.Max(1, Math.Round((probe.Fps > 0 ? probe.Fps : 30.0) * 1000.0));
             var target = ComputeOptimizerTarget(
                 probe.Width,
@@ -322,25 +374,24 @@ public static class WallpaperMediaHelper
                 probe.BitrateBps,
                 mw,
                 mh,
-                60.0,
-                "balanced",
+                30.0,
+                "efficient",
                 fitMode
             );
             var targetFps = Math.Round((double)target.FpsNumerator / target.FpsDenominator, 2);
-            var bitrateKbps = Math.Max(1000, target.BitrateBps / 1000);
-            cacheTag = $"opt_{target.Width}x{target.Height}_{Math.Round(targetFps)}fps_{fileHash}";
+            cacheTag = $"opt_{target.Width}x{target.Height}_{Math.Round(targetFps)}fps_{(keepAudio ? "av" : "na")}_{fileHash}";
             vfArgs =
                 $"-vf \"scale={target.Width}:{target.Height},fps={targetFps.ToString(global::System.Globalization.CultureInfo.InvariantCulture)}\"";
-            rateArgs = $"-b:v {bitrateKbps}k -maxrate {bitrateKbps}k -bufsize {bitrateKbps * 2}k";
+            rateArgs = "-crf 23";
             DesktopAttachHelper.LogAttach(
-                $"Optimizer target: {target.Width}x{target.Height} @ {targetFps:0.##}fps, {bitrateKbps}kbps (source={probe.Width}x{probe.Height}, monitor={mw}x{mh}, fit={fitMode})"
+                $"Optimizer target: {target.Width}x{target.Height} @ {targetFps:0.##}fps (source={probe.Width}x{probe.Height}, monitor={mw}x{mh}, fit={fitMode}, keepAudio={keepAudio})"
             );
         }
         else
         {
-            cacheTag = $"opt1080p30_{fileHash}";
+            cacheTag = $"opt1080p30_{(keepAudio ? "av" : "na")}_{fileHash}";
             vfArgs = "-vf \"scale='min(1920,iw)':-2,fps=30\"";
-            rateArgs = "-crf 21";
+            rateArgs = "-crf 23";
         }
 
         var cachedOptPath = Path.Combine(CacheDirectory, $"{cacheTag}.mp4");
@@ -353,12 +404,13 @@ public static class WallpaperMediaHelper
         var tempOut = Path.Combine(jobDir, $"{cacheTag}.mp4");
         try
         {
+            var audioArgs = keepAudio ? "-c:a aac -b:a 128k" : "-an";
             var psi = new ProcessStartInfo
             {
                 FileName = ffmpegPath,
                 Arguments =
-                    $"-y -i \"{sourcePath}\" -c:v libx264 -preset fast {rateArgs} -pix_fmt yuv420p "
-                    + $"{vfArgs} -c:a aac -b:a 128k -movflags +faststart "
+                    $"-y -i \"{sourcePath}\" -c:v libx264 -preset veryfast {rateArgs} -pix_fmt yuv420p "
+                    + $"{vfArgs} {audioArgs} -movflags +faststart "
                     + $"\"{tempOut}\"",
                 UseShellExecute = false,
                 CreateNoWindow = true,
@@ -370,6 +422,23 @@ public static class WallpaperMediaHelper
             {
                 return sourcePath;
             }
+            try
+            {
+                proc.PriorityClass = ProcessPriorityClass.BelowNormal;
+            }
+            catch { }
+
+            using var reg = cancellationToken.Register(() =>
+            {
+                try
+                {
+                    if (!proc.HasExited)
+                    {
+                        proc.Kill(true);
+                    }
+                }
+                catch { }
+            });
 
             _ = proc.StandardError.ReadToEndAsync(cancellationToken);
             await proc.WaitForExitAsync(cancellationToken);

@@ -22,13 +22,21 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
     private readonly Timer _coalesceTimer;
     private readonly Timer _fallbackTimer;
     private readonly object _stateLock = new();
+    private readonly ProcessTreeMonitor _processTreeMonitor = new();
 
     private bool _isMonitoring;
+    private bool _isPageVisible;
+    private bool _isWindowMinimized;
     private bool _isAutoPaused;
     private string? _currentAutoPauseReason;
+    private string? _cachedHwdec;
+    private DateTime _lastHwdecQueryUtc = DateTime.MinValue;
     private bool _audioPolicyEnabled;
     private bool _isAutoMuted;
     private string? _currentAutoMuteReason;
+
+    public Func<global::System.Threading.Tasks.Task<string?>>? HwdecQueryCallback { get; set; }
+    public WallpaperPowerMode EffectivePowerMode { get; private set; } = WallpaperPowerMode.Balanced;
 
     private Thread? _hookThread;
     private uint _hookThreadId;
@@ -95,6 +103,9 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             _isMonitoring = true;
             _lastCpuTime = Process.GetCurrentProcess().TotalProcessorTime;
             _lastCpuSampleTime = DateTime.UtcNow;
+            _cachedHwdec = null;
+            _lastHwdecQueryUtc = DateTime.MinValue;
+            PrimeProcessTreeSampler();
             UpdateMetricsTimerState();
         }
 
@@ -132,11 +143,49 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         }
     }
 
+    public void SetSamplingContext(bool isPageVisible, bool isWindowMinimized)
+    {
+        lock (_stateLock)
+        {
+            _isPageVisible = isPageVisible;
+            _isWindowMinimized = isWindowMinimized;
+            UpdateMetricsTimerState();
+        }
+    }
+
     private void UpdateMetricsTimerState()
     {
-        // Zero background polling while idle: only sample live CPU/RAM when a UI subscriber is listening.
-        var shouldSample = _isMonitoring && _resourceUsageUpdated != null && !_disposed;
-        _timer.Change(shouldSample ? 1000 : Timeout.Infinite, shouldSample ? 1000 : Timeout.Infinite);
+        // Sample every 2 seconds ONLY while the Desktop wallpaper page is visible and the window is not minimized.
+        var shouldSample = _isMonitoring && _isPageVisible && !_isWindowMinimized && _resourceUsageUpdated != null && !_disposed;
+        _timer.Change(shouldSample ? 2000 : Timeout.Infinite, shouldSample ? 2000 : Timeout.Infinite);
+    }
+
+    private int ReadPlayerRootPid()
+    {
+        try
+        {
+            var pidPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "LockscreenGif",
+                "wallpaper_player.pid"
+            );
+            if (File.Exists(pidPath) && int.TryParse(File.ReadAllText(pidPath).Trim(), out var pid) && pid > 0)
+            {
+                return pid;
+            }
+        }
+        catch { }
+        return 0;
+    }
+
+    private void PrimeProcessTreeSampler()
+    {
+        var pid = ReadPlayerRootPid();
+        if (pid > 0)
+        {
+            _processTreeMonitor.SetRootPid(pid);
+            _ = _processTreeMonitor.Sample();
+        }
     }
 
     /// <summary>
@@ -227,48 +276,40 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
     {
         try
         {
-            var proc = Process.GetCurrentProcess();
-            var now = DateTime.UtcNow;
-            var elapsedWallTime = (now - _lastCpuSampleTime).TotalMilliseconds;
-            var currentCpuTime = proc.TotalProcessorTime;
-            long totalWorkingSet = proc.WorkingSet64;
-
-            // Aggregate player process if running out-of-process
-            try
+            var rootPid = ReadPlayerRootPid();
+            if (rootPid > 0)
             {
-                var pidPath = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "LockscreenGif",
-                    "wallpaper_player.pid"
-                );
-                if (File.Exists(pidPath) && int.TryParse(File.ReadAllText(pidPath).Trim(), out var playerPid))
+                _processTreeMonitor.SetRootPid(rootPid);
+            }
+
+            var snap = _processTreeMonitor.Sample();
+
+            if (HwdecQueryCallback != null && (DateTime.UtcNow - _lastHwdecQueryUtc).TotalSeconds >= 4)
+            {
+                _lastHwdecQueryUtc = DateTime.UtcNow;
+                _ = global::System.Threading.Tasks.Task.Run(async () =>
                 {
-                    if (playerPid != Environment.ProcessId)
+                    try
                     {
-                        using var playerProc = Process.GetProcessById(playerPid);
-                        currentCpuTime += playerProc.TotalProcessorTime;
-                        totalWorkingSet += playerProc.WorkingSet64;
+                        var resp = await HwdecQueryCallback();
+                        if (!string.IsNullOrWhiteSpace(resp))
+                        {
+                            _cachedHwdec = resp.StartsWith("OK ", StringComparison.OrdinalIgnoreCase) ? resp[3..].Trim() : resp.Trim();
+                        }
                     }
-                }
-            }
-            catch { }
-
-            var cpuUsedMs = (currentCpuTime - _lastCpuTime).TotalMilliseconds;
-
-            _lastCpuTime = currentCpuTime;
-            _lastCpuSampleTime = now;
-
-            var cpuPercent = 0.0;
-            if (elapsedWallTime > 0)
-            {
-                var cores = Environment.ProcessorCount;
-                cpuPercent = Math.Clamp((cpuUsedMs / (elapsedWallTime * cores)) * 100.0, 0.0, 100.0);
+                    catch { }
+                });
             }
 
-            var memoryMb = totalWorkingSet / (1024 * 1024);
             var decoderDesc = Rules.LowerDecodeQuality ? "D3D11VA / Quality Reduced" : "Direct3D 11 / D3D11VA (Hardware Decoded)";
 
-            LastResourceUsage = new WallpaperResourceUsage(Math.Round(cpuPercent, 1), memoryMb, decoderDesc);
+            LastResourceUsage = new WallpaperResourceUsage(
+                snap.CpuPercent,
+                snap.MemoryMegabytes,
+                decoderDesc,
+                snap.GpuPercent,
+                _cachedHwdec
+            );
 
             _resourceUsageUpdated?.Invoke(this, LastResourceUsage);
         }
@@ -349,42 +390,36 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         // Rule 1: PC Locked or Display Off
         if (triggerReason == null && Rules.PauseWhenLockedOrDisplayOff && IsWorkstationLocked())
         {
-            triggerReason = "Screen is locked";
+            triggerReason = "Paused: screen locked";
         }
 
-        // Rule 2 & 3: Power and Energy Saver
+        // Rule 2 & 3: Power and Energy Saver (auto-switch to BatterySaver on battery, back on AC)
+        var onBattery = false;
+        var saverOn = false;
+        try
+        {
+            saverOn = Windows.System.Power.PowerManager.EnergySaverStatus == Windows.System.Power.EnergySaverStatus.On;
+            onBattery = Windows.System.Power.PowerManager.PowerSupplyStatus != Windows.System.Power.PowerSupplyStatus.Adequate;
+        }
+        catch
+        {
+            if (DesktopNativeMethods.GetSystemPowerStatus(out var powerStatus))
+            {
+                onBattery = powerStatus.ACLineStatus == 0;
+                saverOn = powerStatus.SystemStatusFlag == 1;
+            }
+        }
+
+        EffectivePowerMode = (onBattery || saverOn) ? WallpaperPowerMode.BatterySaver : Rules.PowerMode;
         if (triggerReason == null && (Rules.PauseOnBattery || Rules.PauseInBatterySaver))
         {
-            try
+            if (Rules.PauseInBatterySaver && saverOn)
             {
-                if (
-                    Rules.PauseInBatterySaver
-                    && Windows.System.Power.PowerManager.EnergySaverStatus == Windows.System.Power.EnergySaverStatus.On
-                )
-                {
-                    triggerReason = "Windows Energy Saver is active";
-                }
-                else if (
-                    Rules.PauseOnBattery
-                    && Windows.System.Power.PowerManager.PowerSupplyStatus != Windows.System.Power.PowerSupplyStatus.Adequate
-                )
-                {
-                    triggerReason = "Running on battery power";
-                }
+                triggerReason = "Paused: on battery";
             }
-            catch
+            else if (Rules.PauseOnBattery && onBattery)
             {
-                if (DesktopNativeMethods.GetSystemPowerStatus(out var powerStatus))
-                {
-                    if (Rules.PauseOnBattery && powerStatus.ACLineStatus == 0)
-                    {
-                        triggerReason = "Running on battery power";
-                    }
-                    else if (Rules.PauseInBatterySaver && powerStatus.SystemStatusFlag == 1)
-                    {
-                        triggerReason = "Windows Energy Saver is active";
-                    }
-                }
+                triggerReason = "Paused: on battery";
             }
         }
 
@@ -393,14 +428,18 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         {
             if (IsForegroundAppFullscreen())
             {
-                triggerReason = "Fullscreen app or game is active";
+                triggerReason = "Paused: game is fullscreen";
             }
         }
 
-        // Rule 5: Desktop Covered (event-driven sweep-line coverage with 2s certificate, or legacy maximized check)
+        // Rule 5: Desktop Covered (maximized or >=95% work-area foreground window, or sweep-line multi-window coverage)
         if (triggerReason == null && Rules.PauseWhenDesktopCovered && !isExcludedFromOcclusion)
         {
-            if (Rules.UseEventDrivenCoverage)
+            if (IsForegroundCoveringWorkArea95())
+            {
+                triggerReason = "Paused: covered by a window";
+            }
+            else if (Rules.UseEventDrivenCoverage)
             {
                 var eval = DesktopCoverageEvaluator.Evaluate(Environment.ProcessId, IsShellOrDesktopWindow);
                 if (_lastLoggedCoverageState != eval.OverallState)
@@ -414,7 +453,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
                 if (eval.AllMonitorsCovered)
                 {
                     _coverageCertificateExpiresUtc = DateTime.UtcNow.AddMilliseconds(DesktopCoverageEvaluator.CertificateAgeMs);
-                    triggerReason = "Desktop is covered by windows";
+                    triggerReason = "Paused: covered by a window";
                 }
                 else
                 {
@@ -423,7 +462,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             }
             else if (IsForegroundAppMaximized())
             {
-                triggerReason = "Desktop is covered by active window";
+                triggerReason = "Paused: covered by a window";
             }
         }
 
@@ -642,6 +681,68 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         return false;
     }
 
+    private static bool IsForegroundCoveringWorkArea95()
+    {
+        var fgWnd = DesktopNativeMethods.GetForegroundWindow();
+        if (fgWnd == 0 || !DesktopNativeMethods.IsWindowVisible(fgWnd) || DesktopNativeMethods.IsIconic(fgWnd))
+        {
+            return false;
+        }
+
+        DesktopNativeMethods.GetWindowThreadProcessId(fgWnd, out var pid);
+        if (pid == Environment.ProcessId || IsShellOrDesktopWindow(fgWnd))
+        {
+            return false;
+        }
+
+        if (
+            DesktopNativeMethods.DwmGetWindowAttribute(fgWnd, DesktopNativeMethods.DWMWA_CLOAKED, out uint cloaked, sizeof(uint)) == 0
+            && cloaked != 0
+        )
+        {
+            return false;
+        }
+
+        if (DesktopNativeMethods.IsZoomed(fgWnd))
+        {
+            return true;
+        }
+
+        if (!DesktopNativeMethods.GetWindowRect(fgWnd, out var fgRect))
+        {
+            return false;
+        }
+
+        var hMon = DesktopNativeMethods.MonitorFromWindow(
+            fgWnd,
+            2 /* MONITOR_DEFAULTTONEAREST */
+        );
+        if (hMon == 0)
+        {
+            return false;
+        }
+
+        var mi = new DesktopNativeMethods.MONITORINFOEX { cbSize = Marshal.SizeOf<DesktopNativeMethods.MONITORINFOEX>() };
+        if (!DesktopNativeMethods.GetMonitorInfo(hMon, ref mi))
+        {
+            return false;
+        }
+
+        var work = mi.rcWork;
+        var workW = Math.Max(0, work.Right - work.Left);
+        var workH = Math.Max(0, work.Bottom - work.Top);
+        long workArea = (long)workW * workH;
+        if (workArea <= 0)
+        {
+            return false;
+        }
+
+        var interW = Math.Max(0, Math.Min(fgRect.Right, work.Right) - Math.Max(fgRect.Left, work.Left));
+        var interH = Math.Max(0, Math.Min(fgRect.Bottom, work.Bottom) - Math.Max(fgRect.Top, work.Top));
+        long interArea = (long)interW * interH;
+        return interArea * 100 >= workArea * 95;
+    }
+
     private static bool IsForegroundAppMaximized()
     {
         var fgWnd = DesktopNativeMethods.GetForegroundWindow();
@@ -698,6 +799,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         _audioTimer.Dispose();
         _coalesceTimer.Dispose();
         _fallbackTimer.Dispose();
+        _processTreeMonitor.Dispose();
     }
 
     // Ported from Lite Wallpaper (github.com/HM-dev3/lite-wallpaper) by Hasib (@HM-dev3)

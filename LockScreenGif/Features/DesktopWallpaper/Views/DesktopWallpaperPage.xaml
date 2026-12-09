@@ -9,8 +9,8 @@
     mc:Ignorable="d"
     UseLayoutRounding="True">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,8,0,48">
-        <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Center" MaxWidth="1280" Padding="36,20,36,32" ColumnSpacing="36">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,8,0,96">
+        <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Center" MaxWidth="1280" Padding="36,20,36,72" ColumnSpacing="36">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup>
                     <VisualState x:Name="WideLayoutState">
@@ -23,7 +23,7 @@
                             <AdaptiveTrigger MinWindowWidth="0" />
                         </VisualState.StateTriggers>
                         <VisualState.Setters>
-                            <Setter Target="LayoutRootGrid.Padding" Value="20,16,20,32" />
+                            <Setter Target="LayoutRootGrid.Padding" Value="20,16,20,72" />
                             <Setter Target="LayoutRootGrid.ColumnSpacing" Value="0" />
                             <Setter Target="LeftColumnDef.Width" Value="*" />
                             <Setter Target="RightColumnDef.Width" Value="0" />
@@ -215,11 +215,18 @@
                                     <TextBlock Text="·" Foreground="#9A8582" />
                                     <TextBlock Text="{x:Bind ViewModel.MemoryTextWithLabel, Mode=OneWay}"
                                                FontFamily="{StaticResource GlassFontMonospace}" FontSize="11" Foreground="#D8C2BE" />
-                                    <TextBlock Text="{x:Bind ViewModel.AutoPausedReasonText, Mode=OneWay}"
-                                               FontFamily="{StaticResource GlassFontUi}" FontSize="11"
-                                               Foreground="{ThemeResource GlassStatusAlertBrush}"
-                                               Visibility="{x:Bind ViewModel.AutoPausedVisibility, Mode=OneWay}" />
+                                    <TextBlock Text="·" Foreground="#9A8582"
+                                               Visibility="{x:Bind ViewModel.GpuUsageVisibility, Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.GpuTextWithLabel, Mode=OneWay}"
+                                               FontFamily="{StaticResource GlassFontMonospace}" FontSize="11" Foreground="#D8C2BE"
+                                               Visibility="{x:Bind ViewModel.GpuUsageVisibility, Mode=OneWay}" />
                                 </StackPanel>
+                                <Border Background="#22FFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1"
+                                        CornerRadius="10" Padding="10,3" HorizontalAlignment="Center"
+                                        Visibility="{x:Bind ViewModel.DecoderChipVisibility, Mode=OneWay}">
+                                    <TextBlock Text="{x:Bind ViewModel.DecoderChipText, Mode=OneWay}"
+                                               FontFamily="{StaticResource GlassFontUi}" FontSize="11" Foreground="#F5EDE5" />
+                                </Border>
                             </StackPanel>
 
                             <!-- Simulated Windows 11 Taskbar Strip (Bottom, Figma 7:624) -->
@@ -356,7 +363,7 @@
                                        Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
                             <ComboBox Grid.Column="1" MinWidth="170"
                                       SelectedIndex="{x:Bind ViewModel.FitModeIndex, Mode=TwoWay}"
-                                      IsEnabled="{x:Bind ViewModel.HasActiveWallpaper, Mode=OneWay}"
+                                      IsEnabled="{x:Bind ViewModel.IsVolumeSliderEnabled, Mode=OneWay}"
                                       Style="{StaticResource GlassComboBoxStyle}"
                                       AutomationProperties.Name="Wallpaper fit mode">
                                 <ComboBoxItem Content="Fill (Crop to cover)" />
@@ -378,7 +385,7 @@
                                                FontFamily="{StaticResource GlassFontMonospace}" FontSize="12"
                                                Foreground="{ThemeResource GlassTextSecondaryBrush}" VerticalAlignment="Center" />
                                     <ToggleSwitch IsOn="{x:Bind ViewModel.IsMuted, Mode=TwoWay}"
-                                                  IsEnabled="{x:Bind ViewModel.HasActiveWallpaper, Mode=OneWay}"
+                                                  IsEnabled="{x:Bind ViewModel.IsVolumeSliderEnabled, Mode=OneWay}"
                                                   OffContent="Sound" OnContent="Muted"
                                                   Style="{StaticResource GlassToggleSwitchStyle}"
                                                   AutomationProperties.Name="Mute wallpaper audio" />
@@ -386,7 +393,7 @@
                             </Grid>
                             <Slider Value="{x:Bind ViewModel.Volume, Mode=TwoWay}"
                                     Minimum="0" Maximum="100"
-                                    IsEnabled="{x:Bind ViewModel.HasActiveWallpaper, Mode=OneWay}"
+                                    IsEnabled="{x:Bind ViewModel.IsVolumeSliderEnabled, Mode=OneWay}"
                                     Style="{StaticResource GlassSliderStyle}"
                                     AutomationProperties.Name="Wallpaper volume slider" />
                         </StackPanel>
@@ -423,7 +430,7 @@
                                        Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
                             <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
                                           IsOn="{x:Bind ViewModel.Loop, Mode=TwoWay}"
-                                          IsEnabled="{x:Bind ViewModel.HasActiveWallpaper, Mode=OneWay}"
+                                          IsEnabled="{x:Bind ViewModel.IsVolumeSliderEnabled, Mode=OneWay}"
                                           Style="{StaticResource GlassToggleSwitchStyle}"
                                           AutomationProperties.Name="Loop playback" />
                         </Grid>
@@ -482,8 +489,31 @@
                             </Grid>
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Pause on battery power" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.PauseOnBattery, Mode=TwoWay}" Style="{StaticResource GlassToggleSwitchStyle}" AutomationProperties.Name="Pause on battery power" />
+                                <TextBlock Text="Power mode" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <ComboBox Grid.Column="1" Width="170"
+                                          SelectedIndex="{x:Bind ViewModel.PowerModeIndex, Mode=TwoWay}"
+                                          Style="{StaticResource GlassComboBoxStyle}"
+                                          AutomationProperties.Name="Power mode">
+                                    <ComboBoxItem Content="Quality" />
+                                    <ComboBoxItem Content="Balanced" />
+                                    <ComboBoxItem Content="Battery saver" />
+                                </ComboBox>
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="On battery" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <ComboBox Grid.Column="1" Width="170"
+                                          SelectedIndex="{x:Bind ViewModel.OnBatteryActionIndex, Mode=TwoWay}"
+                                          Style="{StaticResource GlassComboBoxStyle}"
+                                          AutomationProperties.Name="On battery behavior">
+                                    <ComboBoxItem Content="Pause wallpaper" />
+                                    <ComboBoxItem Content="Keep playing" />
+                                </ComboBox>
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="Resume my wallpaper when LockscreenGif starts" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.ResumeWallpaperOnStartup, Mode=TwoWay}" Style="{StaticResource GlassToggleSwitchStyle}" AutomationProperties.Name="Resume wallpaper on startup" />
                             </Grid>
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
