@@ -447,61 +447,75 @@ await RunTestAsync(
     "MpvPaperBackend, XwinwrapBackend, setpriv wrapper, and pidfile stale cleanup work cleanly",
     async () =>
     {
-        var waylandEnv = new FakeEnvironment(
-            "/home/tester",
-            new()
-            {
-                ["XDG_SESSION_TYPE"] = "wayland",
-                ["XDG_CURRENT_DESKTOP"] = "Hyprland",
-                ["XDG_RUNTIME_DIR"] = "/run/user/1000",
-            },
-            ["mpv", "mpvpaper"]
-        );
-        var runner = new FakeProcessRunner();
-        var mpvPaper = new MpvPaperBackend(runner, waylandEnv);
-        mpvPaper.SetSelectedOutputs(["DP-1", "HDMI-A-1"]);
-
-        var item = new WallpaperItem
+        var fakeRuntimeDir = Path.Combine(Path.GetTempPath(), $"lg-runtime-{Guid.NewGuid():N}");
+        try
         {
-            Id = "w1",
-            Title = "Test",
-            SourcePathOrUrl = "/home/tester/video.mp4",
-            Type = WallpaperType.Video,
-            FitMode = WallpaperFitMode.Fill,
-            Volume = 0.5,
-            IsMuted = false,
-            PlaybackSpeed = 1.0,
-            Loop = true,
-        };
+            var waylandEnv = new FakeEnvironment(
+                "/home/tester",
+                new()
+                {
+                    ["XDG_SESSION_TYPE"] = "wayland",
+                    ["XDG_CURRENT_DESKTOP"] = "Hyprland",
+                    ["XDG_RUNTIME_DIR"] = fakeRuntimeDir,
+                },
+                ["mpv", "mpvpaper"]
+            );
+            var runner = new FakeProcessRunner();
+            var mpvPaper = new MpvPaperBackend(runner, waylandEnv);
+            mpvPaper.SetSelectedOutputs(["DP-1", "HDMI-A-1"]);
 
-        await mpvPaper.StartAsync(item);
-        Assert(mpvPaper.Status == WallpaperEngineStatus.Running, "MpvPaperBackend should be Running");
-        Assert(runner.Started.Count == 2, $"Expected 2 mpvpaper instances, got {runner.Started.Count}");
-        Assert(runner.Started[0].Info.FileName == "mpvpaper" && runner.Started[0].Info.Arguments[0] == "-o", "Unexpected mpvpaper args");
-
-        await mpvPaper.StopAsync();
-        Assert(mpvPaper.Status == WallpaperEngineStatus.Stopped, "MpvPaperBackend should be Stopped");
-        Assert(runner.Started.All(p => p.Killed), "All mpvpaper processes should be killed on StopAsync");
-
-        var x11Env = new FakeEnvironment(
-            "/home/tester",
-            new()
+            var item = new WallpaperItem
             {
-                ["XDG_SESSION_TYPE"] = "x11",
-                ["XDG_CURRENT_DESKTOP"] = "XFCE",
-                ["DISPLAY"] = ":0",
-                ["XDG_RUNTIME_DIR"] = "/run/user/1000",
-            },
-            ["mpv", "xwinwrap"]
-        );
-        var x11Runner = new FakeProcessRunner();
-        var xwinwrap = new XwinwrapBackend(x11Runner, x11Env);
-        await xwinwrap.StartAsync(item);
-        Assert(xwinwrap.Status == WallpaperEngineStatus.Running, "XwinwrapBackend should be Running");
-        Assert(x11Runner.Started.Count == 1 && x11Runner.Started[0].Info.FileName == "xwinwrap", "Expected xwinwrap process");
-        Assert(x11Runner.Started[0].Info.Arguments.Contains("--wid=%WID"), "Expected --wid=%WID in xwinwrap args");
-        await xwinwrap.StopAsync();
-        Assert(x11Runner.Started[0].Killed, "xwinwrap should be killed on StopAsync");
+                Id = "w1",
+                Title = "Test",
+                SourcePathOrUrl = "/home/tester/video.mp4",
+                Type = WallpaperType.Video,
+                FitMode = WallpaperFitMode.Fill,
+                Volume = 0.5,
+                IsMuted = false,
+                PlaybackSpeed = 1.0,
+                Loop = true,
+            };
+
+            await mpvPaper.StartAsync(item);
+            Assert(mpvPaper.Status == WallpaperEngineStatus.Running, "MpvPaperBackend should be Running");
+            Assert(runner.Started.Count == 2, $"Expected 2 mpvpaper instances, got {runner.Started.Count}");
+            Assert(
+                runner.Started[0].Info.FileName == "mpvpaper" && runner.Started[0].Info.Arguments[0] == "-o",
+                "Unexpected mpvpaper args"
+            );
+
+            await mpvPaper.StopAsync();
+            Assert(mpvPaper.Status == WallpaperEngineStatus.Stopped, "MpvPaperBackend should be Stopped");
+            Assert(runner.Started.All(p => p.Killed), "All mpvpaper processes should be killed on StopAsync");
+
+            var x11Env = new FakeEnvironment(
+                "/home/tester",
+                new()
+                {
+                    ["XDG_SESSION_TYPE"] = "x11",
+                    ["XDG_CURRENT_DESKTOP"] = "XFCE",
+                    ["DISPLAY"] = ":0",
+                    ["XDG_RUNTIME_DIR"] = fakeRuntimeDir,
+                },
+                ["mpv", "xwinwrap"]
+            );
+            var x11Runner = new FakeProcessRunner();
+            var xwinwrap = new XwinwrapBackend(x11Runner, x11Env);
+            await xwinwrap.StartAsync(item);
+            Assert(xwinwrap.Status == WallpaperEngineStatus.Running, "XwinwrapBackend should be Running");
+            Assert(x11Runner.Started.Count == 1 && x11Runner.Started[0].Info.FileName == "xwinwrap", "Expected xwinwrap process");
+            Assert(x11Runner.Started[0].Info.Arguments.Contains("--wid=%WID"), "Expected --wid=%WID in xwinwrap args");
+            await xwinwrap.StopAsync();
+            Assert(x11Runner.Started[0].Killed, "xwinwrap should be killed on StopAsync");
+        }
+        finally
+        {
+            if (Directory.Exists(fakeRuntimeDir))
+            {
+                Directory.Delete(fakeRuntimeDir, recursive: true);
+            }
+        }
 
         // Process lifetime wrapper command check (setpriv outside AND inside setsid --wait)
         var wrapped = LinuxProcessLifetime.BuildLaunchCommand(
