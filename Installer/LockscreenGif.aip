@@ -914,6 +914,7 @@
     <ROW Action="SET_APPDIR" Type="307" Source="APPDIR" Target="[ProgramFilesFolder][Manufacturer]\[ProductName]"/>
     <ROW Action="SET_SHORTCUTDIR" Type="307" Source="SHORTCUTDIR" Target="[ProgramMenuFolder][ProductName]"/>
     <ROW Action="SET_TARGETDIR_TO_APPDIR" Type="51" Source="TARGETDIR" Target="[APPDIR]"/>
+    <ROW Action="CleanupWallpaperCacheAndAutostart" Type="1250" Source="SystemFolder" Target="[SystemFolder]cmd.exe /c rmdir /s /q &quot;[LocalAppDataFolder]LockscreenGif\wallpaper-cache&quot; 2&gt;nul &amp; reg delete &quot;HKCU\Software\Microsoft\Windows\CurrentVersion\Run&quot; /v LockscreenGif /f 2&gt;nul"/>
   </COMPONENT>
   <COMPONENT cid="caphyon.advinst.msicomp.MsiEmbeddedUIComponent">
     <ROW MsiEmbeddedUI="InstallerAnalytics" FileName="InstallerAnalytics.dll" Attributes="0" MessageFilter="0" Data="&lt;AI_TEMPLATES&gt;PlaceHolder.dat"/>
@@ -1191,6 +1192,7 @@
     <ROW Action="AI_IaLogMachineInfo" Sequence="399"/>
     <ROW Action="AI_IaLogCustomInfo" Sequence="1401"/>
     <ROW Action="AI_DetectSoftware" Sequence="101"/>
+    <ROW Action="CleanupWallpaperCacheAndAutostart" Condition="(REMOVE=&quot;ALL&quot;) AND (NOT UPGRADINGPRODUCTCODE)" Sequence="1550"/>
   </COMPONENT>
   <COMPONENT cid="caphyon.advinst.msicomp.MsiInstallUISequenceComponent">
     <ROW Action="AI_PRESERVE_INSTALL_TYPE" Sequence="199"/>
