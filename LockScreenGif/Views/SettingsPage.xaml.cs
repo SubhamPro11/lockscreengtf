@@ -36,10 +36,17 @@ public sealed partial class SettingsPage : Page
 
     private async void ThemeOption_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button && button.Tag is string tag && Enum.TryParse<ElementTheme>(tag, out var theme))
+        try
         {
-            await ViewModel.SetThemeAsync(theme);
-            UpdateThemeButtons(theme);
+            if (sender is Button button && button.Tag is string tag && Enum.TryParse<ElementTheme>(tag, out var theme))
+            {
+                await ViewModel.SetThemeAsync(theme);
+                UpdateThemeButtons(theme);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to switch theme: {ex.Message}");
         }
     }
 
@@ -86,9 +93,16 @@ public sealed partial class SettingsPage : Page
 
     private async void ViewLicenses_Click(object sender, RoutedEventArgs args)
     {
-        if (XamlRoot is not null)
+        try
         {
-            await Dialogs.LicensesDialog.ShowAsync(XamlRoot);
+            if (XamlRoot is not null)
+            {
+                await Dialogs.LicensesDialog.ShowAsync(XamlRoot);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to open licenses dialog: {ex.Message}");
         }
     }
 

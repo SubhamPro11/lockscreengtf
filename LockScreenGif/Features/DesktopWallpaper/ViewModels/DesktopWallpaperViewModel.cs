@@ -996,8 +996,18 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
     {
         _dispatcherQueue.TryEnqueue(async () =>
         {
-            LoadSource(entry.SourcePathOrUrl);
-            await ApplyWallpaperAsync();
+            try
+            {
+                LoadSource(entry.SourcePathOrUrl);
+                await ApplyWallpaperAsync();
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                Logger.Warn($"Failed to switch active wallpaper: {ex.Message}");
+                ErrorMessage = "Could not switch to the selected wallpaper.";
+                HasError = true;
+            }
         });
     }
 
@@ -1276,7 +1286,14 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
         _renderCts = cts;
         var token = cts.Token;
 
-        await _applyGate.WaitAsync(token);
+        try
+        {
+            await _applyGate.WaitAsync(token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         IsBusy = true;
         ErrorMessage = null;
         HasError = false;
@@ -1543,15 +1560,34 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
 
     private async Task TogglePauseAsync()
     {
-        if (IsPaused)
+        if (IsBusy)
         {
-            await _engineService.ResumeAsync();
+            return;
         }
-        else
+
+        IsBusy = true;
+        try
         {
-            await _engineService.PauseAsync();
+            if (IsPaused)
+            {
+                await _engineService.ResumeAsync();
+            }
+            else
+            {
+                await _engineService.PauseAsync();
+            }
         }
-        RefreshFromEngine();
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to toggle wallpaper pause state: {ex.Message}");
+            ErrorMessage = "Could not pause or resume wallpaper playback.";
+            HasError = true;
+        }
+        finally
+        {
+            IsBusy = false;
+            RefreshFromEngine();
+        }
     }
 
     private void RefreshMonitors()
