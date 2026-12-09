@@ -653,6 +653,31 @@ RunTest(
     }
 );
 
+// 8. LinuxCoverageDetector & GitHubUpdateCheckerService version comparison
+RunTest(
+    "LinuxCoverageDetector reports support per compositor and GitHubUpdateCheckerService compares versions",
+    () =>
+    {
+        var hyprEnv = new FakeEnvironment(
+            "/home/tester",
+            new() { ["XDG_SESSION_TYPE"] = "wayland", ["XDG_CURRENT_DESKTOP"] = "Hyprland" },
+            ["mpv", "mpvpaper", "hyprctl"]
+        );
+        Assert(new LinuxCoverageDetector(hyprEnv).IsSupported, "Hyprland with hyprctl should support coverage");
+
+        var niriEnv = new FakeEnvironment(
+            "/home/tester",
+            new() { ["XDG_SESSION_TYPE"] = "wayland", ["XDG_CURRENT_DESKTOP"] = "niri" },
+            ["mpv", "mpvpaper"]
+        );
+        Assert(!new LinuxCoverageDetector(niriEnv).IsSupported, "niri should report coverage off/unsupported");
+
+        Assert(GitHubUpdateCheckerService.IsNewerVersion("3.0.58", "v3.0.59"), "3.0.59 should be newer than 3.0.58");
+        Assert(!GitHubUpdateCheckerService.IsNewerVersion("3.0.58", "v3.0.58"), "3.0.58 should not be newer than 3.0.58");
+        Assert(!GitHubUpdateCheckerService.IsNewerVersion("3.0.58", "v3.0.57"), "3.0.57 should not be newer than 3.0.58");
+    }
+);
+
 Console.WriteLine($"All {testsRun} Linux platform tests passed.");
 
 file sealed class FakeEnvironment(string home, Dictionary<string, string?> vars, string[] tools) : IEnvironment

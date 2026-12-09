@@ -101,3 +101,27 @@ chmod +x ./LockscreenGif.Platform.Linux.Probe
    Test `play`, `hwdec`, `stats`, `pause`, `resume`, `stop`, and `kill -9`.
 2. **Plasma X11**:
    Confirm `xwinwrap (X11): Supported` and run the same `play` / IPC / `kill -9` checks.
+
+---
+
+## 7. Avalonia Desktop App (`LockscreenGif.App.Linux`) Manual Checklist
+
+Publish from Windows (or Linux):
+```bash
+dotnet publish LockscreenGif.App.Linux/LockscreenGif.App.Linux.csproj -r linux-x64 --self-contained true -p:PublishSingleFile=true -o ./app-linux-x64
+```
+
+Run `./LockscreenGif.App.Linux` in your VM and verify:
+1. **Desktop wallpaper tab**:
+   - Backend banner shows `Supported` (Sway/Hyprland/X11), `Experimental` (KDE Wayland), or `Unsupported` with guidance (GNOME Wayland).
+   - Pick a video via **Browse...**, click **Apply wallpaper**, confirm playback behind windows and icons.
+   - Verify **Decoder chip** (`GPU decode (vaapi)` or software warning) and **CPU/RAM readout** updating every 2s while on the Desktop wallpaper tab (and stopping when switching to **Diagnostics**).
+   - Test **Pause / Resume / Stop**, scaling mode (`Fill`/`Fit`/`Stretch`/`Center`), Mute (`--aid=no`) + Volume slider.
+   - Click **Optimize video** on a >1080p clip and verify cached output in `~/.cache/lockscreengif/wallpaper-cache` (original file untouched).
+2. **Power & Lock rules (D-Bus)**:
+   - Unplug AC / enable Power Saver -> wallpaper pauses (`Paused: on battery`) and resumes on AC.
+   - Lock screen -> wallpaper pauses (`Paused: screen locked`) and resumes on unlock.
+3. **Diagnostics tab & Cleanup**:
+   - Confirm session type, desktop, tools, protection level, and XDG paths are accurate.
+   - Close window or `kill -9` the app -> verify `pgrep -af "mpv|mpvpaper|xwinwrap|ffmpeg"` shows no orphans.
+
