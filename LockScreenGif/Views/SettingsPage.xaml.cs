@@ -34,6 +34,7 @@ public sealed partial class SettingsPage : Page
         UpdateThemeButtons(ViewModel.ElementTheme);
         Loaded += SettingsPage_Loaded;
         InitializeReduceMotionToggle();
+        InitializeCloudSettings();
     }
 
     private void SettingsPage_Loaded(object sender, RoutedEventArgs e)
@@ -63,6 +64,59 @@ public sealed partial class SettingsPage : Page
         }
 
         Helpers.MotionHelper.IsReduceMotionEnabled = ReduceMotionToggle.IsOn;
+    }
+
+    private void InitializeCloudSettings()
+    {
+        var store = App.GetService<LockscreenGif.Core.Features.CloudGallery.CloudSettingsStore>();
+        var settings = store.Load();
+        _updatingToggle = true;
+        ShowCloudSectionToggle.IsOn = settings.ShowCloudSection;
+        _updatingToggle = false;
+        UpdateCloudCacheSummary();
+    }
+
+    private void UpdateCloudCacheSummary()
+    {
+        var bytes = App.GetService<LockscreenGif.Core.Features.CloudGallery.ICloudCatalogSource>().GetCacheSizeBytes();
+        var mb = bytes / (1024.0 * 1024.0);
+        CloudCacheSummaryText.Text = $"Browse and download curated animated lockscreens. Cached downloads: {mb:0.#} MB.";
+    }
+
+    private void ShowCloudSectionToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_updatingToggle)
+        {
+            return;
+        }
+
+        var store = App.GetService<LockscreenGif.Core.Features.CloudGallery.CloudSettingsStore>();
+        var settings = store.Load();
+        settings.ShowCloudSection = ShowCloudSectionToggle.IsOn;
+        store.Save(settings);
+
+        if (App.MainWindow.Content is ShellPage shell)
+        {
+            shell.RefreshCloudTabVisibility();
+        }
+    }
+
+    private async void ClearCloudCache_Click(object sender, RoutedEventArgs e)
+    {
+        ClearCloudCacheButton.IsEnabled = false;
+        try
+        {
+            await App.GetService<LockscreenGif.Core.Features.CloudGallery.ICloudCatalogSource>().ClearCacheAsync();
+            UpdateCloudCacheSummary();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to clear cloud cache: {ex.Message}");
+        }
+        finally
+        {
+            ClearCloudCacheButton.IsEnabled = true;
+        }
     }
 
     private async void ThemeOption_Click(object sender, RoutedEventArgs e)

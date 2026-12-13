@@ -131,6 +131,20 @@ public partial class App : Application
                     services.AddTransient<LockscreenGif.Features.DesktopWallpaper.Views.DesktopWallpaperPage>();
                     services.AddSingleton<LockscreenGif.Features.Reporting.ProblemReportService>();
 
+                    // Cloud Gallery Feature (no network calls at startup)
+                    services.AddSingleton<LockscreenGif.Core.Features.CloudGallery.CloudSettingsStore>();
+                    services.AddSingleton<LockscreenGif.Core.Features.CloudGallery.ICloudCatalogSource>(sp =>
+                    {
+                        var settings = sp.GetRequiredService<LockscreenGif.Core.Features.CloudGallery.CloudSettingsStore>().Load();
+                        return new LockscreenGif.Core.Features.CloudGallery.HttpCloudCatalogSource(
+                            appVersion: LockscreenGif.Helpers.BuildInfo.ShortVersion,
+                            baseUrlOverride: settings.CatalogBaseUrlOverride,
+                            maxCacheBytes: settings.MaxCacheBytes
+                        );
+                    });
+                    services.AddTransient<LockscreenGif.Features.CloudGallery.ViewModels.CloudGalleryViewModel>();
+                    services.AddTransient<LockscreenGif.Features.CloudGallery.Views.CloudGalleryPage>();
+
                     // Views and ViewModels
                     services.AddTransient<MainViewModel>();
                     services.AddTransient<MainPage>();

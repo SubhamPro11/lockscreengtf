@@ -46,6 +46,22 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private async void TryHandleCloudGalleryFileParameter(object? parameter)
+    {
+        if (parameter is string filePath && !string.IsNullOrWhiteSpace(filePath) && System.IO.File.Exists(filePath))
+        {
+            try
+            {
+                var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(filePath);
+                await ProcessFileAsync(file);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn($"Failed to load cloud gallery item '{filePath}': {ex.Message}");
+            }
+        }
+    }
+
     public MainPage()
     {
         ViewModel = App.GetService<MainViewModel>();

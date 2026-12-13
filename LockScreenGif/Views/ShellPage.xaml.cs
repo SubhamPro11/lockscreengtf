@@ -54,6 +54,7 @@ public sealed partial class ShellPage : Page
         {
             "Settings" => typeof(SettingsViewModel),
             "Diagnostics" => typeof(DiagnosticsViewModel),
+            "Cloud" => typeof(LockscreenGif.Features.CloudGallery.ViewModels.CloudGalleryViewModel),
             "Wallpaper" => typeof(LockscreenGif.Features.DesktopWallpaper.ViewModels.DesktopWallpaperViewModel),
             _ => typeof(MainViewModel),
         };
@@ -70,14 +71,16 @@ public sealed partial class ShellPage : Page
         var nextTag =
             args.SourcePageType == typeof(SettingsPage) ? "Settings"
             : args.SourcePageType == typeof(DiagnosticsPage) ? "Diagnostics"
+            : args.SourcePageType == typeof(LockscreenGif.Features.CloudGallery.Views.CloudGalleryPage) ? "Cloud"
             : args.SourcePageType == typeof(LockscreenGif.Features.DesktopWallpaper.Views.DesktopWallpaperPage) ? "Wallpaper"
             : "Lockscreen";
 
         var nextIndex = nextTag switch
         {
             "Wallpaper" => 1,
-            "Diagnostics" => 2,
-            "Settings" => 3,
+            "Cloud" => 2,
+            "Diagnostics" => 3,
+            "Settings" => 4,
             _ => 0,
         };
         var direction = nextIndex - _activeTabIndex;
@@ -91,8 +94,9 @@ public sealed partial class ShellPage : Page
             var activeBtn = nextIndex switch
             {
                 1 => WallpaperNavButton,
-                2 => DiagnosticsNavButton,
-                3 => SettingsNavButton,
+                2 => CloudNavButton,
+                3 => DiagnosticsNavButton,
+                4 => SettingsNavButton,
                 _ => LockscreenNavButton,
             };
             if (activeBtn != null)
@@ -162,6 +166,7 @@ public sealed partial class ShellPage : Page
         {
             (LockscreenNavButton, LockscreenNavIcon, LockscreenNavText, "Lockscreen"),
             (WallpaperNavButton, WallpaperNavIcon, WallpaperNavText, "Wallpaper"),
+            (CloudNavButton, CloudNavIcon, CloudNavText, "Cloud"),
             (DiagnosticsNavButton, DiagnosticsNavIcon, DiagnosticsNavText, "Diagnostics"),
             (SettingsNavButton, SettingsNavIcon, SettingsNavText, "Settings"),
         };
@@ -188,6 +193,17 @@ public sealed partial class ShellPage : Page
     {
         _analyticsReady = true;
         TrackCurrentPage();
+    }
+
+    public void RefreshCloudTabVisibility()
+    {
+        if (CloudNavButton == null)
+        {
+            return;
+        }
+
+        var show = App.GetService<LockscreenGif.Core.Features.CloudGallery.CloudSettingsStore>().Load().ShowCloudSection;
+        CloudNavButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void TrackCurrentPage() =>
@@ -219,6 +235,7 @@ public sealed partial class ShellPage : Page
             };
         }
         TitleBarHelper.ApplySystemThemeToCaptionButtons();
+        RefreshCloudTabVisibility();
         UpdateNavCapsuleVisuals();
         FadeInOnStartup();
 
@@ -372,6 +389,7 @@ public sealed partial class ShellPage : Page
     private void ShellPage_ActualThemeChanged(FrameworkElement sender, object args)
     {
         TitleBarHelper.ApplySystemThemeToCaptionButtons();
+        RefreshCloudTabVisibility();
         UpdateNavCapsuleVisuals();
         FadeInOnStartup();
         UpdateAmbientColors();

@@ -16,6 +16,14 @@ public class PageService : IPageService
     {
         Configure<MainViewModel, MainPage>();
         Configure<DesktopWallpaperViewModel, DesktopWallpaperPage>();
+        Configure<
+            LockscreenGif.Features.CloudGallery.ViewModels.CloudGalleryViewModel,
+            LockscreenGif.Features.CloudGallery.Views.CloudGalleryPage
+        >();
+        Configure<
+            LockscreenGif.Features.CloudGallery.ViewModels.CloudGalleryViewModel,
+            LockscreenGif.Features.CloudGallery.Views.CloudGalleryPage
+        >();
         Configure<DiagnosticsViewModel, DiagnosticsPage>();
         Configure<SettingsViewModel, SettingsPage>();
     }

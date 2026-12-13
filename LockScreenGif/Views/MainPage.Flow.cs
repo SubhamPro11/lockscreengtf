@@ -26,6 +26,7 @@ public sealed partial class MainPage
             Flow.TryNavigate(MainFlowStage.Choose);
         }
         RefreshFlowUi();
+        TryHandleCloudGalleryFileParameter(e.Parameter);
     }
 
     private void SyncDraftState()
