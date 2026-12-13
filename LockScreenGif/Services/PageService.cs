@@ -20,10 +20,6 @@ public class PageService : IPageService
             LockscreenGif.Features.CloudGallery.ViewModels.CloudGalleryViewModel,
             LockscreenGif.Features.CloudGallery.Views.CloudGalleryPage
         >();
-        Configure<
-            LockscreenGif.Features.CloudGallery.ViewModels.CloudGalleryViewModel,
-            LockscreenGif.Features.CloudGallery.Views.CloudGalleryPage
-        >();
         Configure<DiagnosticsViewModel, DiagnosticsPage>();
         Configure<SettingsViewModel, SettingsPage>();
     }
