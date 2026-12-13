@@ -50,13 +50,24 @@ pwsh -NoProfile -File ./tools/build-catalog.ps1 `
   -OutputPath ./catalog-dist/catalog.json
 ```
 
-## 3. Deploy with Cloudflare Workers + R2
+## 3. Deploy with Cloudflare Workers + Private Backblaze B2 Bucket
 
-A minimal Worker and Wrangler configuration live in `src/worker/index.js` and `src/worker/wrangler.toml`:
+A read-only Cloudflare Worker proxy lives in `src/worker/index.js` and `src/worker/wrangler.toml`:
+- Only `GET` and `HEAD` requests to `catalog.json` and `items/*` are allowed (`405 Method Not Allowed` for uploads/deletes).
+- Your Backblaze B2 `keyID` and `applicationKey` stay encrypted in Cloudflare Worker secrets (never in the Windows app or GitHub).
+- Make sure your B2 Application Key has **`readFiles` capability only**.
 
-1. Create the R2 bucket: `npx wrangler r2 bucket create lockscreengif-cloud-gallery`
-2. Upload `items/<id>/*` and `catalog.json` to the bucket.
-3. Deploy the Worker from `src/worker/`: `npx wrangler deploy`
+1. Set your bucket name in `src/worker/wrangler.toml` (`B2_BUCKET_NAME`).
+2. Store your B2 credentials as Worker secrets from `src/worker/`:
+   ```powershell
+   npx wrangler login
+   npx wrangler secret put B2_KEY_ID
+   npx wrangler secret put B2_APP_KEY
+   npx wrangler deploy
+   ```
+3. Upload your generated `catalog.json` and `items/<id>/*` files to your private Backblaze B2 bucket (via the Backblaze Web UI or `b2` CLI) matching the paths:
+   - `catalog.json`
+   - `items/<id>/<filename>`
 
 The Worker supports:
 - `ETag` / `If-None-Match` (`304 Not Modified`) for `catalog.json`

@@ -2,6 +2,10 @@ name = "lockscreen-gtf-web"
 main = "index.js"
 compatibility_date = "2026-01-01"
 
-[[r2_buckets]]
-binding = "GALLERY_BUCKET"
-bucket_name = "lockscreengif-cloud-gallery"
+[vars]
+# Replace with your private Backblaze B2 bucket name before deploying:
+B2_BUCKET_NAME = "your-b2-bucket-name"
+
+# Set these as encrypted Worker secrets (NEVER put them in this file):
+#   npx wrangler secret put B2_KEY_ID
+#   npx wrangler secret put B2_APP_KEY
