@@ -156,6 +156,20 @@
                                 </Border>
                             </StackPanel>
                         </Button>
+                        <Button x:Name="CloudNavButton"
+                                Click="NavTab_Click"
+                                Tag="Cloud"
+                                Height="30"
+                                Padding="14,0"
+                                CornerRadius="15"
+                                BorderThickness="0"
+                                Style="{StaticResource MaterialTextButtonStyle}"
+                                AutomationProperties.Name="Cloud gallery tab">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon x:Name="CloudNavIcon" Glyph="&#xE753;" FontSize="14" VerticalAlignment="Center" />
+                                <TextBlock x:Name="CloudNavText" Text="Cloud" FontSize="13" FontWeight="Medium" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
                         <Button x:Name="DiagnosticsNavButton"
                                 Click="NavTab_Click"
                                 Tag="Diagnostics"

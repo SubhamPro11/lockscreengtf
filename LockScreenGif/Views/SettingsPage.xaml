@@ -500,6 +500,41 @@
                         <InfoBar x:Name="AnalyticsSettingsError" IsOpen="False" Severity="Warning"
                                  Title="Could not save preference"
                                  Message="Analytics is off for this session, but the preference could not be saved to disk." />
+
+                        <!-- Hairline Divider -->
+                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
+
+                        <!-- Cloud Gallery Visibility & Cache Row -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Show Cloud gallery section"
+                                           FontFamily="{StaticResource GlassFontUi}"
+                                           FontSize="14"
+                                           FontWeight="Medium"
+                                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                                <TextBlock x:Name="CloudCacheSummaryText"
+                                           Text="Browse and download curated animated lockscreens."
+                                           FontFamily="{StaticResource GlassFontUi}"
+                                           FontSize="12"
+                                           Foreground="{ThemeResource GlassTextSecondaryBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Button x:Name="ClearCloudCacheButton"
+                                        Content="Clear cloud cache"
+                                        Click="ClearCloudCache_Click"
+                                        Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                        AutomationProperties.Name="Clear downloaded cloud gallery cache" />
+                                <ToggleSwitch x:Name="ShowCloudSectionToggle"
+                                              Style="{StaticResource GlassToggleSwitchStyle}"
+                                              Toggled="ShowCloudSectionToggle_Toggled"
+                                              AutomationProperties.Name="Show Cloud gallery section" />
+                            </StackPanel>
+                        </Grid>
                     </StackPanel>
                 </Border>
             </StackPanel>
