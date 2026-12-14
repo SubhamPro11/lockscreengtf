@@ -61,8 +61,9 @@
 |---|---|
 | 🔒 **Native Animated Lock Screen** | Converts high-FPS videos and GIFs into Windows lock-screen cache animations via **FFmpeg + Gifski**. Rendered natively by `dwm.exe` — the app closes with **0% ongoing CPU and 0 MB RAM usage**. |
 | 🖥️ **Live Desktop Wallpaper** *(In Dev)* | Isolated out-of-process player rendering behind Windows desktop icons (supports Windows 10/11 classic `WorkerW` and Windows 11 24H2+/26H2 raised-desktop `Progman`), with self-healing Z-order & crash recovery. |
-| 🎞️ **Dual Playback Engines** | Low-GPU **mpv** (`--vo=gpu`, `--gpu-api=d3d11`, `--hwdec=d3d11va`, 30 fps cap) as the default video renderer, with **WebView2** for HTML5/WebGL/URL wallpapers and automatic fallback. Optional **1080p 30fps H.264** cache optimization for 4K/high-FPS/HEVC/AV1 sources. |
-| ⚡ **Event-Driven Power & Game Guard** | Zero idle polling timers. Automatically pauses on fullscreen apps/games, battery power, Energy Saver, workstation lock, display off, and RDP sessions. |
+| 🎞️ **Dual Playback Engines & Slim Installer** | On-demand SHA-256 verified **mpv** (`--vo=gpu`, `--gpu-api=d3d11`, `--hwdec=d3d11va`, `--media-controls=no`, keeping the MSI **~94 MB**) as the default video renderer, with **WebView2** fallback and optional **1080p 30fps H.264** cache optimization (`wallpaper-cache` capped at 256 MB). |
+| ⚡ **Event-Driven Power, Coverage & Audio Guard** | WinEvent-driven desktop occlusion (95%+ work-area & multi-window sweep-line), **Power modes** (`Quality` / `Balanced` / `Battery saver`), **EcoQoS** thread throttling, **Auto-mute** on fullscreen or other apps' audio, and Win11 `LockApp.exe` lock detection. |
+| 📊 **Live Process-Tree & GPU Telemetry** | Real-time CPU, RAM, Windows **GPU Engine** utilization, and active hardware decoder readout (`d3d11va`) across the player and child processes, active only while the Desktop Wallpaper page is visible. |
 | 🎵 **Audio-Reactive Visuals** | Real-time WASAPI audio loopback streaming with spectrum analysis for interactive web wallpapers. |
 | 📥 **Close-to-Tray & Single Instance** | Minimizes cleanly to the system tray by default (configurable in **Settings**), restores on double-click or relaunch, and respects Windows shutdown/sign-out. |
 | 🛡️ **Fail-Safe Restoration** | Backs up your static desktop wallpaper and restores cleanly on stop, exit, parent crash, or `explorer.exe` restart. |
@@ -75,7 +76,7 @@
 | Capability | 🔒 Animated Lock Screen | 🖥️ Live Desktop Wallpaper *(In Dev)* |
 |---|---|---|
 | **Rendering Host** | Windows System Compositor (`dwm.exe`) | Isolated player (`mpv` default for videos / `WebView2` for HTML & web) behind `SHELLDLL_DefView` |
-| **Ongoing Resource Usage** | **0% CPU / 0 MB RAM** (App exits cleanly) | GPU hardware decoded; event-driven auto-pause |
+| **Ongoing Resource Usage** | **0% CPU / 0 MB RAM** (App exits cleanly) | GPU hardware decoded (`d3d11va`); event-driven auto-pause & EcoQoS |
 | **Supported Formats** | Videos (`.mp4`, `.webm`, `.mkv`), GIFs | Videos, GIFs, HTML5, WebGL, Web URLs, Static Graphics |
 | **Multi-Monitor Modes** | Primary Lock Display | Span all displays, Duplicate, or Single display |
 | **Audio Playback** | Silent (Windows Lock Screen standard) | Volume control, Mute toggle, WASAPI Audio Reactivity |
@@ -93,7 +94,7 @@
 ### 2. Live Desktop Wallpaper *(In Development)*
 1. Switch to the **Desktop wallpaper** tab.
 2. Select a video/GIF or enter a web URL/HTML file.
-3. Pick your display layout (**Span**, **Duplicate**, or **Single**), **Video renderer** (`mpv (recommended)` / `WebView2`), power rules (auto-pause on battery & fullscreen enabled by default), and optional **4K / high-FPS / HEVC / AV1** 1080p30 cache optimization.
+3. Pick your display layout (**Span**, **Duplicate**, or **Single**), **Video renderer** (`mpv (recommended)` / `WebView2`), **Power mode** (`Quality` / `Balanced` / `Battery saver`), **On battery** behavior, and optional **4K / high-FPS / HEVC / AV1** 1080p30 cache optimization.
 4. Click **Apply to desktop** — your wallpaper runs behind desktop icons and keeps playing when you close the window to the system tray (configurable under **Settings > Startup > When I close the window**).
 
 ---
@@ -169,7 +170,8 @@ dotnet publish LockScreenGif/LockscreenGif.csproj -c Release -p:PublishProfile=F
 
 - **Safe Privilege Boundary**: Writing to the protected Windows lock-screen cache (`SystemData`) is isolated to `LockscreenGif.Privileged.Helper.exe`, invoked only when setting or removing the lock screen.
 - **Privacy First**: Anonymous telemetry records only basic operational counts via PostHog (EU cluster). **No file paths, media names, or personal identifiers are ever collected.** Toggle off anytime under **Settings > Analytics**. See [docs/analytics.md](docs/analytics.md).
-- **Diagnostics, Heartbeat & In-App Updates**: In-app ETW capture, `wallpaper-attach.log` 60-second heartbeat diagnostics, sanitized diagnostic ZIP exports, and direct update downloads + **What's new** release notes in **Settings**.
+- **Report a Problem (Privacy-Safe Bundles)**: Under **Settings > Application logs > Report a problem**, generate a local diagnostic `.zip` (`LockscreenGif-report-*.zip`) with fail-closed redaction of usernames, profile/OneDrive/media paths, machine names, SIDs, emails, IPs, and MACs.
+- **Diagnostics, Heartbeat & In-App Updates**: Extended OS/UBR, feature flag, lockscreen policy, and `GIF89a` cache checks in Diagnostics; `wallpaper-attach.log` 60-second heartbeat diagnostics; and verified in-app `.msi` updates with progress, cancel, and clean shutdown handoff in **Settings**.
 
 ---
 
