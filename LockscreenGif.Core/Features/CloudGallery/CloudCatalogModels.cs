@@ -69,6 +69,15 @@ public sealed class CloudCatalogItem
     [JsonPropertyName("thumbnail")]
     public CloudThumbnail? Thumbnail { get; set; }
 
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
+
+    [JsonPropertyName("availableFrom")]
+    public string? AvailableFrom { get; set; }
+
+    [JsonPropertyName("comingSoonNote")]
+    public string? ComingSoonNote { get; set; }
+
     [JsonPropertyName("variants")]
     public List<CloudVariant> Variants { get; set; } = [];
 }
@@ -109,6 +118,7 @@ public sealed class CloudVariant
 public sealed class CloudGallerySettings
 {
     public bool ShowCloudSection { get; set; } = true;
+    public bool ShowComingSoon { get; set; } = true;
     public string? CatalogBaseUrlOverride { get; set; }
     public long MaxCacheBytes { get; set; } = 500L * 1024 * 1024;
 }

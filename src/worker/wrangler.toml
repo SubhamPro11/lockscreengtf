@@ -1,7 +1,10 @@
-name = "lockscreen-gtf-web"
+name = "lockscreengtf"
 main = "index.js"
 compatibility_date = "2026-01-01"
 
-[[r2_buckets]]
-binding = "GALLERY_BUCKET"
-bucket_name = "lockscreengif-cloud-gallery"
+[vars]
+B2_BUCKET_NAME = "lockscreengtf"
+
+# Set these as encrypted Worker secrets (NEVER put them in this file):
+#   npx wrangler secret put B2_KEY_ID
+#   npx wrangler secret put B2_APP_KEY

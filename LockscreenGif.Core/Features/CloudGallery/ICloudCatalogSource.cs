@@ -15,6 +15,9 @@ public interface ICloudCatalogSource
         IProgress<double>? progress = null,
         CancellationToken cancellationToken = default
     );
+    Task<CloudProbeResult> ProbeVariantAsync(CloudCatalogItem item, CloudVariant variant, CancellationToken cancellationToken = default);
+    bool IsMarkedNotFoundOnServer(string itemId, CloudVariant? variant = null);
+    Task ClearProbeCacheAsync();
     string? GetCachedDownloadPath(CloudCatalogItem item, CloudVariant variant);
     Task DeleteDownloadAsync(CloudCatalogItem item, CloudVariant variant);
     Task ClearCacheAsync();

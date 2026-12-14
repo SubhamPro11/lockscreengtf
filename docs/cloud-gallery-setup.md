@@ -1,6 +1,6 @@
 # Cloud Gallery Hosting & Setup
 
-LockscreenGif's Cloud Gallery fetches `catalog.json` and media assets over HTTPS from a single configured host (default: `https://lockscreen-gtf-web.morbius.workers.dev`).
+LockscreenGif's Cloud Gallery fetches `catalog.json` and media assets over HTTPS from a single configured host (default: `https://lockscreengtf.morbius.workers.dev`).
 
 ## 1. Source Folder Layout
 
@@ -46,17 +46,28 @@ Run `tools/build-catalog.ps1` to validate IDs, sizes (`<= 150 MB`), formats (`gi
 ```powershell
 pwsh -NoProfile -File ./tools/build-catalog.ps1 `
   -SourceDir ./catalog-source `
-  -BaseUrl https://lockscreen-gtf-web.morbius.workers.dev `
+  -BaseUrl https://lockscreengtf.morbius.workers.dev `
   -OutputPath ./catalog-dist/catalog.json
 ```
 
-## 3. Deploy with Cloudflare Workers + R2
+## 3. Deploy with Cloudflare Workers + Private Backblaze B2 Bucket
 
-A minimal Worker and Wrangler configuration live in `src/worker/index.js` and `src/worker/wrangler.toml`:
+A read-only Cloudflare Worker proxy lives in `src/worker/index.js` and `src/worker/wrangler.toml`:
+- Only `GET` and `HEAD` requests to `catalog.json` and `items/*` are allowed (`405 Method Not Allowed` for uploads/deletes).
+- Your Backblaze B2 `keyID` and `applicationKey` stay encrypted in Cloudflare Worker secrets (never in the Windows app or GitHub).
+- Make sure your B2 Application Key has **`readFiles` capability only**.
 
-1. Create the R2 bucket: `npx wrangler r2 bucket create lockscreengif-cloud-gallery`
-2. Upload `items/<id>/*` and `catalog.json` to the bucket.
-3. Deploy the Worker from `src/worker/`: `npx wrangler deploy`
+1. Set your bucket name in `src/worker/wrangler.toml` (`B2_BUCKET_NAME`).
+2. Store your B2 credentials as Worker secrets from `src/worker/`:
+   ```powershell
+   npx wrangler login
+   npx wrangler secret put B2_KEY_ID
+   npx wrangler secret put B2_APP_KEY
+   npx wrangler deploy
+   ```
+3. Upload your generated `catalog.json` and `items/<id>/*` files to your private Backblaze B2 bucket (via the Backblaze Web UI or `b2` CLI) matching the paths:
+   - `catalog.json`
+   - `items/<id>/<filename>`
 
 The Worker supports:
 - `ETag` / `If-None-Match` (`304 Not Modified`) for `catalog.json`
@@ -74,6 +85,23 @@ To test against another HTTPS host without rebuilding the app, edit `%LocalAppDa
   "MaxCacheBytes": 524288000
 }
 ```
+
+## 6. Announcing a lockscreen before it is ready
+
+You can list an upcoming lockscreen in the gallery before its video file is uploaded by omitting `variants` in `item.json` (or setting `"status": "coming_soon"`):
+
+```json
+{
+  "id": "neon-city-soon",
+  "title": "Neon City",
+  "category": "Urban",
+  "availableFrom": "2027-01-15T00:00:00Z",
+  "comingSoonNote": "Rendering final 60fps loop"
+}
+```
+
+- `tools/build-catalog.ps1` automatically emits `"status": "coming_soon"` when `variants` is omitted (only `id`, `title`, and `category` are required).
+- Once you upload the video file(s), add `author`, `license`, and `variants` to `item.json`, remove `"status": "coming_soon"` (or set `"status": "available"`), re-run `tools/build-catalog.ps1 -Verify`, and upload the updated `catalog.json`. Users who click **Refresh** see the card flip to **Available** in place.
 
 ## 5. Emergency Kill Switch & Schema Rollouts
 

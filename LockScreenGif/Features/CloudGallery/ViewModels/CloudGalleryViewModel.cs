@@ -16,25 +16,67 @@ namespace LockscreenGif.Features.CloudGallery.ViewModels;
 
 public sealed partial class CloudGalleryCardViewModel : ObservableObject
 {
-    public CloudCatalogItem Item { get; }
+    private CloudCatalogItem _item;
+    private string? _manifestReportUrl;
 
-    public string Id => Item.Id;
-    public string Title => string.IsNullOrWhiteSpace(Item.Title) ? Item.Id : Item.Title;
-    public string Author => string.IsNullOrWhiteSpace(Item.Author) ? "Unknown author" : Item.Author;
-    public string License => string.IsNullOrWhiteSpace(Item.License) ? "Unspecified" : Item.License;
-    public string? LicenseUrl => Item.LicenseUrl;
-    public string? SourceUrl => Item.SourceUrl;
-    public string? ReportUrl { get; }
-    public string Category => string.IsNullOrWhiteSpace(Item.Category) ? "General" : Item.Category;
-    public string DurationText => Item.DurationSeconds > 0 ? $"{Item.DurationSeconds:0.#}s" : "Loop";
-    public string FpsText => Item.Fps > 0 ? $"{Item.Fps:0.#} fps" : string.Empty;
-    public string Aspect => Item.Aspect;
-    public DateTimeOffset Added => Item.Added;
-    public string AddedText => Item.Added == default ? string.Empty : Item.Added.ToLocalTime().ToString("yyyy-MM-dd");
-    public IReadOnlyList<CloudVariant> Variants => Item.Variants;
+    public CloudCatalogItem Item => _item;
 
-    private CloudVariant _selectedVariant;
-    public CloudVariant SelectedVariant
+    public string Id => _item.Id;
+    public string Title => string.IsNullOrWhiteSpace(_item.Title) ? _item.Id : _item.Title;
+    public string Author => string.IsNullOrWhiteSpace(_item.Author) ? "Unknown author" : _item.Author;
+    public string License => string.IsNullOrWhiteSpace(_item.License) ? "Unspecified" : _item.License;
+    public string? LicenseUrl => _item.LicenseUrl;
+    public string? SourceUrl => _item.SourceUrl;
+    public string? ReportUrl { get; private set; }
+    public string Category => string.IsNullOrWhiteSpace(_item.Category) ? "General" : _item.Category;
+    public string DurationText => _item.DurationSeconds > 0 ? $"{_item.DurationSeconds:0.#}s" : "Loop";
+    public string FpsText => _item.Fps > 0 ? $"{_item.Fps:0.#} fps" : string.Empty;
+    public string Aspect => _item.Aspect;
+    public DateTimeOffset Added => _item.Added;
+    public string AddedText => _item.Added == default ? string.Empty : _item.Added.ToLocalTime().ToString("yyyy-MM-dd");
+    public IReadOnlyList<CloudVariant> Variants => _item.Variants;
+
+    private CloudItemAvailability _availability;
+    public CloudItemAvailability Availability
+    {
+        get => _availability;
+        private set
+        {
+            if (SetProperty(ref _availability, value))
+            {
+                OnPropertyChanged(nameof(IsComingSoon));
+                OnPropertyChanged(nameof(IsAvailable));
+                OnPropertyChanged(nameof(ThumbnailOpacity));
+                OnPropertyChanged(nameof(AvailableFromText));
+                OnPropertyChanged(nameof(HasAvailableFromText));
+                OnPropertyChanged(nameof(ComingSoonNote));
+                OnPropertyChanged(nameof(HasComingSoonNote));
+                OnPropertyChanged(nameof(CardAccessibleName));
+                OnPropertyChanged(nameof(ShowTapHint));
+                OnPropertyChanged(nameof(DownloadButtonText));
+            }
+        }
+    }
+
+    public bool IsComingSoon => Availability.IsComingSoon;
+    public bool IsAvailable => Availability.IsAvailable;
+    public double ThumbnailOpacity => IsComingSoon ? 0.45 : 1.0;
+    public string? ComingSoonNote => _item.ComingSoonNote;
+    public bool HasComingSoonNote => !string.IsNullOrWhiteSpace(_item.ComingSoonNote);
+    public string AvailableFromText =>
+        Availability.AvailableFromUtc.HasValue ? $"Available from {Availability.AvailableFromUtc.Value.ToLocalTime():d}" : string.Empty;
+    public bool HasAvailableFromText => !string.IsNullOrEmpty(AvailableFromText);
+    public string DownloadButtonText => IsComingSoon ? "Coming soon" : "Download";
+
+    public string CardAccessibleName =>
+        IsComingSoon ? $"{Title}, coming soon"
+        : IsDownloaded ? $"{Title}, downloaded"
+        : $"{Title}, available";
+
+    public bool ShowTapHint => !IsDownloaded && !IsComingSoon;
+
+    private CloudVariant? _selectedVariant;
+    public CloudVariant? SelectedVariant
     {
         get => _selectedVariant;
         set
@@ -69,6 +111,8 @@ public sealed partial class CloudGalleryCardViewModel : ObservableObject
             if (SetProperty(ref _isDownloaded, value))
             {
                 OnPropertyChanged(nameof(IsNotDownloaded));
+                OnPropertyChanged(nameof(ShowTapHint));
+                OnPropertyChanged(nameof(CardAccessibleName));
             }
         }
     }
@@ -109,6 +153,20 @@ public sealed partial class CloudGalleryCardViewModel : ObservableObject
         set => SetProperty(ref _errorMessage, value);
     }
 
+    private bool _canRetry;
+    public bool CanRetry
+    {
+        get => _canRetry;
+        set => SetProperty(ref _canRetry, value);
+    }
+
+    private string? _infoMessage;
+    public string? InfoMessage
+    {
+        get => _infoMessage;
+        set => SetProperty(ref _infoMessage, value);
+    }
+
     public string SelectedVariantSummary =>
         SelectedVariant == null
             ? string.Empty
@@ -118,11 +176,51 @@ public sealed partial class CloudGalleryCardViewModel : ObservableObject
 
     public CloudGalleryCardViewModel(CloudCatalogItem item, string? manifestReportUrl, ICloudCatalogSource catalogSource)
     {
-        Item = item;
-        _selectedVariant = item.Variants.FirstOrDefault() ?? new CloudVariant();
-        ReportUrl = !string.IsNullOrWhiteSpace(item.ReportUrl)
-            ? item.ReportUrl
-            : (!string.IsNullOrWhiteSpace(manifestReportUrl) ? manifestReportUrl : BuildDefaultReportMailto(item));
+        _item = item;
+        _manifestReportUrl = manifestReportUrl;
+        _selectedVariant = item.Variants.FirstOrDefault();
+        ReportUrl = ResolveReportUrl(item, manifestReportUrl);
+        RefreshState(catalogSource);
+    }
+
+    public void UpdateFromManifest(CloudCatalogItem updatedItem, string? manifestReportUrl, ICloudCatalogSource catalogSource)
+    {
+        var previousThumbUrl = _item.Thumbnail?.Url;
+        var previousSelectedUrl = _selectedVariant?.Url;
+
+        _item = updatedItem;
+        _manifestReportUrl = manifestReportUrl;
+        ReportUrl = ResolveReportUrl(updatedItem, manifestReportUrl);
+
+        _selectedVariant =
+            updatedItem.Variants.FirstOrDefault(v => string.Equals(v.Url, previousSelectedUrl, StringComparison.Ordinal))
+            ?? updatedItem.Variants.FirstOrDefault();
+
+        if (!string.Equals(previousThumbUrl, updatedItem.Thumbnail?.Url, StringComparison.Ordinal))
+        {
+            ThumbnailImage = null;
+            IsThumbnailLoaded = false;
+        }
+
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Author));
+        OnPropertyChanged(nameof(License));
+        OnPropertyChanged(nameof(LicenseUrl));
+        OnPropertyChanged(nameof(Category));
+        OnPropertyChanged(nameof(DurationText));
+        OnPropertyChanged(nameof(FpsText));
+        OnPropertyChanged(nameof(Variants));
+        OnPropertyChanged(nameof(SelectedVariant));
+        OnPropertyChanged(nameof(SelectedVariantSummary));
+        OnPropertyChanged(nameof(ComingSoonNote));
+        OnPropertyChanged(nameof(HasComingSoonNote));
+        RefreshState(catalogSource);
+    }
+
+    public void RefreshState(ICloudCatalogSource catalogSource)
+    {
+        var notFound = _selectedVariant != null && catalogSource.IsMarkedNotFoundOnServer(_item.Id, _selectedVariant);
+        Availability = CloudCatalogAvailability.Evaluate(_item, DateTimeOffset.UtcNow, notFound);
         RefreshDownloadState(catalogSource);
     }
 
@@ -139,6 +237,11 @@ public sealed partial class CloudGalleryCardViewModel : ObservableObject
         DownloadedPath = path;
         IsDownloaded = !string.IsNullOrEmpty(path) && File.Exists(path);
     }
+
+    private static string ResolveReportUrl(CloudCatalogItem item, string? manifestReportUrl) =>
+        !string.IsNullOrWhiteSpace(item.ReportUrl)
+            ? item.ReportUrl
+            : (!string.IsNullOrWhiteSpace(manifestReportUrl) ? manifestReportUrl : BuildDefaultReportMailto(item));
 
     private static string BuildDefaultReportMailto(CloudCatalogItem item)
     {
@@ -165,8 +268,10 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
 {
     private readonly ICloudCatalogSource _catalogSource;
     private readonly INavigationService _navigationService;
+    private readonly CloudSettingsStore _settingsStore;
     private readonly List<CloudGalleryCardViewModel> _allCards = [];
     private readonly Dictionary<string, CancellationTokenSource> _activeDownloads = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CancellationTokenSource> _activeProbes = new(StringComparer.Ordinal);
     private CancellationTokenSource? _loadCts;
     private bool _hasLoadedOnce;
 
@@ -298,14 +403,49 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
         }
     }
 
+    private bool _showComingSoon;
+    public bool ShowComingSoon
+    {
+        get => _showComingSoon;
+        set
+        {
+            if (SetProperty(ref _showComingSoon, value))
+            {
+                var settings = _settingsStore.Load();
+                if (settings.ShowComingSoon != value)
+                {
+                    settings.ShowComingSoon = value;
+                    _settingsStore.Save(settings);
+                }
+                ApplyFilters();
+            }
+        }
+    }
+
+    private string _summaryText = string.Empty;
+    public string SummaryText
+    {
+        get => _summaryText;
+        set => SetProperty(ref _summaryText, value);
+    }
+
+    private string _emptyStateMessage = "No animated lockscreens match your filter.";
+    public string EmptyStateMessage
+    {
+        get => _emptyStateMessage;
+        set => SetProperty(ref _emptyStateMessage, value);
+    }
+
     public bool HasBanner => IsOffline || IsError || IsUpdateRequired || IsKillSwitchActive;
     public bool ShowEmptyState => !IsLoading && !IsError && !IsUpdateRequired && !IsKillSwitchActive && FilteredItems.Count == 0;
     public bool ShowGrid => !IsLoading && !IsUpdateRequired && !IsKillSwitchActive && FilteredItems.Count > 0;
 
-    public CloudGalleryViewModel(ICloudCatalogSource catalogSource, INavigationService navigationService)
+    public CloudGalleryViewModel(ICloudCatalogSource catalogSource, INavigationService navigationService, CloudSettingsStore settingsStore)
     {
         _catalogSource = catalogSource;
         _navigationService = navigationService;
+        _settingsStore = settingsStore;
+        _showComingSoon = settingsStore.Load().ShowComingSoon;
     }
 
     private void RaiseLayoutStates()
@@ -321,8 +461,9 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
         {
             foreach (var card in _allCards)
             {
-                card.RefreshDownloadState(_catalogSource);
+                card.RefreshState(_catalogSource);
             }
+            ApplyFilters();
             return;
         }
 
@@ -372,7 +513,7 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
                     _allCards.Clear();
                     IsError = true;
                     StatusTitle = "Could not load catalog";
-                    StatusMessage = result.Message ?? "Check your internet connection and try again.";
+                    StatusMessage = result.Message ?? CloudErrorMessages.GetFriendlyMessage(CloudGalleryErrorKind.Offline);
                     ApplyFilters();
                     break;
 
@@ -387,7 +528,7 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
                             : $"Showing cached catalog ({LastUpdatedText}).";
                     }
 
-                    RebuildCards(result.Manifest);
+                    UpdateCardsInPlace(result.Manifest);
                     break;
             }
         }
@@ -397,7 +538,7 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
             Logger.Warn($"Cloud catalog load error: {ex.Message}");
             IsError = true;
             StatusTitle = "Could not load catalog";
-            StatusMessage = "An unexpected error occurred while loading the cloud gallery.";
+            StatusMessage = CloudErrorMessages.GetFriendlyMessage(CloudErrorMessages.ClassifyException(ex));
         }
         finally
         {
@@ -405,29 +546,44 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
         }
     }
 
-    private void RebuildCards(CloudCatalogManifest? manifest)
+    private void UpdateCardsInPlace(CloudCatalogManifest? manifest)
     {
-        _allCards.Clear();
-        Categories.Clear();
-        Categories.Add("All");
-
         if (manifest == null)
         {
+            _allCards.Clear();
+            Categories.Clear();
+            Categories.Add("All");
             ApplyFilters();
             return;
         }
 
+        var existingById = _allCards.ToDictionary(c => c.Id, StringComparer.Ordinal);
+        var nextCards = new List<CloudGalleryCardViewModel>(manifest.Items.Count);
         var distinctCategories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var item in manifest.Items)
         {
-            var card = new CloudGalleryCardViewModel(item, manifest.ReportUrl, _catalogSource);
-            _allCards.Add(card);
-            if (!string.IsNullOrWhiteSpace(card.Category))
+            if (existingById.TryGetValue(item.Id, out var existing))
             {
-                distinctCategories.Add(card.Category);
+                existing.UpdateFromManifest(item, manifest.ReportUrl, _catalogSource);
+                nextCards.Add(existing);
+            }
+            else
+            {
+                nextCards.Add(new CloudGalleryCardViewModel(item, manifest.ReportUrl, _catalogSource));
+            }
+
+            if (!string.IsNullOrWhiteSpace(item.Category))
+            {
+                distinctCategories.Add(item.Category);
             }
         }
 
+        _allCards.Clear();
+        _allCards.AddRange(nextCards);
+
+        Categories.Clear();
+        Categories.Add("All");
         foreach (var category in distinctCategories.OrderBy(c => c, StringComparer.OrdinalIgnoreCase))
         {
             Categories.Add(category);
@@ -443,7 +599,16 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
 
     public void ApplyFilters()
     {
+        var availableCount = _allCards.Count(c => !c.IsComingSoon);
+        var comingSoonCount = _allCards.Count(c => c.IsComingSoon);
+        SummaryText = _allCards.Count == 0 ? string.Empty : $"{availableCount} available · {comingSoonCount} coming soon";
+
         IEnumerable<CloudGalleryCardViewModel> query = _allCards;
+
+        if (!ShowComingSoon)
+        {
+            query = query.Where(c => !c.IsComingSoon);
+        }
 
         if (!string.IsNullOrWhiteSpace(SelectedCategory) && !string.Equals(SelectedCategory, "All", StringComparison.OrdinalIgnoreCase))
         {
@@ -461,13 +626,21 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
             );
         }
 
-        query = SortIndex == 1 ? query.OrderBy(c => c.Title, StringComparer.OrdinalIgnoreCase) : query.OrderByDescending(c => c.Added);
+        // Available items first, then Coming soon items; within each group sort by Newest or Title.
+        query =
+            SortIndex == 1
+                ? query.OrderBy(c => c.IsComingSoon ? 1 : 0).ThenBy(c => c.Title, StringComparer.OrdinalIgnoreCase)
+                : query.OrderBy(c => c.IsComingSoon ? 1 : 0).ThenByDescending(c => c.Added);
 
+        var nextList = query.ToList();
         FilteredItems.Clear();
-        foreach (var item in query)
+        foreach (var item in nextList)
         {
             FilteredItems.Add(item);
         }
+
+        EmptyStateMessage =
+            (_allCards.Count > 0 && availableCount == 0) ? "New lockscreens are on the way." : "No animated lockscreens match your filter.";
 
         RaiseLayoutStates();
     }
@@ -503,9 +676,66 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
         }
     }
 
+    public async Task ProbeCardAvailabilityAsync(CloudGalleryCardViewModel card)
+    {
+        if (card.IsComingSoon || card.IsDownloaded || card.SelectedVariant == null)
+        {
+            return;
+        }
+
+        if (_activeProbes.TryGetValue(card.Id, out var existingCts))
+        {
+            existingCts.Cancel();
+            existingCts.Dispose();
+        }
+
+        var cts = new CancellationTokenSource();
+        _activeProbes[card.Id] = cts;
+
+        try
+        {
+            var probe = await _catalogSource.ProbeVariantAsync(card.Item, card.SelectedVariant, cts.Token);
+            if (cts.Token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (probe.IsNotFoundOnServer)
+            {
+                card.ErrorMessage = null;
+                card.CanRetry = false;
+                card.InfoMessage = CloudErrorMessages.GetFriendlyMessage(CloudGalleryErrorKind.NotFound);
+                card.RefreshState(_catalogSource);
+                ApplyFilters();
+            }
+            else if (probe.ErrorKind is CloudGalleryErrorKind kind && kind != CloudGalleryErrorKind.Cancelled)
+            {
+                card.InfoMessage = null;
+                card.ErrorMessage = CloudErrorMessages.GetFriendlyMessage(kind);
+                card.CanRetry = true;
+            }
+            else
+            {
+                card.ErrorMessage = null;
+                card.InfoMessage = null;
+                card.CanRetry = false;
+            }
+        }
+        finally
+        {
+            if (_activeProbes.Remove(card.Id, out var removed))
+            {
+                removed.Dispose();
+            }
+        }
+    }
+
+    public bool CanDownload(CloudGalleryCardViewModel card) =>
+        !card.IsComingSoon && !card.IsDownloading && !card.IsDownloaded && card.SelectedVariant != null;
+
     public async Task DownloadVariantAsync(CloudGalleryCardViewModel card)
     {
-        if (card.IsDownloading || card.SelectedVariant == null)
+        if (!CanDownload(card) || card.SelectedVariant == null)
         {
             return;
         }
@@ -515,6 +745,8 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
         _activeDownloads[key] = cts;
 
         card.ErrorMessage = null;
+        card.InfoMessage = null;
+        card.CanRetry = false;
         card.IsDownloading = true;
         card.DownloadProgress = 0;
 
@@ -527,12 +759,22 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            card.ErrorMessage = "Download cancelled.";
+            card.InfoMessage = CloudErrorMessages.GetFriendlyMessage(CloudGalleryErrorKind.Cancelled);
+        }
+        catch (CloudGalleryException ex) when (ex.ErrorKind == CloudGalleryErrorKind.NotFound)
+        {
+            card.ErrorMessage = null;
+            card.CanRetry = false;
+            card.InfoMessage = CloudErrorMessages.GetFriendlyMessage(CloudGalleryErrorKind.NotFound);
+            card.RefreshState(_catalogSource);
+            ApplyFilters();
         }
         catch (Exception ex)
         {
-            Logger.Warn($"Cloud download failed for {card.Id}: {ex.Message}");
-            card.ErrorMessage = ex.Message;
+            var kind = CloudErrorMessages.ClassifyException(ex);
+            Logger.Warn($"Cloud download failed for {card.Id} ({kind}): {ex.Message}");
+            card.ErrorMessage = CloudErrorMessages.GetFriendlyMessage(kind);
+            card.CanRetry = true;
         }
         finally
         {
@@ -566,12 +808,16 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
         }
 
         await _catalogSource.DeleteDownloadAsync(card.Item, card.SelectedVariant);
-        card.RefreshDownloadState(_catalogSource);
+        card.RefreshState(_catalogSource);
+        ApplyFilters();
     }
+
+    public bool CanUseAsLockscreen(CloudGalleryCardViewModel card) =>
+        !card.IsComingSoon && card.IsDownloaded && !string.IsNullOrEmpty(card.DownloadedPath) && File.Exists(card.DownloadedPath);
 
     public void UseAsLockscreen(CloudGalleryCardViewModel card)
     {
-        if (!card.IsDownloaded || string.IsNullOrEmpty(card.DownloadedPath) || !File.Exists(card.DownloadedPath))
+        if (!CanUseAsLockscreen(card))
         {
             return;
         }
@@ -582,6 +828,10 @@ public sealed partial class CloudGalleryViewModel : ObservableObject
     public void CancelPendingWork()
     {
         _loadCts?.Cancel();
+        foreach (var cts in _activeProbes.Values)
+        {
+            cts.Cancel();
+        }
         foreach (var cts in _activeDownloads.Values)
         {
             cts.Cancel();

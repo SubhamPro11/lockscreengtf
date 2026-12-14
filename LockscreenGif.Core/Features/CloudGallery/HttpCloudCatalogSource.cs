@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -13,9 +14,10 @@ namespace LockscreenGif.Core.Features.CloudGallery;
 
 public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
 {
-    public const string DefaultBaseUrl = "https://lockscreen-gtf-web.morbius.workers.dev";
+    public const string DefaultBaseUrl = "https://lockscreengtf.morbius.workers.dev";
     private const int MaxRetries = 3;
     private const int MaxRedirects = 3;
+    private static readonly TimeSpan ProbeCacheTtl = TimeSpan.FromHours(1);
 
     private readonly HttpClient _http;
     private readonly string _cacheRoot;
@@ -23,10 +25,18 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
     private readonly string _thumbsDir;
     private readonly string _manifestCachePath;
     private readonly string _etagPath;
+    private readonly string _probeCachePath;
     private readonly string _allowedHost;
     private readonly long _maxCacheBytes;
     private readonly SemaphoreSlim _cacheLock = new(1, 1);
     private readonly TimeSpan _retryBaseDelay;
+    private readonly Func<DateTimeOffset> _utcNow;
+    private readonly Action<string>? _warningLogger;
+    private readonly HashSet<string> _failedThumbnails = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Task<CloudProbeResult>> _inFlightProbes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTimeOffset> _probeNotFoundCache = new(StringComparer.Ordinal);
+    private string? _probeCacheCatalogSignature;
+    private bool _probeCacheLoaded;
 
     public string BaseUrl { get; }
 
@@ -36,7 +46,10 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
         string? cacheDirectory = null,
         long maxCacheBytes = 500L * 1024 * 1024,
         HttpMessageHandler? handler = null,
-        TimeSpan? retryBaseDelay = null
+        TimeSpan? retryBaseDelay = null,
+        string? allowedHostOverride = null,
+        Func<DateTimeOffset>? utcNow = null,
+        Action<string>? warningLogger = null
     )
     {
         var candidateBase = string.IsNullOrWhiteSpace(baseUrlOverride) ? DefaultBaseUrl : baseUrlOverride.Trim().TrimEnd('/');
@@ -49,9 +62,11 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
         }
 
         BaseUrl = baseUri.GetLeftPart(UriPartial.Authority);
-        _allowedHost = baseUri.Host;
+        _allowedHost = string.IsNullOrWhiteSpace(allowedHostOverride) ? baseUri.Host : allowedHostOverride.Trim();
         _maxCacheBytes = maxCacheBytes > 0 ? maxCacheBytes : 500L * 1024 * 1024;
         _retryBaseDelay = retryBaseDelay ?? TimeSpan.FromMilliseconds(300);
+        _utcNow = utcNow ?? (() => DateTimeOffset.UtcNow);
+        _warningLogger = warningLogger;
 
         _cacheRoot =
             cacheDirectory
@@ -60,6 +75,7 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
         _thumbsDir = Path.Combine(_cacheRoot, "thumbs");
         _manifestCachePath = Path.Combine(_cacheRoot, "catalog.json");
         _etagPath = Path.Combine(_cacheRoot, "etag.txt");
+        _probeCachePath = Path.Combine(_cacheRoot, "probe-cache.json");
 
         var effectiveHandler = handler ?? new HttpClientHandler { AllowAutoRedirect = false };
         _http = new HttpClient(effectiveHandler, disposeHandler: handler == null) { Timeout = TimeSpan.FromSeconds(30) };
@@ -75,6 +91,11 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
 
     public async Task<CloudCatalogLoadResult> GetCatalogAsync(bool forceRefresh = false, CancellationToken cancellationToken = default)
     {
+        if (forceRefresh)
+        {
+            await ClearProbeCacheAsync().ConfigureAwait(false);
+        }
+
         var catalogUri = new Uri($"{BaseUrl}/catalog.json", UriKind.Absolute);
         string? etag =
             (!forceRefresh && File.Exists(_etagPath))
@@ -83,14 +104,21 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
 
         try
         {
-            using var response = await SendWithRetryAndHostGuardAsync(catalogUri, etag, rangeStart: null, cancellationToken)
+            using var response = await SendWithRetryAndHostGuardAsync(
+                    catalogUri,
+                    etag,
+                    rangeStart: null,
+                    cancellationToken: cancellationToken
+                )
                 .ConfigureAwait(false);
 
             if (response.StatusCode == HttpStatusCode.NotModified && File.Exists(_manifestCachePath))
             {
                 var cachedJson = await File.ReadAllTextAsync(_manifestCachePath, cancellationToken).ConfigureAwait(false);
                 var cachedTime = File.GetLastWriteTimeUtc(_manifestCachePath);
-                return ParseManifestResult(cachedJson, CloudCatalogLoadStatus.Success, cachedTime);
+                var notModifiedResult = ParseManifestResult(cachedJson, CloudCatalogLoadStatus.Success, cachedTime);
+                await SyncProbeCacheCatalogSignatureAsync(BuildCatalogSignature(etag, notModifiedResult.Manifest)).ConfigureAwait(false);
+                return notModifiedResult;
             }
 
             response.EnsureSuccessStatusCode();
@@ -103,7 +131,10 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
             var jsonBytes = await ReadBoundedBytesAsync(response.Content, CloudCatalogValidator.MaxManifestBytes, cancellationToken)
                 .ConfigureAwait(false);
             var json = System.Text.Encoding.UTF8.GetString(jsonBytes);
-            var parsed = ParseManifestResult(json, CloudCatalogLoadStatus.Success, DateTimeOffset.UtcNow);
+            var parsed = ParseManifestResult(json, CloudCatalogLoadStatus.Success, _utcNow());
+
+            var newEtag = response.Headers.ETag?.ToString();
+            await SyncProbeCacheCatalogSignatureAsync(BuildCatalogSignature(newEtag, parsed.Manifest)).ConfigureAwait(false);
 
             if (parsed.Status == CloudCatalogLoadStatus.Success || parsed.Status == CloudCatalogLoadStatus.DisabledByKillSwitch)
             {
@@ -115,9 +146,9 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
                     await File.WriteAllBytesAsync(tmp, jsonBytes, cancellationToken).ConfigureAwait(false);
                     File.Move(tmp, _manifestCachePath, overwrite: true);
 
-                    if (response.Headers.ETag != null)
+                    if (newEtag != null)
                     {
-                        await File.WriteAllTextAsync(_etagPath, response.Headers.ETag.ToString(), cancellationToken).ConfigureAwait(false);
+                        await File.WriteAllTextAsync(_etagPath, newEtag, cancellationToken).ConfigureAwait(false);
                     }
                 }
                 finally
@@ -128,7 +159,7 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
 
             return parsed;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -149,14 +180,8 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
                 catch { }
             }
 
-            return new CloudCatalogLoadResult(
-                CloudCatalogLoadStatus.Error,
-                null,
-                null,
-                ex is InvalidDataException or JsonException
-                    ? "The cloud catalog data was invalid or exceeded size limits."
-                    : "Could not reach the cloud catalog. Check your internet connection and try again."
-            );
+            var errorKind = CloudErrorMessages.ClassifyException(ex);
+            return new CloudCatalogLoadResult(CloudCatalogLoadStatus.Error, null, null, CloudErrorMessages.GetFriendlyMessage(errorKind));
         }
     }
 
@@ -194,8 +219,24 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
         {
             if (!CloudCatalogValidator.IsValidItemId(item.Id))
             {
+                LogWarning($"Cloud catalog: skipped item with invalid id '{item.Id}'.");
                 continue;
             }
+
+            var status = CloudCatalogAvailability.NormalizeStatus(item.Status);
+            if (status == "hidden")
+            {
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(item.Title))
+            {
+                LogWarning($"Cloud catalog: dropped item '{item.Id}' because title is missing.");
+                continue;
+            }
+
+            item.Status = status;
+            item.ComingSoonNote = CloudCatalogAvailability.SanitizeComingSoonNote(item.ComingSoonNote);
 
             if (
                 item.Thumbnail != null
@@ -208,20 +249,59 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
                 item.Thumbnail = null;
             }
 
-            item.Variants = item
-                .Variants.Where(v =>
-                    CloudCatalogValidator.IsAllowedMediaFormat(v.Format, out _)
-                    && CloudCatalogValidator.TryValidateUrl(v.Url, _allowedHost, out _)
-                    && CloudCatalogValidator.IsValidSha256(v.Sha256)
-                    && v.SizeBytes > 0
-                    && v.SizeBytes <= CloudCatalogValidator.MaxDownloadBytes
-                )
-                .ToList();
-
-            if (item.Variants.Count > 0)
+            var declaredVariants = item.Variants ?? [];
+            var validVariants = new List<CloudVariant>(declaredVariants.Count);
+            var rejectionReasons = new List<string>();
+            foreach (var v in declaredVariants)
             {
-                validItems.Add(item);
+                if (!CloudCatalogValidator.IsAllowedMediaFormat(v.Format, out _))
+                {
+                    rejectionReasons.Add($"unsupported format '{v.Format}'");
+                    continue;
+                }
+                if (!CloudCatalogValidator.TryValidateUrl(v.Url, _allowedHost, out _))
+                {
+                    rejectionReasons.Add($"disallowed or non-HTTPS URL '{v.Url}'");
+                    continue;
+                }
+                if (!CloudCatalogValidator.IsValidSha256(v.Sha256))
+                {
+                    rejectionReasons.Add("invalid sha256");
+                    continue;
+                }
+                if (v.SizeBytes <= 0 || v.SizeBytes > CloudCatalogValidator.MaxDownloadBytes)
+                {
+                    rejectionReasons.Add($"size {v.SizeBytes} out of allowed range");
+                    continue;
+                }
+
+                validVariants.Add(v);
             }
+
+            if (declaredVariants.Count > 0 && validVariants.Count == 0)
+            {
+                LogWarning(
+                    $"Cloud catalog: hid item '{item.Id}' because all {declaredVariants.Count} declared variant(s) failed validation ({string.Join("; ", rejectionReasons)})."
+                );
+                continue;
+            }
+
+            item.Variants = validVariants;
+
+            if (status == "available")
+            {
+                if (declaredVariants.Count == 0)
+                {
+                    LogWarning($"Cloud catalog: item '{item.Id}' has status 'available' with no variants; treating as Coming soon.");
+                }
+                else if (string.IsNullOrWhiteSpace(item.Author) || string.IsNullOrWhiteSpace(item.License))
+                {
+                    LogWarning($"Cloud catalog: hid available item '{item.Id}' because author or license is missing.");
+                    continue;
+                }
+            }
+
+            validItems.Add(item);
         }
 
         manifest.Items = validItems;
@@ -244,6 +324,15 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
             return null;
         }
 
+        var thumbKey = $"{item.Id}:{item.Thumbnail.Sha256}";
+        lock (_failedThumbnails)
+        {
+            if (_failedThumbnails.Contains(thumbKey))
+            {
+                return null;
+            }
+        }
+
         var ext = Path.GetExtension(uri.AbsolutePath).TrimStart('.').ToLowerInvariant();
         if (ext is not ("webp" or "jpg" or "jpeg" or "png" or "gif"))
         {
@@ -264,7 +353,12 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
 
         try
         {
-            using var response = await SendWithRetryAndHostGuardAsync(uri, etag: null, rangeStart: null, cancellationToken)
+            using var response = await SendWithRetryAndHostGuardAsync(
+                    uri,
+                    etag: null,
+                    rangeStart: null,
+                    cancellationToken: cancellationToken
+                )
                 .ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
 
@@ -297,6 +391,10 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
         catch
         {
             TryDelete(partPath);
+            lock (_failedThumbnails)
+            {
+                _failedThumbnails.Add(thumbKey);
+            }
             return null;
         }
     }
@@ -323,25 +421,38 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
         CancellationToken cancellationToken = default
     )
     {
+        var availability = CloudCatalogAvailability.Evaluate(
+            item,
+            _utcNow(),
+            isNotFoundOnServer: IsMarkedNotFoundOnServer(item.Id, variant)
+        );
+        if (!availability.IsAvailable)
+        {
+            throw new CloudGalleryException(
+                CloudGalleryErrorKind.NotFound,
+                CloudErrorMessages.GetFriendlyMessage(CloudGalleryErrorKind.NotFound)
+            );
+        }
+
         if (!CloudCatalogValidator.IsValidItemId(item.Id))
         {
-            throw new InvalidDataException("Invalid catalog item identifier.");
+            throw new CloudGalleryException(CloudGalleryErrorKind.Damaged, "Invalid catalog item identifier.");
         }
         if (!CloudCatalogValidator.IsAllowedMediaFormat(variant.Format, out var ext))
         {
-            throw new InvalidDataException("Unsupported media format.");
+            throw new CloudGalleryException(CloudGalleryErrorKind.Damaged, "Unsupported media format.");
         }
         if (!CloudCatalogValidator.IsValidSha256(variant.Sha256))
         {
-            throw new InvalidDataException("Invalid SHA-256 digest in catalog.");
+            throw new CloudGalleryException(CloudGalleryErrorKind.Damaged, "Invalid SHA-256 digest in catalog.");
         }
         if (variant.SizeBytes <= 0 || variant.SizeBytes > CloudCatalogValidator.MaxDownloadBytes)
         {
-            throw new InvalidDataException("Declared file size is outside allowed bounds (1 B – 150 MB).");
+            throw new CloudGalleryException(CloudGalleryErrorKind.Damaged, "Declared file size is outside allowed bounds (1 B – 150 MB).");
         }
         if (!CloudCatalogValidator.TryValidateUrl(variant.Url, _allowedHost, out var uri) || uri == null)
         {
-            throw new InvalidDataException("Download URL must use HTTPS on the configured host.");
+            throw new CloudGalleryException(CloudGalleryErrorKind.Forbidden, "Download URL must use HTTPS on the configured host.");
         }
 
         var sanitizedName = CloudCatalogValidator.BuildSanitizedFileName(item.Id, variant.Sha256, ext);
@@ -379,10 +490,27 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
                     uri,
                     etag: null,
                     rangeStart: existingBytes > 0 ? existingBytes : null,
-                    cancellationToken
+                    cancellationToken: cancellationToken
                 )
                 .ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+            {
+                await MarkNotFoundOnServerAsync(item.Id, variant).ConfigureAwait(false);
+                throw new CloudGalleryException(
+                    CloudGalleryErrorKind.NotFound,
+                    CloudErrorMessages.GetFriendlyMessage(CloudGalleryErrorKind.NotFound),
+                    statusCode: response.StatusCode
+                );
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                var statusKind = CloudErrorMessages.ClassifyStatusCode(response.StatusCode);
+                throw new CloudGalleryException(
+                    statusKind,
+                    CloudErrorMessages.GetFriendlyMessage(statusKind),
+                    statusCode: response.StatusCode
+                );
+            }
 
             var isResume = existingBytes > 0 && response.StatusCode == HttpStatusCode.PartialContent;
             if (!isResume)
@@ -431,18 +559,27 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
             var actualLength = new FileInfo(partPath).Length;
             if (actualLength != variant.SizeBytes)
             {
-                throw new InvalidDataException($"Downloaded file size mismatch (expected {variant.SizeBytes} bytes, got {actualLength}).");
+                throw new CloudGalleryException(
+                    CloudGalleryErrorKind.Damaged,
+                    CloudErrorMessages.GetFriendlyMessage(CloudGalleryErrorKind.Damaged)
+                );
             }
 
             var actualSha256 = CloudCatalogValidator.ComputeSha256Hex(partPath);
             if (!string.Equals(actualSha256, variant.Sha256, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("Downloaded file checksum verification failed.");
+                throw new CloudGalleryException(
+                    CloudGalleryErrorKind.Damaged,
+                    CloudErrorMessages.GetFriendlyMessage(CloudGalleryErrorKind.Damaged)
+                );
             }
 
             if (!CloudCatalogValidator.HasValidMediaSignature(partPath, ext))
             {
-                throw new InvalidDataException("Downloaded file header does not match the declared media format.");
+                throw new CloudGalleryException(
+                    CloudGalleryErrorKind.Damaged,
+                    CloudErrorMessages.GetFriendlyMessage(CloudGalleryErrorKind.Damaged)
+                );
             }
 
             await _cacheLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -461,12 +598,177 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
             progress?.Report(1.0);
             return finalPath;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (CloudGalleryException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            var kind = CloudErrorMessages.ClassifyException(ex);
+            throw new CloudGalleryException(kind, CloudErrorMessages.GetFriendlyMessage(kind), ex);
+        }
         finally
         {
             if (!success)
             {
                 TryDelete(partPath);
             }
+        }
+    }
+
+    public bool IsMarkedNotFoundOnServer(string itemId, CloudVariant? variant = null)
+    {
+        EnsureProbeCacheLoaded();
+        var key = BuildProbeKey(itemId, variant);
+        var now = _utcNow();
+        lock (_probeNotFoundCache)
+        {
+            if (_probeNotFoundCache.TryGetValue(key, out var expiresAt))
+            {
+                if (expiresAt > now)
+                {
+                    return true;
+                }
+                _probeNotFoundCache.Remove(key);
+            }
+
+            return false;
+        }
+    }
+
+    public async Task ClearProbeCacheAsync()
+    {
+        await _cacheLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            lock (_probeNotFoundCache)
+            {
+                _probeNotFoundCache.Clear();
+            }
+            _probeCacheLoaded = true;
+            TryDelete(_probeCachePath);
+        }
+        finally
+        {
+            _cacheLock.Release();
+        }
+    }
+
+    public Task<CloudProbeResult> ProbeVariantAsync(
+        CloudCatalogItem item,
+        CloudVariant variant,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (GetCachedDownloadPath(item, variant) != null)
+        {
+            return Task.FromResult(new CloudProbeResult(IsAvailable: true, IsNotFoundOnServer: false));
+        }
+
+        var localAvailability = CloudCatalogAvailability.Evaluate(item, _utcNow());
+        if (!localAvailability.IsAvailable)
+        {
+            return Task.FromResult(new CloudProbeResult(IsAvailable: false, IsNotFoundOnServer: false));
+        }
+
+        if (IsMarkedNotFoundOnServer(item.Id, variant))
+        {
+            return Task.FromResult(new CloudProbeResult(IsAvailable: false, IsNotFoundOnServer: true, CloudGalleryErrorKind.NotFound));
+        }
+
+        if (!CloudCatalogValidator.TryValidateUrl(variant.Url, _allowedHost, out var uri) || uri == null)
+        {
+            return Task.FromResult(new CloudProbeResult(IsAvailable: false, IsNotFoundOnServer: false, CloudGalleryErrorKind.Forbidden));
+        }
+
+        // At most one in-flight probe per item.
+        Task<CloudProbeResult> inFlightTask;
+        TaskCompletionSource<CloudProbeResult> tcs;
+        lock (_inFlightProbes)
+        {
+            if (_inFlightProbes.TryGetValue(item.Id, out var existing))
+            {
+                return existing;
+            }
+
+            tcs = new TaskCompletionSource<CloudProbeResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            inFlightTask = tcs.Task;
+            _inFlightProbes[item.Id] = inFlightTask;
+        }
+
+        _ = RunProbeAsync(tcs, item, variant, uri, cancellationToken);
+        return inFlightTask;
+    }
+
+    private async Task RunProbeAsync(
+        TaskCompletionSource<CloudProbeResult> tcs,
+        CloudCatalogItem item,
+        CloudVariant variant,
+        Uri uri,
+        CancellationToken cancellationToken
+    )
+    {
+        CloudProbeResult result;
+        try
+        {
+            result = await ProbeInternalAsync(item, variant, uri, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_inFlightProbes)
+            {
+                _inFlightProbes.Remove(item.Id);
+            }
+        }
+        tcs.TrySetResult(result);
+    }
+
+    private async Task<CloudProbeResult> ProbeInternalAsync(
+        CloudCatalogItem item,
+        CloudVariant variant,
+        Uri uri,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            using var response = await SendWithManualRedirectsAsync(
+                    uri,
+                    etag: null,
+                    rangeStart: 0,
+                    rangeEnd: 0,
+                    cancellationToken: cancellationToken
+                )
+                .ConfigureAwait(false);
+
+            if (response.StatusCode is HttpStatusCode.PartialContent or HttpStatusCode.OK)
+            {
+                return new CloudProbeResult(IsAvailable: true, IsNotFoundOnServer: false);
+            }
+
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.Gone)
+            {
+                await MarkNotFoundOnServerAsync(item.Id, variant).ConfigureAwait(false);
+                return new CloudProbeResult(IsAvailable: false, IsNotFoundOnServer: true, CloudGalleryErrorKind.NotFound);
+            }
+
+            return new CloudProbeResult(
+                IsAvailable: false,
+                IsNotFoundOnServer: false,
+                CloudErrorMessages.ClassifyStatusCode(response.StatusCode)
+            );
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new CloudProbeResult(IsAvailable: false, IsNotFoundOnServer: false, CloudGalleryErrorKind.Cancelled);
+        }
+        catch (Exception ex)
+        {
+            return new CloudProbeResult(IsAvailable: false, IsNotFoundOnServer: false, CloudErrorMessages.ClassifyException(ex));
         }
     }
 
@@ -565,7 +867,8 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
         Uri uri,
         string? etag,
         long? rangeStart,
-        CancellationToken cancellationToken
+        long? rangeEnd = null,
+        CancellationToken cancellationToken = default
     )
     {
         Exception? lastException = null;
@@ -580,7 +883,7 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
 
             try
             {
-                var response = await SendWithManualRedirectsAsync(uri, etag, rangeStart, cancellationToken).ConfigureAwait(false);
+                var response = await SendWithManualRedirectsAsync(uri, etag, rangeStart, rangeEnd, cancellationToken).ConfigureAwait(false);
                 if ((int)response.StatusCode >= 500 && attempt + 1 < MaxRetries)
                 {
                     response.Dispose();
@@ -614,6 +917,7 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
         Uri currentUri,
         string? etag,
         long? rangeStart,
+        long? rangeEnd,
         CancellationToken cancellationToken
     )
     {
@@ -629,7 +933,11 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
             {
                 request.Headers.TryAddWithoutValidation("If-None-Match", etag);
             }
-            if (rangeStart is > 0)
+            if (rangeStart.HasValue && rangeEnd.HasValue)
+            {
+                request.Headers.Range = new RangeHeaderValue(rangeStart.Value, rangeEnd.Value);
+            }
+            else if (rangeStart is > 0)
             {
                 request.Headers.Range = new RangeHeaderValue(rangeStart, null);
             }
@@ -702,6 +1010,118 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
             return false;
         }
     }
+
+    private static string BuildProbeKey(string itemId, CloudVariant? variant) =>
+        variant == null || string.IsNullOrWhiteSpace(variant.Sha256) ? itemId : $"{itemId}:{variant.Sha256}";
+
+    private static string BuildCatalogSignature(string? etag, CloudCatalogManifest? manifest) =>
+        $"{etag ?? string.Empty}|{manifest?.GeneratedAt.ToUnixTimeSeconds() ?? 0}|{manifest?.SchemaVersion ?? 0}";
+
+    private void EnsureProbeCacheLoaded()
+    {
+        lock (_probeNotFoundCache)
+        {
+            if (_probeCacheLoaded)
+            {
+                return;
+            }
+            _probeCacheLoaded = true;
+
+            try
+            {
+                if (!File.Exists(_probeCachePath))
+                {
+                    return;
+                }
+
+                var json = File.ReadAllText(_probeCachePath);
+                var data = JsonSerializer.Deserialize<ProbeCacheFile>(json);
+                if (data == null)
+                {
+                    return;
+                }
+
+                _probeCacheCatalogSignature = data.CatalogSignature;
+                var now = _utcNow();
+                foreach (var kv in data.NotFoundEntries)
+                {
+                    if (kv.Value > now)
+                    {
+                        _probeNotFoundCache[kv.Key] = kv.Value;
+                    }
+                }
+            }
+            catch
+            {
+                _probeNotFoundCache.Clear();
+            }
+        }
+    }
+
+    private async Task MarkNotFoundOnServerAsync(string itemId, CloudVariant variant)
+    {
+        EnsureProbeCacheLoaded();
+        var key = BuildProbeKey(itemId, variant);
+        var expires = _utcNow() + ProbeCacheTtl;
+        lock (_probeNotFoundCache)
+        {
+            _probeNotFoundCache[key] = expires;
+        }
+
+        await SaveProbeCacheAsync().ConfigureAwait(false);
+    }
+
+    private async Task SyncProbeCacheCatalogSignatureAsync(string signature)
+    {
+        EnsureProbeCacheLoaded();
+        bool changed;
+        lock (_probeNotFoundCache)
+        {
+            changed =
+                !string.IsNullOrEmpty(_probeCacheCatalogSignature)
+                && !string.Equals(_probeCacheCatalogSignature, signature, StringComparison.Ordinal);
+            _probeCacheCatalogSignature = signature;
+            if (changed)
+            {
+                _probeNotFoundCache.Clear();
+            }
+        }
+
+        if (changed)
+        {
+            await SaveProbeCacheAsync().ConfigureAwait(false);
+        }
+    }
+
+    private async Task SaveProbeCacheAsync()
+    {
+        await _cacheLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            ProbeCacheFile payload;
+            var now = _utcNow();
+            lock (_probeNotFoundCache)
+            {
+                var live = _probeNotFoundCache.Where(kv => kv.Value > now).ToDictionary(kv => kv.Key, kv => kv.Value);
+                payload = new ProbeCacheFile(_probeCacheCatalogSignature, live);
+            }
+
+            Directory.CreateDirectory(_cacheRoot);
+            var tmp = _probeCachePath + ".tmp";
+            var json = JsonSerializer.Serialize(payload);
+            await File.WriteAllTextAsync(tmp, json).ConfigureAwait(false);
+            File.Move(tmp, _probeCachePath, overwrite: true);
+        }
+        catch { }
+        finally
+        {
+            _cacheLock.Release();
+        }
+    }
+
+    private void LogWarning(string message) => _warningLogger?.Invoke(message);
+
+    private sealed record ProbeCacheFile(string? CatalogSignature, Dictionary<string, DateTimeOffset> NotFoundEntries);
 
     public void Dispose()
     {
