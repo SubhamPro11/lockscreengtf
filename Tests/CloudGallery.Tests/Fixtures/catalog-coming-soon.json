@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-14T00:00:00Z",
+  "featureEnabled": true,
+  "items": [
+    {
+      "id": "ocean-waves",
+      "title": "Ocean Waves",
+      "author": "Creator A",
+      "license": "CC0-1.0",
+      "category": "Nature",
+      "added": "2026-12-13T00:00:00Z",
+      "variants": [
+        {
+          "label": "1080p",
+          "width": 1920,
+          "height": 1080,
+          "format": "gif",
+          "sizeBytes": 64,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "url": "https://cdn.example.test/files/ocean-waves.gif"
+        }
+      ]
+    },
+    {
+      "id": "neon-city-soon",
+      "title": "Neon City",
+      "category": "Urban",
+      "status": "coming_soon",
+      "comingSoonNote": "Rendering final 60fps loop",
+      "added": "2026-12-14T00:00:00Z"
+    },
+    {
+      "id": "winter-snow-future",
+      "title": "Winter Snow",
+      "author": "Creator B",
+      "license": "CC-BY-4.0",
+      "category": "Nature",
+      "status": "available",
+      "availableFrom": "2099-01-01T00:00:00Z",
+      "added": "2026-12-14T00:00:00Z",
+      "variants": [
+        {
+          "label": "1080p",
+          "width": 1920,
+          "height": 1080,
+          "format": "mp4",
+          "sizeBytes": 64,
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "url": "https://cdn.example.test/files/winter-snow.mp4"
+        }
+      ]
+    },
+    {
+      "id": "no-variants-item",
+      "title": "Empty Variants",
+      "category": "Abstract",
+      "status": "available"
+    },
+    {
+      "id": "invalid-variants-item",
+      "title": "Broken Variants",
+      "author": "Creator C",
+      "license": "CC0-1.0",
+      "category": "Abstract",
+      "status": "available",
+      "variants": [
+        {
+          "label": "Bad",
+          "width": 1920,
+          "height": 1080,
+          "format": "exe",
+          "sizeBytes": 64,
+          "sha256": "not-a-sha",
+          "url": "http://evil.test/bad.exe"
+        }
+      ]
+    },
+    {
+      "id": "secret-hidden",
+      "title": "Hidden Item",
+      "author": "Creator D",
+      "license": "CC0-1.0",
+      "category": "Abstract",
+      "status": "hidden",
+      "variants": [
+        {
+          "label": "1080p",
+          "width": 1920,
+          "height": 1080,
+          "format": "gif",
+          "sizeBytes": 64,
+          "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "url": "https://cdn.example.test/files/secret-hidden.gif"
+        }
+      ]
+    }
+  ]
+}
