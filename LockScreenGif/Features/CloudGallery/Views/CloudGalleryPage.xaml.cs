@@ -4,6 +4,7 @@ using LockscreenGif.Core.Features.CloudGallery;
 using LockscreenGif.Features.CloudGallery.ViewModels;
 using LockscreenGif.Helpers;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Data;
 using Windows.System;
@@ -108,6 +109,11 @@ public sealed partial class CloudGalleryPage : Page
         };
         panel.Children.Add(metaText);
 
+        var comingSoonNoteText = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        var availableFromText = new TextBlock { FontSize = 12, Visibility = Visibility.Collapsed };
+        panel.Children.Add(comingSoonNoteText);
+        panel.Children.Add(availableFromText);
+
         // License row (linked if LicenseUrl is valid HTTPS)
         if (
             !string.IsNullOrWhiteSpace(card.LicenseUrl)
@@ -144,14 +150,14 @@ public sealed partial class CloudGalleryPage : Page
             if (variantPicker.SelectedItem is CloudVariant selected)
             {
                 card.SelectedVariant = selected;
-                card.RefreshDownloadState(App.GetService<ICloudCatalogSource>());
+                card.RefreshState(App.GetService<ICloudCatalogSource>());
                 variantSummaryText.Text = card.SelectedVariantSummary;
             }
         };
         panel.Children.Add(variantPicker);
         panel.Children.Add(variantSummaryText);
 
-        // Progress bar & error
+        // Progress bar & status bars
         var progressBar = new ProgressBar
         {
             Minimum = 0,
@@ -170,15 +176,26 @@ public sealed partial class CloudGalleryPage : Page
             new Binding { Source = card, Path = new PropertyPath(nameof(CloudGalleryCardViewModel.DownloadProgressText)) }
         );
 
+        var infoBar = new InfoBar
+        {
+            Severity = InfoBarSeverity.Informational,
+            IsClosable = false,
+            IsOpen = false,
+        };
+
+        var retryBtn = new Button { Content = "Retry" };
+        retryBtn.Click += async (_, _) => await ViewModel.DownloadVariantAsync(card);
         var errorBar = new InfoBar
         {
             Severity = InfoBarSeverity.Error,
             IsClosable = false,
             IsOpen = false,
+            ActionButton = retryBtn,
         };
 
         panel.Children.Add(progressBar);
         panel.Children.Add(progressLabel);
+        panel.Children.Add(infoBar);
         panel.Children.Add(errorBar);
 
         // Action buttons
@@ -190,18 +207,50 @@ public sealed partial class CloudGalleryPage : Page
 
         void SyncButtons()
         {
-            downloadBtn.Visibility = (!card.IsDownloaded && !card.IsDownloading) ? Visibility.Visible : Visibility.Collapsed;
+            var hasVariants = card.Variants.Count > 0;
+            variantPicker.Visibility = hasVariants ? Visibility.Visible : Visibility.Collapsed;
+            variantSummaryText.Visibility = hasVariants ? Visibility.Visible : Visibility.Collapsed;
+
+            comingSoonNoteText.Text = card.ComingSoonNote ?? string.Empty;
+            comingSoonNoteText.Visibility = card.IsComingSoon && card.HasComingSoonNote ? Visibility.Visible : Visibility.Collapsed;
+
+            availableFromText.Text = card.AvailableFromText;
+            availableFromText.Visibility = card.IsComingSoon && card.HasAvailableFromText ? Visibility.Visible : Visibility.Collapsed;
+
+            if (card.IsComingSoon)
+            {
+                downloadBtn.Content = "Coming soon";
+                downloadBtn.IsEnabled = false;
+                downloadBtn.Visibility = Visibility.Visible;
+                AutomationProperties.SetHelpText(downloadBtn, "This lockscreen isn't available yet.");
+                ToolTipService.SetToolTip(downloadBtn, "This lockscreen isn't available yet.");
+            }
+            else
+            {
+                downloadBtn.Content = "Download";
+                downloadBtn.IsEnabled = ViewModel.CanDownload(card);
+                downloadBtn.Visibility = (!card.IsDownloaded && !card.IsDownloading) ? Visibility.Visible : Visibility.Collapsed;
+                AutomationProperties.SetHelpText(downloadBtn, string.Empty);
+                ToolTipService.SetToolTip(downloadBtn, null);
+            }
+
             cancelBtn.Visibility = card.IsDownloading ? Visibility.Visible : Visibility.Collapsed;
             progressBar.Visibility = card.IsDownloading ? Visibility.Visible : Visibility.Collapsed;
             progressLabel.Visibility = card.IsDownloading ? Visibility.Visible : Visibility.Collapsed;
-            useBtn.Visibility = card.IsDownloaded ? Visibility.Visible : Visibility.Collapsed;
+            useBtn.Visibility = (!card.IsComingSoon && card.IsDownloaded) ? Visibility.Visible : Visibility.Collapsed;
             deleteBtn.Visibility = (card.IsDownloaded && !card.IsDownloading) ? Visibility.Visible : Visibility.Collapsed;
-            variantPicker.IsEnabled = !card.IsDownloading;
+            variantPicker.IsEnabled = !card.IsDownloading && !card.IsComingSoon;
+
+            infoBar.IsOpen = !string.IsNullOrWhiteSpace(card.InfoMessage);
+            infoBar.Message = card.InfoMessage ?? string.Empty;
+
             errorBar.IsOpen = !string.IsNullOrWhiteSpace(card.ErrorMessage);
             errorBar.Message = card.ErrorMessage ?? string.Empty;
+            retryBtn.Visibility = card.CanRetry ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        card.PropertyChanged += (_, _) => DispatcherQueue.TryEnqueue(SyncButtons);
+        void OnCardChanged(object? s2, System.ComponentModel.PropertyChangedEventArgs e2) => DispatcherQueue.TryEnqueue(SyncButtons);
+        card.PropertyChanged += OnCardChanged;
         SyncButtons();
 
         downloadBtn.Click += async (_, _) => await ViewModel.DownloadVariantAsync(card);
@@ -228,6 +277,14 @@ public sealed partial class CloudGalleryPage : Page
         }
 
         dialog.Content = panel;
-        await dialog.ShowAsync();
+        dialog.Opened += async (_, _) => await ViewModel.ProbeCardAvailabilityAsync(card);
+        try
+        {
+            await dialog.ShowAsync();
+        }
+        finally
+        {
+            card.PropertyChanged -= OnCardChanged;
+        }
     }
 }

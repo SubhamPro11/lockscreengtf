@@ -86,6 +86,23 @@ To test against another HTTPS host without rebuilding the app, edit `%LocalAppDa
 }
 ```
 
+## 6. Announcing a lockscreen before it is ready
+
+You can list an upcoming lockscreen in the gallery before its video file is uploaded by omitting `variants` in `item.json` (or setting `"status": "coming_soon"`):
+
+```json
+{
+  "id": "neon-city-soon",
+  "title": "Neon City",
+  "category": "Urban",
+  "availableFrom": "2027-01-15T00:00:00Z",
+  "comingSoonNote": "Rendering final 60fps loop"
+}
+```
+
+- `tools/build-catalog.ps1` automatically emits `"status": "coming_soon"` when `variants` is omitted (only `id`, `title`, and `category` are required).
+- Once you upload the video file(s), add `author`, `license`, and `variants` to `item.json`, remove `"status": "coming_soon"` (or set `"status": "available"`), re-run `tools/build-catalog.ps1 -Verify`, and upload the updated `catalog.json`. Users who click **Refresh** see the card flip to **Available** in place.
+
 ## 5. Emergency Kill Switch & Schema Rollouts
 
 - Set `"featureEnabled": false` in `catalog.json` to disable the Cloud Gallery immediately in all clients.
