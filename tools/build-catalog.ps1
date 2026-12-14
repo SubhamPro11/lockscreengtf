@@ -3,7 +3,7 @@
     Builds a LockscreenGif Cloud Gallery catalog.json (Schema v1) from a directory of media items.
     Compatible with both Windows PowerShell 5.1 and PowerShell 7+.
 .EXAMPLE
-    pwsh -File ./tools/build-catalog.ps1 -SourceDir ./catalog-source -BaseUrl https://lockscreen-gtf-web.morbius.workers.dev -OutputPath ./catalog-dist/catalog.json
+    pwsh -File ./tools/build-catalog.ps1 -SourceDir ./catalog-source -BaseUrl https://lockscreengtf.morbius.workers.dev -OutputPath ./catalog-dist/catalog.json
 #>
 [CmdletBinding()]
 param(

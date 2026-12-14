@@ -14,7 +14,7 @@ namespace LockscreenGif.Core.Features.CloudGallery;
 
 public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
 {
-    public const string DefaultBaseUrl = "https://lockscreen-gtf-web.morbius.workers.dev";
+    public const string DefaultBaseUrl = "https://lockscreengtf.morbius.workers.dev";
     private const int MaxRetries = 3;
     private const int MaxRedirects = 3;
     private static readonly TimeSpan ProbeCacheTtl = TimeSpan.FromHours(1);

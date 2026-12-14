@@ -1,6 +1,6 @@
 # Cloud Gallery Hosting & Setup
 
-LockscreenGif's Cloud Gallery fetches `catalog.json` and media assets over HTTPS from a single configured host (default: `https://lockscreen-gtf-web.morbius.workers.dev`).
+LockscreenGif's Cloud Gallery fetches `catalog.json` and media assets over HTTPS from a single configured host (default: `https://lockscreengtf.morbius.workers.dev`).
 
 ## 1. Source Folder Layout
 
@@ -46,7 +46,7 @@ Run `tools/build-catalog.ps1` to validate IDs, sizes (`<= 150 MB`), formats (`gi
 ```powershell
 pwsh -NoProfile -File ./tools/build-catalog.ps1 `
   -SourceDir ./catalog-source `
-  -BaseUrl https://lockscreen-gtf-web.morbius.workers.dev `
+  -BaseUrl https://lockscreengtf.morbius.workers.dev `
   -OutputPath ./catalog-dist/catalog.json
 ```
 
