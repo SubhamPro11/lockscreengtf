@@ -3,8 +3,7 @@ main = "index.js"
 compatibility_date = "2026-01-01"
 
 [vars]
-# Replace with your private Backblaze B2 bucket name before deploying:
-B2_BUCKET_NAME = "your-b2-bucket-name"
+B2_BUCKET_NAME = "lockscreengtf"
 
 # Set these as encrypted Worker secrets (NEVER put them in this file):
 #   npx wrangler secret put B2_KEY_ID
