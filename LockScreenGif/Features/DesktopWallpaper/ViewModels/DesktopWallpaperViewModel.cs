@@ -291,6 +291,8 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
                     3 => WallpaperFitMode.Center,
                     _ => WallpaperFitMode.Fill,
                 };
+                _libraryService.Settings.SavedFitMode = mode;
+                _ = _libraryService.SaveSettingsAsync();
                 RunBackgroundTask(() => _engineService.SetFitModeAsync(mode), "Update wallpaper fit mode");
             }
         }
@@ -305,6 +307,8 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _volume, value))
             {
                 OnPropertyChanged(nameof(VolumeText));
+                _libraryService.Settings.SavedVolume = Math.Clamp(value / 100.0, 0.0, 1.0);
+                _ = _libraryService.SaveSettingsAsync();
                 RunBackgroundTask(() => _engineService.SetVolumeAsync(value / 100.0), "Update wallpaper volume");
             }
         }
@@ -321,6 +325,8 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _isMuted, value))
             {
                 OnPropertyChanged(nameof(IsVolumeSliderEnabled));
+                _libraryService.Settings.SavedIsMuted = value;
+                _ = _libraryService.SaveSettingsAsync();
                 RunBackgroundTask(() => _engineService.SetMutedAsync(value), "Update wallpaper mute");
             }
         }
@@ -340,6 +346,8 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
             if (SetProperty(ref _speedIndex, value))
             {
                 var speed = (value >= 0 && value < SpeedValues.Length) ? SpeedValues[value] : 1.0;
+                _libraryService.Settings.SavedPlaybackSpeed = speed;
+                _ = _libraryService.SaveSettingsAsync();
                 RunBackgroundTask(() => _engineService.SetPlaybackRateAsync(speed), "Update wallpaper speed");
             }
         }
@@ -1014,19 +1022,45 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
     private async Task InitializeLibraryAsync()
     {
         await _libraryService.InitializeAsync();
-        if (_libraryService.Items.Count > 0)
+        var settings = _libraryService.Settings;
+        var missingSavedFile = false;
+        if (
+            !string.IsNullOrWhiteSpace(settings.LastActiveWallpaperPath)
+            && !settings.LastActiveWallpaperPath.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            && !File.Exists(settings.LastActiveWallpaperPath)
+        )
         {
-            var ids = _libraryService.Items.Select(x => x.Id).ToList();
-            foreach (var id in ids)
-            {
-                await _libraryService.RemoveAsync(id);
-            }
+            missingSavedFile = true;
+            await _libraryService.ClearActiveWallpaperAsync();
         }
+
         var recoveryNotice = _libraryService.ConsumeRecoveryNotice();
         _dispatcherQueue.TryEnqueue(() =>
         {
+            _fitModeIndex = settings.SavedFitMode switch
+            {
+                WallpaperFitMode.Fit => 1,
+                WallpaperFitMode.Stretch => 2,
+                WallpaperFitMode.Center => 3,
+                _ => 0,
+            };
+            _volume = Math.Clamp(settings.SavedVolume * 100.0, 0.0, 100.0);
+            _isMuted = settings.SavedIsMuted;
+            _loop = settings.SavedLoop;
+            OnPropertyChanged(nameof(FitModeIndex));
+            OnPropertyChanged(nameof(Volume));
+            OnPropertyChanged(nameof(VolumeText));
+            OnPropertyChanged(nameof(IsMuted));
+            OnPropertyChanged(nameof(IsVolumeSliderEnabled));
+            OnPropertyChanged(nameof(Loop));
+
             RefreshLibraryView();
-            if (!string.IsNullOrWhiteSpace(recoveryNotice))
+            if (missingSavedFile)
+            {
+                SyncNotice = "Previously applied wallpaper file was moved or deleted. Please select another video.";
+                HasSyncNotice = true;
+            }
+            else if (!string.IsNullOrWhiteSpace(recoveryNotice))
             {
                 SyncNotice = recoveryNotice;
                 HasSyncNotice = true;
@@ -1350,6 +1384,8 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
             }
             else
             {
+                await _libraryService.SaveActiveWallpaperAsync(item, _engineService.LayoutMode);
+
                 if (SelectedMonitor != null)
                 {
                     var entry = _libraryService.Items.FirstOrDefault(x => x.SourcePathOrUrl == SourceInput);

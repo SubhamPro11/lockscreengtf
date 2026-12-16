@@ -14,4 +14,10 @@ public sealed class WallpaperPersistentSettings
     public WallpaperPerformanceRules PerformanceRules { get; set; } = new();
     public bool AllowAdvancedExecutables { get; set; }
     public string? LastActiveWallpaperId { get; set; }
+    public string? LastActiveWallpaperPath { get; set; }
+    public WallpaperFitMode SavedFitMode { get; set; } = WallpaperFitMode.Fill;
+    public double SavedVolume { get; set; } = 0.5;
+    public bool SavedIsMuted { get; set; } = true;
+    public double SavedPlaybackSpeed { get; set; } = 1.0;
+    public bool SavedLoop { get; set; } = true;
 }

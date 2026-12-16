@@ -329,6 +329,55 @@ public sealed class WallpaperLibraryService : IWallpaperLibraryService, IDisposa
         }
     }
 
+    public async Task SaveActiveWallpaperAsync(WallpaperItem item, WallpaperLayoutMode layoutMode)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        await InitializeAsync();
+
+        var normalizedPath = item.SourcePathOrUrl;
+        if (!string.IsNullOrWhiteSpace(normalizedPath) && !normalizedPath.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                normalizedPath = Path.GetFullPath(normalizedPath);
+            }
+            catch { }
+        }
+
+        await _lock.WaitAsync();
+        try
+        {
+            _settings.LastActiveWallpaperPath = normalizedPath;
+            _settings.SavedLayoutMode = layoutMode;
+            _settings.SavedFitMode = item.FitMode;
+            _settings.SavedVolume = Math.Clamp(item.Volume, 0.0, 1.0);
+            _settings.SavedIsMuted = item.IsMuted;
+            _settings.SavedPlaybackSpeed = item.PlaybackSpeed;
+            _settings.SavedLoop = item.Loop;
+            await SaveSettingsInternalAsync();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task ClearActiveWallpaperAsync()
+    {
+        await InitializeAsync();
+        await _lock.WaitAsync();
+        try
+        {
+            _settings.LastActiveWallpaperPath = null;
+            _settings.LastActiveWallpaperId = null;
+            await SaveSettingsInternalAsync();
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
     public string? ConsumeRecoveryNotice()
     {
         var notice = _recoveryNotice;

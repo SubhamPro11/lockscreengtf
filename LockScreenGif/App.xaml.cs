@@ -259,7 +259,12 @@ public partial class App : Application
             DisposeTrayHandler = () => trayService.Dispose();
             LogTrayInfoHandler = msg => Logger.Info(msg);
 
-            if (Environment.GetCommandLineArgs().Any(a => string.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase)))
+            LockscreenGif.Features.DesktopWallpaper.Services.System.WallpaperStartupService.RepairStartupIfEnabled();
+
+            var isAutostart = Environment
+                .GetCommandLineArgs()
+                .Any(a => string.Equals(a, "--autostart", StringComparison.OrdinalIgnoreCase));
+            if (isAutostart)
             {
                 if (trayReady)
                 {
@@ -270,9 +275,13 @@ public partial class App : Application
                 {
                     Logger.Warn("Tray icon creation failed during --autostart; keeping window visible.");
                 }
-                _ = Task.Run(async () =>
+            }
+
+            _ = Task.Run(async () =>
+            {
+                try
                 {
-                    try
+                    if (isAutostart)
                     {
                         var cmdArgs = Environment.GetCommandLineArgs();
                         var delayIdx = Array.FindIndex(cmdArgs, a => string.Equals(a, "--delay", StringComparison.OrdinalIgnoreCase));
@@ -291,28 +300,60 @@ public partial class App : Application
                         {
                             await Task.Delay(delaySeconds * 1000);
                         }
+                    }
 
-                        var libService = GetService<LockscreenGif.Features.DesktopWallpaper.Services.Library.IWallpaperLibraryService>();
-                        var engineService = GetService<LockscreenGif.Features.DesktopWallpaper.Services.IWallpaperEngineService>();
-                        await libService.InitializeAsync();
+                    var libService = GetService<LockscreenGif.Features.DesktopWallpaper.Services.Library.IWallpaperLibraryService>();
+                    var engineService = GetService<LockscreenGif.Features.DesktopWallpaper.Services.IWallpaperEngineService>();
+                    await libService.InitializeAsync();
+                    var savedSettings = libService.Settings;
+
+                    var targetPath = savedSettings.LastActiveWallpaperPath;
+                    string? targetTitle = null;
+                    if (string.IsNullOrWhiteSpace(targetPath))
+                    {
                         var lastEntry =
-                            libService.Items.FirstOrDefault(e => e.Id == libService.Settings.LastActiveWallpaperId)
+                            libService.Items.FirstOrDefault(e => e.Id == savedSettings.LastActiveWallpaperId)
                             ?? libService.Items.FirstOrDefault();
                         if (lastEntry != null)
                         {
-                            var item = LockscreenGif.Features.DesktopWallpaper.Models.WallpaperItem.FromPathOrUrl(
-                                lastEntry.SourcePathOrUrl,
-                                lastEntry.Title
-                            );
-                            await engineService.ApplyWallpaperAsync(item);
+                            targetPath = lastEntry.SourcePathOrUrl;
+                            targetTitle = lastEntry.Title;
                         }
                     }
-                    catch (Exception ex)
+
+                    if (string.IsNullOrWhiteSpace(targetPath))
                     {
-                        Logger.Warn($"Failed to autostart desktop wallpaper: {ex.Message}");
+                        return;
                     }
-                });
-            }
+
+                    var isWebUrl =
+                        targetPath.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                        || targetPath.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+                    if (!isWebUrl && !File.Exists(targetPath))
+                    {
+                        Logger.Warn($"Saved wallpaper file not found on startup; skipping restore: '{targetPath}'");
+                        await libService.ClearActiveWallpaperAsync();
+                        return;
+                    }
+
+                    engineService.LayoutMode = savedSettings.SavedLayoutMode;
+                    var item = LockscreenGif.Features.DesktopWallpaper.Models.WallpaperItem.FromPathOrUrl(targetPath, targetTitle);
+                    item.FitMode = savedSettings.SavedFitMode;
+                    item.Volume = Math.Clamp(savedSettings.SavedVolume, 0.0, 1.0);
+                    item.IsMuted = savedSettings.SavedIsMuted;
+                    item.PlaybackSpeed = savedSettings.SavedPlaybackSpeed > 0 ? savedSettings.SavedPlaybackSpeed : 1.0;
+                    item.Loop = savedSettings.SavedLoop;
+
+                    if (!await engineService.ApplyWallpaperAsync(item))
+                    {
+                        Logger.Warn($"Failed to restore saved wallpaper '{targetPath}': {engineService.CurrentErrorMessage}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn($"Failed to restore desktop wallpaper on startup: {ex.Message}");
+                }
+            });
         }
         catch (Exception ex)
         {

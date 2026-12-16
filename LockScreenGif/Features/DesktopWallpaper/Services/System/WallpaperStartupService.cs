@@ -18,13 +18,24 @@ public static class WallpaperStartupService
         try
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, false);
-            return key?.GetValue(AppValueName) != null;
+            return key?.GetValue(AppValueName) is string val && !string.IsNullOrWhiteSpace(val);
         }
         catch (Exception ex)
         {
             Logger.Warn($"Failed to read startup registry key: {ex.Message}");
             return false;
         }
+    }
+
+    public static void RepairStartupIfEnabled()
+    {
+        if (!IsStartupEnabled())
+        {
+            return;
+        }
+
+        var delay = GetStartupDelaySeconds();
+        SetStartupEnabled(true, delay);
     }
 
     public static int GetStartupDelaySeconds()

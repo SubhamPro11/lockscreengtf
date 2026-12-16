@@ -1487,16 +1487,20 @@ public static class WallpaperPlayerProcess
         }
     }
 
+    private static readonly Dictionary<MpvWallpaperPlayer, Action> _mpvExitHandlers = [];
+
     private static async Task<MpvWallpaperPlayer> CreateAndStartMpvRendererAsync(nint hostHwnd, WallpaperItem item)
     {
         var mpv = new MpvWallpaperPlayer();
-        mpv.Exited += OnMpvUnexpectedExit;
+        Action handler = () => OnMpvUnexpectedExit(mpv);
+        _mpvExitHandlers[mpv] = handler;
+        mpv.Exited += handler;
         await mpv.InitializeAsync(hostHwnd, 0, 0, 0, 0);
         await mpv.LoadAsync(item);
         return mpv;
     }
 
-    private static void OnMpvUnexpectedExit()
+    private static void OnMpvUnexpectedExit(MpvWallpaperPlayer sender)
     {
         if (_isExiting)
         {
@@ -1506,7 +1510,7 @@ public static class WallpaperPlayerProcess
         _syncContext?.Post(
             async _ =>
             {
-                if (_isExiting)
+                if (_isExiting || !_renderers.Contains(sender))
                 {
                     return;
                 }
@@ -1529,7 +1533,7 @@ public static class WallpaperPlayerProcess
                     };
                     DesktopAttachHelper.LogAttach($"mpv exited unexpectedly; restarting (attempt={attempt}/3, delayMs={delayMs}).");
                     await Task.Delay(delayMs);
-                    if (!_isExiting && !string.IsNullOrWhiteSpace(_mediaPath))
+                    if (!_isExiting && _renderers.Contains(sender) && !string.IsNullOrWhiteSpace(_mediaPath))
                     {
                         await LoadMediaAsync(_mediaPath);
                     }
@@ -1553,6 +1557,10 @@ public static class WallpaperPlayerProcess
         {
             try
             {
+                if (r is MpvWallpaperPlayer mpv && _mpvExitHandlers.Remove(mpv, out var handler))
+                {
+                    mpv.Exited -= handler;
+                }
                 await r.CloseAsync();
                 await r.DisposeAsync();
             }
@@ -1561,6 +1569,7 @@ public static class WallpaperPlayerProcess
                 // Ignore
             }
         }
+        _mpvExitHandlers.Clear();
         _renderers.Clear();
     }
 

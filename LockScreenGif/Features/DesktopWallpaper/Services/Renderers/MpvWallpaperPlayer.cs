@@ -73,6 +73,71 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
 
     public Task SetBoundsAsync(int left, int top, int width, int height) => Task.CompletedTask;
 
+    public static IReadOnlyList<string> BuildMpvArguments(
+        string file,
+        nint hostHwnd,
+        string pipeName,
+        bool fill,
+        bool audio,
+        int volume = 50,
+        bool loop = true,
+        int maxFps = 30
+    )
+    {
+        var args = new List<string>();
+        var cappedFps = Math.Clamp(maxFps > 0 ? maxFps : 30, 15, 30);
+
+        args.Add("--no-config"); // ignore any user mpv.conf
+        args.Add($"--wid={hostHwnd.ToInt64()}"); // render inside our wallpaper window
+        args.Add(@"--input-ipc-server=\\.\pipe\" + pipeName);
+        args.Add(loop ? "--loop-file=inf" : "--loop-file=no");
+        args.Add("--keep-open=yes");
+        // Zero-copy D3D11VA hardware decode + D3D11 GPU output; avoid --vf=fps which forces CPU frame copies.
+        args.Add("--hwdec=d3d11va,auto-safe");
+        args.Add("--vd-lavc-dr=yes");
+        args.Add("--vo=gpu");
+        args.Add("--gpu-api=d3d11");
+        args.Add("--gpu-context=d3d11");
+        args.Add("--d3d11-sync-interval=1");
+        args.Add("--scale=bilinear");
+        args.Add("--dscale=bilinear");
+        args.Add("--cscale=bilinear");
+        args.Add("--interpolation=no");
+        args.Add("--deband=no");
+        args.Add("--video-sync=audio");
+        args.Add("--framedrop=vo");
+        args.Add($"--override-display-fps={cappedFps}");
+        args.Add("--no-terminal");
+        args.Add("--really-quiet");
+        args.Add("--no-osc");
+        args.Add("--no-osd-bar");
+        args.Add("--osd-level=0");
+        args.Add("--no-input-default-bindings");
+        args.Add("--input-vo-keyboard=no");
+        args.Add("--input-cursor=no");
+        args.Add("--cursor-autohide=no");
+        args.Add("--media-controls=no");
+
+        if (fill)
+        {
+            args.Add("--panscan=1.0"); // crop to fill instead of letterbox
+        }
+
+        if (audio)
+        {
+            args.Add($"--volume={Math.Clamp(volume, 0, 100)}");
+        }
+        else
+        {
+            args.Add("--no-audio");
+            args.Add("--aid=no");
+        }
+
+        args.Add("--");
+        args.Add(file);
+        return args;
+    }
+
     /// <summary>Starts playback inside <paramref name="hostHwnd"/> (your already-attached wallpaper host window).</summary>
     public async Task StartAsync(
         string file,
@@ -108,54 +173,10 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
             WorkingDirectory = Path.GetDirectoryName(_mpvExe)!,
         };
 
-        void Arg(string a) => psi.ArgumentList.Add(a);
-
-        var cappedFps = Math.Clamp(maxFps > 0 ? maxFps : 30, 15, 30);
-
-        Arg("--no-config"); // ignore any user mpv.conf
-        Arg($"--wid={hostHwnd.ToInt64()}"); // render inside our wallpaper window
-        Arg(@"--input-ipc-server=\\.\pipe\" + _pipeName);
-        Arg(loop ? "--loop-file=inf" : "--loop-file=no");
-        Arg("--keep-open=yes");
-        Arg("--hwdec=d3d11va,auto-safe");
-        Arg("--vo=gpu");
-        Arg("--gpu-api=d3d11");
-        Arg("--scale=bilinear");
-        Arg("--dscale=bilinear");
-        Arg("--cscale=bilinear");
-        Arg("--interpolation=no");
-        Arg("--deband=no");
-        Arg("--video-sync=audio");
-        Arg("--framedrop=vo");
-        Arg($"--vf=fps={cappedFps}");
-        Arg("--no-terminal");
-        Arg("--really-quiet");
-        Arg("--no-osc");
-        Arg("--no-osd-bar");
-        Arg("--osd-level=0");
-        Arg("--no-input-default-bindings");
-        Arg("--input-vo-keyboard=no");
-        Arg("--input-cursor=no");
-        Arg("--cursor-autohide=no");
-        Arg("--media-controls=no");
-
-        if (fill)
+        foreach (var arg in BuildMpvArguments(file, hostHwnd, _pipeName, fill, audio, volume, loop, maxFps))
         {
-            Arg("--panscan=1.0"); // crop to fill instead of letterbox
+            psi.ArgumentList.Add(arg);
         }
-
-        if (audio)
-        {
-            Arg($"--volume={Math.Clamp(volume, 0, 100)}");
-        }
-        else
-        {
-            Arg("--no-audio");
-            Arg("--aid=no");
-        }
-
-        Arg("--");
-        Arg(file);
 
         Services.Native.DesktopAttachHelper.LogAttach($"mpv command line: \"{_mpvExe}\" {string.Join(" ", psi.ArgumentList)}");
 

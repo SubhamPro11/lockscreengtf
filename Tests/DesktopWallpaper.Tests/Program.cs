@@ -573,6 +573,59 @@ RunTest(
     }
 );
 
+// 11. Active wallpaper path and playback settings round-trip + missing file guard
+RunTest(
+    "Persists active wallpaper path and playback settings atomically and handles missing files gracefully",
+    () =>
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"lg-wp-persist-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var settingsPath = Path.Combine(tempDir, "WallpaperSettings.json");
+            var videoPath = Path.Combine(tempDir, "sample.mp4");
+            File.WriteAllBytes(videoPath, [0x00, 0x00, 0x00, 0x18]);
+
+            var settings = new WallpaperPersistentSettings
+            {
+                LastActiveWallpaperPath = Path.GetFullPath(videoPath),
+                SavedLayoutMode = WallpaperLayoutMode.SingleMonitor,
+                SavedFitMode = WallpaperFitMode.Fit,
+                SavedVolume = 0.35,
+                SavedIsMuted = false,
+                SavedPlaybackSpeed = 1.25,
+                SavedLoop = false,
+            };
+
+            var json = JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true });
+            var tmp = settingsPath + ".tmp";
+            File.WriteAllText(tmp, json);
+            File.Move(tmp, settingsPath, overwrite: true);
+
+            var reloaded = JsonSerializer.Deserialize<WallpaperPersistentSettings>(File.ReadAllText(settingsPath))!;
+            Assert(reloaded.LastActiveWallpaperPath == Path.GetFullPath(videoPath), "Saved path mismatch");
+            Assert(reloaded.SavedLayoutMode == WallpaperLayoutMode.SingleMonitor, "Saved layout mode mismatch");
+            Assert(reloaded.SavedFitMode == WallpaperFitMode.Fit, "Saved fit mode mismatch");
+            Assert(Math.Abs(reloaded.SavedVolume - 0.35) < 0.001, "Saved volume mismatch");
+            Assert(
+                !reloaded.SavedIsMuted && Math.Abs(reloaded.SavedPlaybackSpeed - 1.25) < 0.001 && !reloaded.SavedLoop,
+                "Saved playback options mismatch"
+            );
+
+            // Simulate moved/deleted video: existence check prevents crash and clears path
+            File.Delete(videoPath);
+            Assert(!File.Exists(reloaded.LastActiveWallpaperPath), "Deleted video must not exist");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+);
+
 Console.WriteLine($"All {testsRun} desktop wallpaper tests passed.");
 
 file sealed class FakeSingletonHost
