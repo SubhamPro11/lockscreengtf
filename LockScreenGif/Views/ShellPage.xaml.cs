@@ -104,31 +104,52 @@ public sealed partial class ShellPage : Page
 
             if (!string.IsNullOrEmpty(def.BadgeText))
             {
-                var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-                panel.Children.Add(new TextBlock { Text = def.Label, VerticalAlignment = VerticalAlignment.Center });
+                var row = new Grid { ColumnSpacing = 8 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var label = new TextBlock
+                {
+                    Text = def.Label,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                };
+                Grid.SetColumn(label, 0);
+                row.Children.Add(label);
+
                 var badge = new Border
                 {
                     Background = ResolveBrush("SecondaryContainerBrush"),
                     BorderBrush = ResolveBrush("BorderBrushToken"),
                     BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(6, 1, 6, 1),
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(8, 2, 8, 2),
+                    Margin = new Thickness(8, 0, 0, 0),
                     VerticalAlignment = VerticalAlignment.Center,
                     Child = new TextBlock
                     {
                         Text = def.BadgeText,
-                        FontSize = 10,
+                        FontSize = 11,
                         FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                         Foreground = ResolveBrush("AccentBrush"),
                     },
                 };
-                panel.Children.Add(badge);
-                item.Content = panel;
+                Helpers.PillCornerRadiusHelper.SetIsEnabled(badge, true);
+                Grid.SetColumn(badge, 1);
+                row.Children.Add(badge);
+
+                item.Content = row;
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, $"{def.Label} ({def.BadgeText})");
             }
             else
             {
-                item.Content = def.Label;
+                var label = new TextBlock
+                {
+                    Text = def.Label,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                };
+                item.Content = label;
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, def.Label);
             }
 

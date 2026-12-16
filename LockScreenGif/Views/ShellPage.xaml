@@ -72,7 +72,7 @@
             PaneDisplayMode="Left"
             CompactModeThresholdWidth="900"
             ExpandedModeThresholdWidth="900"
-            OpenPaneLength="216"
+            OpenPaneLength="{StaticResource NavRailOpenWidth}"
             CompactPaneLength="56"
             IsBackButtonVisible="Collapsed"
             IsPaneToggleButtonVisible="False"

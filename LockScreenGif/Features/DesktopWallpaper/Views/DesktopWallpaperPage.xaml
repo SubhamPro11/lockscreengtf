@@ -51,7 +51,17 @@
                 Grid.Row="0"
                 Grid.ColumnSpan="2"
                 Title="Desktop wallpaper"
-                Subtitle="Play animated video wallpapers behind your desktop icons." />
+                Subtitle="Play animated video wallpapers behind your desktop icons.">
+                <custom:PageHeader.RightContent>
+                    <Border Style="{StaticResource StatusChipStyle}"
+                            ToolTipService.ToolTip="Desktop wallpaper is in active development.">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE946;" FontSize="12" Foreground="{ThemeResource AccentBrush}" />
+                            <TextBlock Text="In dev" Style="{StaticResource CaptionTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource OnSecondaryContainerBrush}" />
+                        </StackPanel>
+                    </Border>
+                </custom:PageHeader.RightContent>
+            </custom:PageHeader>
 
             <!-- =================================================================== -->
             <!-- LEFT COLUMN: DESKTOP PREVIEW STAGE, PLAYBACK TRAY & URL INPUT       -->
