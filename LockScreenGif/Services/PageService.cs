@@ -14,6 +14,7 @@ public class PageService : IPageService
 
     public PageService()
     {
+        Configure<HomeViewModel, HomePage>();
         Configure<MainViewModel, MainPage>();
         Configure<DesktopWallpaperViewModel, DesktopWallpaperPage>();
         Configure<
@@ -22,6 +23,14 @@ public class PageService : IPageService
         >();
         Configure<DiagnosticsViewModel, DiagnosticsPage>();
         Configure<SettingsViewModel, SettingsPage>();
+    }
+
+    public bool ContainsKey(string key)
+    {
+        lock (_pages)
+        {
+            return _pages.ContainsKey(key);
+        }
     }
 
     public Type GetPageType(string key)

@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:LockscreenGif.ViewModels"
+    xmlns:custom="using:LockscreenGif.CustomControls"
     NavigationCacheMode="Required"
     UseLayoutRounding="True">
 
@@ -80,19 +81,9 @@
                     Spacing="24"
                     HorizontalAlignment="Stretch">
 
-            <!-- 1. Page Header -->
-            <StackPanel Spacing="6">
-                <TextBlock Text="Diagnostics"
-                           FontFamily="{StaticResource GlassFontDisplay}"
-                           FontSize="28"
-                           FontWeight="SemiBold"
-                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                <TextBlock Text="Check what Windows does when your lock screen activates. Start a test, lock your PC, and unlock to inspect results."
-                           FontFamily="{StaticResource GlassFontUi}"
-                           FontSize="14"
-                           Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                           TextWrapping="Wrap" />
-            </StackPanel>
+            <custom:PageHeader
+                Title="Diagnostics"
+                Subtitle="Check what Windows does when your lock screen activates. Start a test, lock your PC, and unlock to inspect results." />
 
             <!-- 2. Test Setup Card (Flat Raised surface) -->
             <Border Background="{ThemeResource GlassRaisedBrush}"
@@ -232,7 +223,7 @@
             </Border>
 
             <!-- 3. Active Test Session Status (Obsidian Stage container) -->
-            <Border Background="#0A0908"
+            <Border Background="{ThemeResource Surface0Brush}"
                     BorderBrush="{ThemeResource GlassHairlineBrush}"
                     BorderThickness="1"
                     CornerRadius="{StaticResource GlassRadiusStage}"
