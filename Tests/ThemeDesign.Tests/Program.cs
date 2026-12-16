@@ -158,4 +158,47 @@ RunTest(
     }
 );
 
+RunTest(
+    "tokens/tokens.json and generated CSS/XAML match ThemePaletteCatalog",
+    () =>
+    {
+        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var tokensPath = Path.Combine(repoRoot, "tokens", "tokens.json");
+        var cssPath = Path.Combine(repoRoot, "tokens", "generated", "tokens.css");
+        var xamlPath = Path.Combine(repoRoot, "tokens", "generated", "Tokens.xaml");
+        AssertTrue(File.Exists(tokensPath), "tokens/tokens.json exists");
+        AssertTrue(File.Exists(cssPath), "tokens/generated/tokens.css exists");
+        AssertTrue(File.Exists(xamlPath), "tokens/generated/Tokens.xaml exists");
+
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(tokensPath));
+        var themes = doc.RootElement.GetProperty("themes");
+        var css = File.ReadAllText(cssPath);
+        var xaml = File.ReadAllText(xamlPath);
+
+        var pairs = new (string JsonName, ThemeTokens Tokens)[]
+        {
+            ("ember", ThemePaletteCatalog.EmberBase),
+            ("paper", ThemePaletteCatalog.PaperBase),
+            ("midnight", ThemePaletteCatalog.MidnightBase),
+            ("forest", ThemePaletteCatalog.ForestBase),
+            ("mono", ThemePaletteCatalog.MonoBase),
+        };
+
+        foreach (var (name, tokens) in pairs)
+        {
+            var obj = themes.GetProperty(name);
+            AssertTrue(obj.GetProperty("Surface0").GetString() == tokens.Surface0, $"{name}.Surface0 matches");
+            AssertTrue(obj.GetProperty("Surface1").GetString() == tokens.Surface1, $"{name}.Surface1 matches");
+            AssertTrue(obj.GetProperty("Accent").GetString() == tokens.Accent, $"{name}.Accent matches");
+            AssertTrue(css.Contains($"[data-theme=\"{name}\"]", StringComparison.Ordinal), $"tokens.css contains {name}");
+            AssertTrue(css.Contains(tokens.Accent, StringComparison.OrdinalIgnoreCase), $"tokens.css contains {name} Accent");
+        }
+
+        AssertTrue(
+            xaml.Contains(ThemePaletteCatalog.EmberBase.Surface0, StringComparison.OrdinalIgnoreCase),
+            "Tokens.xaml contains Ember Surface0"
+        );
+    }
+);
+
 Console.WriteLine($"All {passed} theme design tests passed.");
