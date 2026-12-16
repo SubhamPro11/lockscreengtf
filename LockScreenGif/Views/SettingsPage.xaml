@@ -578,121 +578,141 @@
 
             <!-- 5. About Section -->
             <StackPanel Spacing="8">
-                <TextBlock Text="ABOUT"
-                           FontFamily="{StaticResource GlassFontMonospace}"
-                           FontSize="11"
-                           FontWeight="SemiBold"
-                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                <TextBlock Text="ABOUT" Style="{StaticResource MonoTextStyle}" />
 
-                <Border Background="{ThemeResource GlassRaisedBrush}"
-                        BorderBrush="{ThemeResource GlassHairlineBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource GlassRadiusControl}"
-                        Padding="24,20">
-                    <StackPanel Spacing="16">
-                        <!-- Identity Row -->
-                        <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                            <Image Source="ms-appx:///Assets/WindowIcon.png" Width="42" Height="42" VerticalAlignment="Center" />
-                            <StackPanel Spacing="4" VerticalAlignment="Center">
+                <Border Style="{StaticResource FlatRaisedCardStyle}" Padding="24">
+                    <StackPanel Spacing="18">
+                        <!-- Hero Identity Header -->
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0"
+                                    Width="56"
+                                    Height="56"
+                                    CornerRadius="{StaticResource RadiusCard}"
+                                    Background="{ThemeResource Surface2Brush}"
+                                    BorderBrush="{ThemeResource BorderBrushToken}"
+                                    BorderThickness="1"
+                                    VerticalAlignment="Top">
+                                <Image Source="ms-appx:///Assets/WindowIcon.png"
+                                       Width="36"
+                                       Height="36"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <TextBlock Text="LockscreenGif"
-                                               FontFamily="{StaticResource GlassFontUi}"
-                                               FontWeight="SemiBold"
-                                               FontSize="18"
-                                               Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                    <!-- Clean display version without build suffix -->
-                                    <Border Background="{ThemeResource GlassSubtleBrush}"
-                                            BorderBrush="{ThemeResource GlassHairlineBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="{StaticResource GlassRadiusSmall}"
-                                            Padding="8,2"
-                                            VerticalAlignment="Center">
-                                        <TextBlock Text="{x:Bind AppVersion, Mode=OneWay}"
-                                                   ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}"
-                                                   FontFamily="{StaticResource GlassFontMonospace}"
-                                                   FontSize="11"
+                                               Style="{StaticResource SubtitleTextStyle}"
+                                               FontFamily="{StaticResource FontDisplay}"
+                                               FontSize="22" />
+                                    <Border Style="{StaticResource StatusChipStyle}"
+                                            ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}">
+                                        <TextBlock Text="{x:Bind AppVersion, Mode=OneTime}"
+                                                   Style="{StaticResource MonoTextStyle}"
                                                    FontWeight="SemiBold"
-                                                   Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                                   Foreground="{ThemeResource OnSecondaryContainerBrush}" />
                                     </Border>
-                                    <Border Background="{ThemeResource GlassSubtleBrush}"
-                                            BorderBrush="{ThemeResource GlassHairlineBrush}"
+                                    <Border Background="{ThemeResource Surface2Brush}"
+                                            BorderBrush="{ThemeResource BorderBrushToken}"
                                             BorderThickness="1"
-                                            CornerRadius="{StaticResource GlassRadiusSmall}"
-                                            Padding="8,2"
+                                            CornerRadius="{StaticResource RadiusSmall}"
+                                            Padding="8,3"
                                             VerticalAlignment="Center">
                                         <TextBlock Text="Windows 11"
-                                                   FontFamily="{StaticResource GlassFontUi}"
-                                                   FontSize="11"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                                   Style="{StaticResource CaptionTextStyle}"
+                                                   FontWeight="SemiBold" />
                                     </Border>
                                 </StackPanel>
-                                <TextBlock Text="Developed and maintained by Subham Kumar (SubhamPro11)"
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-                                <Border Background="{ThemeResource GlassSubtleBrush}"
-                                        BorderBrush="{ThemeResource GlassHairlineBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="{StaticResource GlassRadiusSmall}"
-                                        Padding="10,6"
-                                        Margin="0,4,0,0">
-                                    <StackPanel Spacing="3">
-                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                            <TextBlock Text="BUILD"
-                                                       FontFamily="{StaticResource GlassFontMonospace}"
-                                                       FontSize="10"
-                                                       FontWeight="Bold"
-                                                       Foreground="{ThemeResource GlassTextTertiaryBrush}" />
-                                            <TextBlock Text="{x:Bind helpers:BuildInfo.ShortCommit, Mode=OneTime}"
-                                                       FontFamily="{StaticResource GlassFontMonospace}"
-                                                       FontSize="11"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                            <TextBlock Text="·" Foreground="{ThemeResource GlassTextTertiaryBrush}" />
-                                            <TextBlock Text="{x:Bind helpers:BuildInfo.GitBranch, Mode=OneTime}"
-                                                       FontFamily="{StaticResource GlassFontMonospace}"
-                                                       FontSize="11"
-                                                       Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-                                            <TextBlock Text="·" Foreground="{ThemeResource GlassTextTertiaryBrush}" />
-                                            <TextBlock Text="{x:Bind helpers:BuildInfo.BuildConfiguration, Mode=OneTime}"
-                                                       FontFamily="{StaticResource GlassFontMonospace}"
-                                                       FontSize="11"
-                                                       Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-                                        </StackPanel>
-                                        <TextBlock Text="{x:Bind helpers:BuildInfo.ExecutablePath, Mode=OneTime}"
-                                                   ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}"
-                                                   FontFamily="{StaticResource GlassFontMonospace}"
-                                                   FontSize="10"
-                                                   Foreground="{ThemeResource GlassTextTertiaryBrush}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                        </StackPanel>
 
-                        <TextBlock Text="A modern Windows 11 utility for setting animated GIFs and video loops as your lock screen."
-                                   FontFamily="{StaticResource GlassFontUi}"
-                                   Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                   FontSize="13"
-                                   TextWrapping="Wrap" />
+                                <TextBlock Text="Developed and maintained by Subham Kumar (SubhamPro11)"
+                                           Style="{StaticResource CaptionTextStyle}" />
+                                <TextBlock Text="A modern Windows 11 utility for setting animated GIFs and video loops as your lock screen."
+                                           Style="{StaticResource BodyTextStyle}"
+                                           Foreground="{ThemeResource TextSecondaryBrush}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Build Metadata Card -->
+                        <Border Background="{ThemeResource Surface2Brush}"
+                                BorderBrush="{ThemeResource BorderBrushToken}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource RadiusSmall}"
+                                Padding="14,10">
+                            <Grid RowSpacing="4" ColumnSpacing="16">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="BUILD" Style="{StaticResource MonoTextStyle}" />
+                                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind helpers:BuildInfo.ShortCommit, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                                    <TextBlock Text="·" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="{x:Bind helpers:BuildInfo.GitBranch, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="·" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="{x:Bind helpers:BuildInfo.BuildConfiguration, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="PATH" Style="{StaticResource MonoTextStyle}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1"
+                                           Text="{x:Bind helpers:BuildInfo.ExecutablePath, Mode=OneTime}"
+                                           ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}"
+                                           Style="{StaticResource MonoTextStyle}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </Border>
 
                         <!-- Community & Project Links -->
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <HyperlinkButton Content="Website"
-                                             Style="{StaticResource GlassHyperlinkButtonStyle}"
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <HyperlinkButton Style="{StaticResource GlassHyperlinkButtonStyle}"
                                              NavigateUri="https://lockscreen-gtf-web.morbius.workers.dev"
-                                             AutomationProperties.Name="Visit LockscreenGif website" />
-                            <TextBlock Text="·" Foreground="{ThemeResource GlassTextTertiaryBrush}" VerticalAlignment="Center" />
-                            <HyperlinkButton Content="GitHub Repository"
-                                             Style="{StaticResource GlassHyperlinkButtonStyle}"
+                                             AutomationProperties.Name="Visit LockscreenGif website">
+                                <Border Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="12,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE774;" FontSize="13" Foreground="{ThemeResource AccentBrush}" />
+                                        <TextBlock Text="Website" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+                            </HyperlinkButton>
+                            <HyperlinkButton Style="{StaticResource GlassHyperlinkButtonStyle}"
                                              NavigateUri="https://github.com/SubhamPro11/lockscreengtf"
-                                             AutomationProperties.Name="View source code on GitHub" />
-                            <TextBlock Text="·" Foreground="{ThemeResource GlassTextTertiaryBrush}" VerticalAlignment="Center" />
-                            <HyperlinkButton Content="Report an Issue"
-                                             Style="{StaticResource GlassHyperlinkButtonStyle}"
+                                             AutomationProperties.Name="View source code on GitHub">
+                                <Border Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="12,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE943;" FontSize="13" Foreground="{ThemeResource AccentBrush}" />
+                                        <TextBlock Text="GitHub Repository" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+                            </HyperlinkButton>
+                            <HyperlinkButton Style="{StaticResource GlassHyperlinkButtonStyle}"
                                              NavigateUri="https://github.com/SubhamPro11/lockscreengtf/issues"
-                                             AutomationProperties.Name="Report an issue on GitHub" />
+                                             AutomationProperties.Name="Report an issue on GitHub">
+                                <Border Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="12,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE7BA;" FontSize="13" Foreground="{ThemeResource AccentBrush}" />
+                                        <TextBlock Text="Report an Issue" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+                            </HyperlinkButton>
                         </StackPanel>
 
                         <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" Margin="0,2,0,2" />
