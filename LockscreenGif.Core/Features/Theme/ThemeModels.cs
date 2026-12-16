@@ -5,7 +5,10 @@ public enum AppThemeId
     System = 0,
     Ember = 1,
     Paper = 2,
-    HighContrast = 3,
+    Midnight = 3,
+    Forest = 4,
+    Mono = 5,
+    HighContrast = 6,
 }
 
 public enum AppDensity
@@ -51,4 +54,6 @@ public sealed record ThemeSettings
     public AppDensity Density { get; init; } = AppDensity.Comfortable;
     public AppOverrideMode ReduceTransparency { get; init; } = AppOverrideMode.System;
     public AppOverrideMode ReduceMotion { get; init; } = AppOverrideMode.System;
+    public bool AccentFromMedia { get; init; }
+    public string? CustomAccentHex { get; init; }
 }

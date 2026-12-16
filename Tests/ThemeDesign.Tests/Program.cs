@@ -18,10 +18,10 @@ void RunTest(string name, Action test)
 }
 
 RunTest(
-    "WCAG contrast passes for Ember and Paper across all 8 accent swatches",
+    "WCAG contrast passes for Ember, Paper, Midnight, Forest, and Mono across all 8 accent swatches",
     () =>
     {
-        var themes = new[] { AppThemeId.Ember, AppThemeId.Paper };
+        var themes = new[] { AppThemeId.Ember, AppThemeId.Paper, AppThemeId.Midnight, AppThemeId.Forest, AppThemeId.Mono };
         foreach (var theme in themes)
         {
             foreach (var swatch in ThemePaletteCatalog.AccentSwatches)

@@ -19,117 +19,120 @@
             <!-- 2. Appearance & Theme Switcher -->
             <StackPanel Spacing="8">
                 <TextBlock Text="APPEARANCE"
-                           FontFamily="{StaticResource GlassFontMonospace}"
-                           FontSize="11"
-                           FontWeight="SemiBold"
-                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                           Style="{StaticResource MonoTextStyle}" />
 
-                <Border Background="{ThemeResource GlassRaisedBrush}"
-                        BorderBrush="{ThemeResource GlassHairlineBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource GlassRadiusControl}"
-                        Padding="20,12">
-                    <Grid ColumnSpacing="16" MinHeight="48">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="App theme"
-                                       FontFamily="{StaticResource GlassFontUi}"
-                                       FontSize="14"
-                                       FontWeight="Medium"
-                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                            <TextBlock Text="Select light, dark, or follow Windows system appearance."
-                                       FontFamily="{StaticResource GlassFontUi}"
-                                       FontSize="12"
-                                       Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-                        </StackPanel>
-
-                        <!-- Rounded Pill Segmented Switcher -->
-                        <Border Grid.Column="1"
-                                Background="{ThemeResource GlassSubtleBrush}"
-                                BorderBrush="{ThemeResource GlassHairlineBrush}"
-                                BorderThickness="1"
-                                CornerRadius="23"
-                                Padding="4"
-                                VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <Button x:Name="ThemeLightButton"
-                                        Click="ThemeOption_Click"
-                                        Tag="Light"
-                                        CornerRadius="18"
-                                        Height="36"
-                                        Padding="14,0"
-                                        Style="{StaticResource MaterialTextButtonStyle}"
-                                        AutomationProperties.Name="Switch to Light theme">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xE706;" FontSize="13" />
-                                        <TextBlock Text="Light" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="ThemeDarkButton"
-                                        Click="ThemeOption_Click"
-                                        Tag="Dark"
-                                        CornerRadius="18"
-                                        Height="36"
-                                        Padding="14,0"
-                                        Style="{StaticResource MaterialTextButtonStyle}"
-                                        AutomationProperties.Name="Switch to Dark theme">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xE708;" FontSize="13" />
-                                        <TextBlock Text="Dark" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="ThemeDefaultButton"
-                                        Click="ThemeOption_Click"
-                                        Tag="Default"
-                                        CornerRadius="18"
-                                        Height="36"
-                                        Padding="14,0"
-                                        Style="{StaticResource MaterialTextButtonStyle}"
-                                        AutomationProperties.Name="Use Windows system theme">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xE7F4;" FontSize="13" />
-                                        <TextBlock Text="System" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
+                <Border Style="{StaticResource FlatRaisedCardStyle}">
+                    <StackPanel Spacing="16">
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Theme" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Pick a palette or follow your Windows light/dark setting." Style="{StaticResource SettingDescriptionStyle}" />
                             </StackPanel>
-                        </Border>
-                    </Grid>
-                </Border>
+                            <Button x:Name="ResetAppearanceButton"
+                                    Grid.Column="1"
+                                    Content="Reset appearance"
+                                    Click="ResetAppearance_Click"
+                                    Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                    AutomationProperties.Name="Reset appearance to defaults" />
+                        </Grid>
 
-                <!-- Reduce Motion Toggle -->
-                <Border Background="{ThemeResource GlassRaisedBrush}"
-                        BorderBrush="{ThemeResource GlassHairlineBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource GlassRadiusControl}"
-                        Padding="20,12">
-                    <Grid ColumnSpacing="16" MinHeight="48">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Reduce motion"
-                                       FontFamily="{StaticResource GlassFontUi}"
-                                       FontSize="14"
-                                       FontWeight="Medium"
-                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                            <TextBlock Text="Minimize page transitions and slide animations. Follows Windows Animation effects by default."
-                                       FontFamily="{StaticResource GlassFontUi}"
-                                       FontSize="12"
-                                       TextWrapping="Wrap"
-                                       Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                        <!-- Theme Preview Cards (static swatches, populated in code-behind) -->
+                        <StackPanel x:Name="ThemeCardsPanel" Orientation="Horizontal" Spacing="10" />
+
+                        <!-- Accent Swatches -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Accent color" Style="{StaticResource SettingTitleStyle}" />
+                            <StackPanel x:Name="AccentSwatchesPanel" Orientation="Horizontal" Spacing="10" />
                         </StackPanel>
-                        <ToggleSwitch x:Name="ReduceMotionToggle"
+
+                        <!-- Density -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="220" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Layout density" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Adjust card padding and row spacing." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ComboBox x:Name="DensityCombo"
                                       Grid.Column="1"
+                                      HorizontalAlignment="Stretch"
                                       VerticalAlignment="Center"
-                                      OnContent="On"
-                                      OffContent="Off"
-                                      Toggled="ReduceMotionToggle_Toggled"
-                                      AutomationProperties.Name="Reduce motion" />
-                    </Grid>
+                                      SelectionChanged="AppearanceCombo_SelectionChanged"
+                                      AutomationProperties.Name="Layout density">
+                                <ComboBoxItem Content="Comfortable" Tag="Comfortable" />
+                                <ComboBoxItem Content="Compact" Tag="Compact" />
+                            </ComboBox>
+                        </Grid>
+
+                        <!-- Reduce Transparency -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="220" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Reduce transparency" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Use solid surfaces instead of Mica backdrop." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ComboBox x:Name="ReduceTransparencyCombo"
+                                      Grid.Column="1"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Center"
+                                      SelectionChanged="AppearanceCombo_SelectionChanged"
+                                      AutomationProperties.Name="Reduce transparency">
+                                <ComboBoxItem Content="Follow Windows" Tag="System" />
+                                <ComboBoxItem Content="On" Tag="Enabled" />
+                                <ComboBoxItem Content="Off" Tag="Disabled" />
+                            </ComboBox>
+                        </Grid>
+
+                        <!-- Reduce Motion -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="220" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Reduce motion" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Minimize page transitions and slide animations." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ComboBox x:Name="ReduceMotionCombo"
+                                      Grid.Column="1"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Center"
+                                      SelectionChanged="AppearanceCombo_SelectionChanged"
+                                      AutomationProperties.Name="Reduce motion">
+                                <ComboBoxItem Content="Follow Windows" Tag="System" />
+                                <ComboBoxItem Content="On" Tag="Enabled" />
+                                <ComboBoxItem Content="Off" Tag="Disabled" />
+                            </ComboBox>
+                        </Grid>
+
+                        <!-- Optional Accent from Active Media (OFF by default) -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Accent from active wallpaper or lockscreen" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Derives an accessible accent from your current media thumbnail. Surfaces stay unchanged." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="AccentFromMediaToggle"
+                                          Grid.Column="1"
+                                          VerticalAlignment="Center"
+                                          OnContent="On"
+                                          OffContent="Off"
+                                          Toggled="AccentFromMediaToggle_Toggled"
+                                          AutomationProperties.Name="Accent from active wallpaper or lockscreen" />
+                        </Grid>
+                    </StackPanel>
                 </Border>
             </StackPanel>
 

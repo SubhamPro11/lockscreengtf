@@ -63,7 +63,12 @@ public class ThemeSelectorService : IThemeSelectorService
     public Task SetRequestedThemeAsync()
     {
         var isSystemLight = IsSystemLight();
-        CurrentTokens = ThemePaletteCatalog.Resolve(Settings.Theme, isSystemLight, Settings.AccentId);
+        CurrentTokens = ThemePaletteCatalog.Resolve(
+            Settings.Theme,
+            isSystemLight,
+            Settings.AccentId,
+            Settings.AccentFromMedia ? Settings.CustomAccentHex : null
+        );
 
         GlassFallbackManager.SetReduceTransparencyOverride(Settings.ReduceTransparency);
         MotionHelper.SetReduceMotionOverride(Settings.ReduceMotion);

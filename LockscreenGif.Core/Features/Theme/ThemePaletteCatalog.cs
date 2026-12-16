@@ -42,6 +42,66 @@ public static class ThemePaletteCatalog
         OnSecondaryContainer: "#3D1810"
     );
 
+    public static readonly ThemeTokens MidnightBase = new(
+        Surface0: "#0F1218",
+        Surface1: "#171B24",
+        Surface2: "#212734",
+        Border: "#2A3140",
+        TextPrimary: "#E6EAF2",
+        TextSecondary: "#9BA4B5",
+        TextDisabled: "#707888",
+        Accent: "#8AB4FF",
+        AccentHover: "#A3C4FF",
+        AccentPressed: "#6E9DF5",
+        OnAccent: "#0B1B36",
+        Success: "#7FD99F",
+        Warning: "#FFB951",
+        Danger: "#FF897D",
+        FocusRing: "#8AB4FF",
+        SecondaryContainer: "#25344E",
+        OnSecondaryContainer: "#DCE8FF"
+    );
+
+    public static readonly ThemeTokens ForestBase = new(
+        Surface0: "#0F1411",
+        Surface1: "#171E19",
+        Surface2: "#212B24",
+        Border: "#2A372E",
+        TextPrimary: "#E5EBE6",
+        TextSecondary: "#9AA89D",
+        TextDisabled: "#6F7C72",
+        Accent: "#9BD6A8",
+        AccentHover: "#B0E0BA",
+        AccentPressed: "#7EC48E",
+        OnAccent: "#0E2B17",
+        Success: "#9BD6A8",
+        Warning: "#F4C26B",
+        Danger: "#FF897D",
+        FocusRing: "#9BD6A8",
+        SecondaryContainer: "#253A2B",
+        OnSecondaryContainer: "#DCF2E1"
+    );
+
+    public static readonly ThemeTokens MonoBase = new(
+        Surface0: "#0E0E0E",
+        Surface1: "#181818",
+        Surface2: "#232323",
+        Border: "#303030",
+        TextPrimary: "#EDEDED",
+        TextSecondary: "#A3A3A3",
+        TextDisabled: "#737373",
+        Accent: "#FFFFFF",
+        AccentHover: "#E2E2E2",
+        AccentPressed: "#C8C8C8",
+        OnAccent: "#0E0E0E",
+        Success: "#8EDB9E",
+        Warning: "#F5C065",
+        Danger: "#F28B82",
+        FocusRing: "#FFFFFF",
+        SecondaryContainer: "#2E2E2E",
+        OnSecondaryContainer: "#F5F5F5"
+    );
+
     public static readonly IReadOnlyList<AccentSwatch> AccentSwatches =
     [
         new("coral", "Coral", "#FFA79B", "#C93D1A"),
@@ -54,18 +114,34 @@ public static class ThemePaletteCatalog
         new("stone", "Stone", "#D6D1C7", "#4D4A43"),
     ];
 
-    public static ThemeTokens Resolve(AppThemeId themeId, bool systemIsLight, string? accentId)
+    public static ThemeTokens Resolve(AppThemeId themeId, bool systemIsLight, string? accentId, string? customAccentHex = null)
     {
         var effective = themeId switch
         {
             AppThemeId.Paper => AppThemeId.Paper,
             AppThemeId.Ember => AppThemeId.Ember,
+            AppThemeId.Midnight => AppThemeId.Midnight,
+            AppThemeId.Forest => AppThemeId.Forest,
+            AppThemeId.Mono => AppThemeId.Mono,
             AppThemeId.HighContrast => AppThemeId.Ember,
             _ => systemIsLight ? AppThemeId.Paper : AppThemeId.Ember,
         };
 
         var isLight = effective == AppThemeId.Paper;
-        var baseTokens = isLight ? PaperBase : EmberBase;
+        var baseTokens = effective switch
+        {
+            AppThemeId.Paper => PaperBase,
+            AppThemeId.Midnight => MidnightBase,
+            AppThemeId.Forest => ForestBase,
+            AppThemeId.Mono => MonoBase,
+            _ => EmberBase,
+        };
+
+        if (!string.IsNullOrWhiteSpace(customAccentHex))
+        {
+            var adjusted = EnsureAccessibleAccent(customAccentHex, baseTokens, isLight);
+            return ApplyAccentHex(baseTokens, adjusted, isLight);
+        }
 
         var swatch = AccentSwatches.FirstOrDefault(s => string.Equals(s.Id, accentId, StringComparison.OrdinalIgnoreCase));
         if (swatch is null || string.Equals(swatch.Id, "coral", StringComparison.OrdinalIgnoreCase))
@@ -74,11 +150,35 @@ public static class ThemePaletteCatalog
         }
 
         var accent = isLight ? swatch.LightAccent : swatch.DarkAccent;
+        return ApplyAccentHex(baseTokens, accent, isLight);
+    }
+
+    public static string EnsureAccessibleAccent(string candidateHex, ThemeTokens baseTokens, bool isLight)
+    {
+        var current = candidateHex;
+        for (var i = 0; i < 16; i++)
+        {
+            var onAccent = WcagContrast.ChooseOnAccent(current);
+            var onAccentOk = WcagContrast.ContrastRatio(onAccent, current) >= 4.5;
+            var s0Ok = WcagContrast.ContrastRatio(current, baseTokens.Surface0) >= 3.0;
+            var s1Ok = WcagContrast.ContrastRatio(current, baseTokens.Surface1) >= 3.0;
+            if (onAccentOk && s0Ok && s1Ok)
+            {
+                return current;
+            }
+
+            current = WcagContrast.ShiftLightness(current, isLight ? -0.12 : 0.12);
+        }
+
+        return baseTokens.Accent;
+    }
+
+    private static ThemeTokens ApplyAccentHex(ThemeTokens baseTokens, string accent, bool isLight)
+    {
         var hover = isLight ? WcagContrast.ShiftLightness(accent, -0.10) : WcagContrast.ShiftLightness(accent, 0.14);
         var pressed = isLight ? WcagContrast.ShiftLightness(accent, -0.20) : WcagContrast.ShiftLightness(accent, -0.12);
         var onAccent = WcagContrast.ChooseOnAccent(accent);
         var secondaryContainer = WcagContrast.BlendHex(accent, baseTokens.Surface1, isLight ? 0.18 : 0.22);
-        var onSecondaryContainer = isLight ? baseTokens.TextPrimary : baseTokens.TextPrimary;
 
         return baseTokens with
         {
@@ -88,7 +188,7 @@ public static class ThemePaletteCatalog
             OnAccent = onAccent,
             FocusRing = accent,
             SecondaryContainer = secondaryContainer,
-            OnSecondaryContainer = onSecondaryContainer,
+            OnSecondaryContainer = baseTokens.TextPrimary,
         };
     }
 }
