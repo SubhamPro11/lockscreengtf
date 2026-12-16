@@ -741,7 +741,7 @@
                                 <Button x:Name="CheckUpdatesButton"
                                         Content="Check for updates"
                                         Click="CheckUpdates_Click"
-                                        Style="{StaticResource MaterialFilledButtonStyle}"
+                                        Style="{StaticResource MaterialTonalButtonStyle}"
                                         AutomationProperties.Name="Check for application updates" />
                             </StackPanel>
                         </Grid>

@@ -282,7 +282,7 @@
 
                             <Button x:Name="StartEngineButton"
                                     Content="Start"
-                                    Style="{StaticResource MaterialFilledButtonStyle}"
+                                    Style="{StaticResource MaterialTonalButtonStyle}"
                                     Command="{x:Bind ViewModel.StartCommand}"
                                     IsEnabled="{x:Bind ViewModel.CanStart, Mode=OneWay}"
                                     Visibility="{x:Bind ViewModel.StartButtonVisibility, Mode=OneWay}"

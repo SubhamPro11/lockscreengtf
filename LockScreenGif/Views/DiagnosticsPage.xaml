@@ -261,7 +261,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="12" Visibility="{x:Bind ViewModel.RunningVisibility, Mode=OneWay}">
                         <Button Click="Lock_Click"
                                 Content="Lock now"
-                                Style="{StaticResource GlassPrimaryButtonStyle}"
+                                Style="{StaticResource MaterialTonalButtonStyle}"
                                 AutomationProperties.Name="Lock computer now for testing"
                                 IsEnabled="{x:Bind ViewModel.CanLock, Mode=OneWay}" />
                         <Button Click="Stop_Click"

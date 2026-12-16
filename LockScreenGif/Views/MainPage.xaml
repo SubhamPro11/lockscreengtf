@@ -464,7 +464,7 @@
 
                                         <Border Grid.Column="1" Style="{StaticResource FlatRaisedCardStyle}" Padding="16,14">
                                             <StackPanel Spacing="8">
-                                                <Button Click="RunLiveTest_Click" Style="{StaticResource MaterialFilledButtonStyle}"
+                                                <Button Click="RunLiveTest_Click" Style="{StaticResource MaterialTonalButtonStyle}"
                                                         AutomationProperties.Name="Start 5-second countdown lock test">
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                         <FontIcon Glyph="&#xE768;" FontSize="13" />
@@ -700,9 +700,10 @@
                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
                                                 <TextBlock Text="{Binding DisplayName}"
-                                                           FontFamily="{StaticResource GlassFontMonospace}"
-                                                           FontSize="10" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                                           ToolTipService.ToolTip="{Binding FileName}"
+                                                           Style="{StaticResource CaptionTextStyle}"
+                                                           MaxLines="1"
+                                                           TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
