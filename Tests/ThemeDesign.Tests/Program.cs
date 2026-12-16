@@ -201,4 +201,45 @@ RunTest(
     }
 );
 
+RunTest(
+    "DisplayNameFormatter cleans hyphenated slugs and preserves mixed/spaced names and Unicode",
+    () =>
+    {
+        AssertTrue(
+            DisplayNameFormatter.FormatTitle("geralt-night-rest-the-witcher-3-wild-hunt-moewalls-com.mp4")
+                == "Geralt Night Rest The Witcher 3 Wild Hunt",
+            "Slug with moewalls-com suffix"
+        );
+        AssertTrue(
+            DisplayNameFormatter.FormatTitle("hunt-showdown-death-...x2160.mp4") == "Hunt Showdown Death ...x2160",
+            "Slug with resolution suffix"
+        );
+        AssertTrue(DisplayNameFormatter.FormatTitle("Video Project 7.mp4") == "Video Project 7", "Spaced mixed-case name left unchanged");
+        AssertTrue(DisplayNameFormatter.FormatTitle("🔥 Neon City.mp4") == "🔥 Neon City", "Emoji + spaced name preserved");
+        AssertTrue(
+            DisplayNameFormatter.FormatTitle("दीवाली-nights-festival-moewalls-com.mp4") == "दीवाली Nights Festival",
+            "Unicode Devanagari slug formatted cleanly"
+        );
+    }
+);
+
+RunTest(
+    "WhatsNewCatalog parses structured release notes with zero raw Markdown markup",
+    () =>
+    {
+        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var jsonPath = Path.Combine(repoRoot, "LockScreenGif", "Assets", "whatsnew.json");
+        AssertTrue(File.Exists(jsonPath), "Assets/whatsnew.json exists");
+
+        var release = WhatsNewCatalog.Parse(File.ReadAllText(jsonPath));
+        AssertTrue(release is not null && release.Items.Count > 0, "Parsed items");
+        AssertTrue(!WhatsNewCatalog.ContainsRawMarkup(release!.Version), "Version clean");
+        foreach (var item in release.Items)
+        {
+            AssertTrue(!WhatsNewCatalog.ContainsRawMarkup(item.Title), $"Title clean: {item.Title}");
+            AssertTrue(!WhatsNewCatalog.ContainsRawMarkup(item.Text), $"Text clean: {item.Text}");
+        }
+    }
+);
+
 Console.WriteLine($"All {passed} theme design tests passed.");
