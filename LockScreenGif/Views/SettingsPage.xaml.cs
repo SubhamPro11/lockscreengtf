@@ -472,7 +472,20 @@ public sealed partial class SettingsPage : Page
                 ? "https://api.github.com/repos/SubhamPro11/lockscreengtf/releases?per_page=1"
                 : "https://api.github.com/repos/SubhamPro11/lockscreengtf/releases/latest";
 
-            var json = await UpdateHttpClient.GetStringAsync(endpoint);
+            using var response = await UpdateHttpClient.GetAsync(endpoint);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                Logger.Info($"Update check ({channel}): endpoint returned 404 (no published release).");
+                UpdateStatusInfoBar.Title = "No releases found";
+                UpdateStatusInfoBar.Message = isBeta
+                    ? "No Beta releases are currently published."
+                    : "No Stable releases are currently published. Try switching to Beta.";
+                UpdateStatusInfoBar.Severity = InfoBarSeverity.Informational;
+                UpdateStatusInfoBar.IsOpen = true;
+                return;
+            }
+            response.EnsureSuccessStatusCode();
+            var json = await response.Content.ReadAsStringAsync();
             using var doc = System.Text.Json.JsonDocument.Parse(json);
             System.Text.Json.JsonElement release;
             if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array)
@@ -564,7 +577,7 @@ public sealed partial class SettingsPage : Page
         {
             Logger.Error("Update check failed", ex);
             UpdateStatusInfoBar.Title = "Update check failed";
-            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Message = "Could not check for updates right now. Please try again later.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
             UpdateStatusInfoBar.IsOpen = true;
         }
