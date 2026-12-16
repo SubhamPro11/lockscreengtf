@@ -1195,13 +1195,13 @@
     <!-- MATERIAL 3 BUTTON STYLES (PILL GEOMETRY)                                  -->
     <!-- ========================================================================= -->
 
-    <!-- Material 3 Filled / Primary Button (MinHeight 44, Pill, 2px FocusRing) -->
+    <!-- Material 3 Filled / Primary Button (MinHeight 46, Stadium Pill, 2px FocusRing) -->
     <Style x:Key="MaterialFilledButtonStyle" TargetType="Button">
         <Setter Property="Template" Value="{StaticResource MaterialFilledButtonTemplate}" />
         <Setter Property="Foreground" Value="{ThemeResource OnAccentBrush}" />
-        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
-        <Setter Property="MinHeight" Value="44" />
-        <Setter Property="Padding" Value="22,8" />
+        <Setter Property="CornerRadius" Value="23" />
+        <Setter Property="MinHeight" Value="46" />
+        <Setter Property="Padding" Value="24,0" />
         <Setter Property="FontFamily" Value="{ThemeResource FontBody}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -1213,21 +1213,21 @@
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
-    <!-- Material 3 Filled Large CTA Button (MinHeight 52, FontSize 16) -->
+    <!-- Material 3 Filled Large CTA Button (MinHeight 56, Stadium Pill, FontSize 16) -->
     <Style x:Key="MaterialFilledButtonLargeStyle" TargetType="Button" BasedOn="{StaticResource MaterialFilledButtonStyle}">
-        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
-        <Setter Property="MinHeight" Value="52" />
-        <Setter Property="Padding" Value="26,10" />
+        <Setter Property="CornerRadius" Value="28" />
+        <Setter Property="MinHeight" Value="56" />
+        <Setter Property="Padding" Value="26,0" />
         <Setter Property="FontSize" Value="16" />
     </Style>
 
-    <!-- Material 3 Tonal / Secondary Button (MinHeight 44, Pill) -->
+    <!-- Material 3 Tonal / Secondary Button (MinHeight 46, Stadium Pill) -->
     <Style x:Key="MaterialTonalButtonStyle" TargetType="Button">
         <Setter Property="Template" Value="{StaticResource MaterialTonalButtonTemplate}" />
         <Setter Property="Foreground" Value="{ThemeResource OnSecondaryContainerBrush}" />
-        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
-        <Setter Property="MinHeight" Value="44" />
-        <Setter Property="Padding" Value="22,8" />
+        <Setter Property="CornerRadius" Value="23" />
+        <Setter Property="MinHeight" Value="46" />
+        <Setter Property="Padding" Value="24,0" />
         <Setter Property="FontFamily" Value="{ThemeResource FontBody}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -1239,24 +1239,24 @@
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
-    <!-- Material 3 Tonal Large Button (MinHeight 52, FontSize 16) -->
+    <!-- Material 3 Tonal Large Button (MinHeight 56, Stadium Pill, FontSize 16) -->
     <Style x:Key="MaterialTonalButtonLargeStyle" TargetType="Button" BasedOn="{StaticResource MaterialTonalButtonStyle}">
-        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
-        <Setter Property="MinHeight" Value="52" />
-        <Setter Property="Padding" Value="26,10" />
+        <Setter Property="CornerRadius" Value="28" />
+        <Setter Property="MinHeight" Value="56" />
+        <Setter Property="Padding" Value="26,0" />
         <Setter Property="FontSize" Value="16" />
     </Style>
 
-    <!-- Material 3 Outlined Button (MinHeight 44, Pill) -->
+    <!-- Material 3 Outlined Button (MinHeight 46, Stadium Pill) -->
     <Style x:Key="MaterialOutlinedButtonStyle" TargetType="Button">
         <Setter Property="Template" Value="{StaticResource MaterialOutlinedButtonTemplate}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="{ThemeResource BorderBrushToken}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
-        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
-        <Setter Property="MinHeight" Value="44" />
-        <Setter Property="Padding" Value="22,8" />
+        <Setter Property="CornerRadius" Value="23" />
+        <Setter Property="MinHeight" Value="46" />
+        <Setter Property="Padding" Value="24,0" />
         <Setter Property="FontFamily" Value="{ThemeResource FontBody}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -1268,15 +1268,15 @@
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
-    <!-- Material 3 Text Button (MinHeight 44, Pill) -->
+    <!-- Material 3 Text Button (MinHeight 46, Stadium Pill) -->
     <Style x:Key="MaterialTextButtonStyle" TargetType="Button">
         <Setter Property="Template" Value="{StaticResource MaterialTextButtonTemplate}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Foreground" Value="{ThemeResource AccentBrush}" />
-        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
-        <Setter Property="MinHeight" Value="44" />
-        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="CornerRadius" Value="23" />
+        <Setter Property="MinHeight" Value="46" />
+        <Setter Property="Padding" Value="16,0" />
         <Setter Property="FontFamily" Value="{ThemeResource FontBody}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
