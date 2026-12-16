@@ -1,3 +1,4 @@
+using LockscreenGif.Core.Features.Theme;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
@@ -15,6 +16,16 @@ public static class GlassFallbackManager
     private static AccessibilitySettings? _accessibilitySettings;
     private static bool _forceFallbackForTesting;
     private static bool _isWindowActive = true;
+    private static AppOverrideMode _reduceTransparencyOverride = AppOverrideMode.System;
+
+    public static void SetReduceTransparencyOverride(AppOverrideMode mode)
+    {
+        if (_reduceTransparencyOverride != mode)
+        {
+            _reduceTransparencyOverride = mode;
+            UpdateFallbackState();
+        }
+    }
 
     public static bool ForceFallbackForTesting
     {
@@ -31,7 +42,13 @@ public static class GlassFallbackManager
 
     public static bool IsWindowActive => _isWindowActive;
 
-    public static bool IsTransparencyEnabled => _uiSettings?.AdvancedEffectsEnabled ?? true;
+    public static bool IsTransparencyEnabled =>
+        _reduceTransparencyOverride switch
+        {
+            AppOverrideMode.Enabled => false,
+            AppOverrideMode.Disabled => true,
+            _ => _uiSettings?.AdvancedEffectsEnabled ?? true,
+        };
     public static bool AreAnimationsEnabled => _uiSettings?.AnimationsEnabled ?? true;
     public static bool IsBatterySaverActive => PowerManager.EnergySaverStatus == EnergySaverStatus.On;
     public static bool IsHighContrastActive => _accessibilitySettings?.HighContrast ?? false;

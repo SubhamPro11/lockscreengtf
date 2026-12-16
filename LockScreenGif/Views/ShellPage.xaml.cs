@@ -160,7 +160,7 @@ public sealed partial class ShellPage : Page
         var activeBg = ResolveThemeBrush("NavSelectedBackground");
         var activeFg = ResolveThemeBrush("NavSelectedForeground");
         var inactiveFg = ResolveThemeBrush("NavInactiveForeground");
-        var transparent = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        var transparent = new Microsoft.UI.Xaml.Media.SolidColorBrush(Color.FromArgb(0, 0, 0, 0));
 
         var tabs = new (Button Btn, FontIcon Icon, TextBlock Text, string Tag)[]
         {

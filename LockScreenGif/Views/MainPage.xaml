@@ -406,7 +406,7 @@
                             <!-- Hero Prepared Animation Preview Surface (Radius 28) -->
                             <Border MinHeight="380" MaxHeight="437" HorizontalAlignment="Stretch" Padding="4"
                                     BorderBrush="{ThemeResource GlassOutlineVariantBrush}" BorderThickness="1"
-                                    CornerRadius="28" Background="#0A0908">
+                                    CornerRadius="28" Background="{ThemeResource Surface0Brush}">
                                 <Image x:Name="currentImage" Stretch="Uniform" MaxHeight="420"
                                        AutomationProperties.Name="Prepared lock-screen animation" />
                             </Border>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
+using LockscreenGif.Core.Features.Theme;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Hosting;
@@ -23,11 +24,26 @@ internal static class MotionHelper
     );
 
     private static readonly HashSet<Type> VisitedPages = [];
+    private static AppOverrideMode _reduceMotionOverride = AppOverrideMode.System;
+
+    public static void SetReduceMotionOverride(AppOverrideMode mode)
+    {
+        _reduceMotionOverride = mode;
+    }
 
     public static bool IsReduceMotionEnabled
     {
         get
         {
+            if (_reduceMotionOverride == AppOverrideMode.Enabled)
+            {
+                return true;
+            }
+            if (_reduceMotionOverride == AppOverrideMode.Disabled)
+            {
+                return false;
+            }
+
             try
             {
                 if (File.Exists(ReduceMotionFlagPath))

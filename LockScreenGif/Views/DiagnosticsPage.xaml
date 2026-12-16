@@ -232,7 +232,7 @@
             </Border>
 
             <!-- 3. Active Test Session Status (Obsidian Stage container) -->
-            <Border Background="#0A0908"
+            <Border Background="{ThemeResource Surface0Brush}"
                     BorderBrush="{ThemeResource GlassHairlineBrush}"
                     BorderThickness="1"
                     CornerRadius="{StaticResource GlassRadiusStage}"

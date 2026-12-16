@@ -140,11 +140,7 @@
             <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="{StaticResource GlassTextPrimaryColor}" />
             <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="{StaticResource GlassOnSecondaryContainerColor}" />
 
-            <!-- WinUI 3 AcrylicBrush (In-app acrylic with Base tint and 65% opacity) -->
-            <AcrylicBrush x:Key="GlassBackdropBrush"
-                          TintColor="#1A1110"
-                          TintOpacity="0.75"
-                          FallbackColor="#221816" />
+            <SolidColorBrush x:Key="GlassBackdropBrush" Color="#221816" />
 
             <SolidColorBrush x:Key="GlassSolidSurfaceBrush" Color="#221816" />
             <SolidColorBrush x:Key="GlassSolidBorderBrush" Color="#534341" />
@@ -315,11 +311,7 @@
             <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="{StaticResource GlassTextPrimaryColor}" />
             <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="{StaticResource GlassOnSecondaryContainerColor}" />
 
-            <!-- WinUI 3 AcrylicBrush (In-app acrylic with Base tint and 65% opacity) -->
-            <AcrylicBrush x:Key="GlassBackdropBrush"
-                          TintColor="#1A1110"
-                          TintOpacity="0.75"
-                          FallbackColor="#221816" />
+            <SolidColorBrush x:Key="GlassBackdropBrush" Color="#221816" />
 
             <SolidColorBrush x:Key="GlassSolidSurfaceBrush" Color="#221816" />
             <SolidColorBrush x:Key="GlassSolidBorderBrush" Color="#534341" />
@@ -479,10 +471,7 @@
             <SolidColorBrush x:Key="ComboBoxItemForegroundPointerOver" Color="{StaticResource GlassTextPrimaryColor}" />
             <SolidColorBrush x:Key="ComboBoxItemForegroundSelected" Color="{StaticResource GlassOnSecondaryContainerColor}" />
 
-            <AcrylicBrush x:Key="GlassBackdropBrush"
-                          TintColor="#FFF8F6"
-                          TintOpacity="0.75"
-                          FallbackColor="#FFFFFF" />
+            <SolidColorBrush x:Key="GlassBackdropBrush" Color="#FFFFFF" />
 
             <SolidColorBrush x:Key="GlassSolidSurfaceBrush" Color="#FFFFFF" />
             <SolidColorBrush x:Key="GlassSolidBorderBrush" Color="#D8C2BE" />
@@ -713,13 +702,13 @@
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
-    <!-- Font Families (Bricolage Grotesque + Windows 11 UI Fallback) -->
-    <FontFamily x:Key="GlassFontHeading">ms-appx:///Assets/Fonts/BricolageGrotesque.ttf#Bricolage Grotesque, Bricolage Grotesque, Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
-    <FontFamily x:Key="GlassFontDisplay">ms-appx:///Assets/Fonts/BricolageGrotesque.ttf#Bricolage Grotesque, Bricolage Grotesque, Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
-    <FontFamily x:Key="GlassFontUI">ms-appx:///Assets/Fonts/BricolageGrotesque.ttf#Bricolage Grotesque, Bricolage Grotesque, Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
-    <FontFamily x:Key="GlassFontUi">ms-appx:///Assets/Fonts/BricolageGrotesque.ttf#Bricolage Grotesque, Bricolage Grotesque, Segoe UI Variable, Segoe UI, sans-serif</FontFamily>
-    <FontFamily x:Key="GlassFontMonospace">Cascadia Mono, Consolas, Courier New, monospace</FontFamily>
-    <FontFamily x:Key="InstrumentMonoFont">Cascadia Mono, Consolas, Courier New, monospace</FontFamily>
+    <!-- Font Families (Fraunces Display, Segoe UI Variable Body, DM Mono Numbers, Nirmala UI Devanagari Fallback) -->
+    <FontFamily x:Key="GlassFontHeading">ms-appx:///Assets/Fonts/Fraunces.ttf#Fraunces, ms-appx:///Assets/Fonts/BricolageGrotesque.ttf#Bricolage Grotesque, Segoe UI Variable, Nirmala UI, Segoe UI</FontFamily>
+    <FontFamily x:Key="GlassFontDisplay">ms-appx:///Assets/Fonts/Fraunces.ttf#Fraunces, ms-appx:///Assets/Fonts/BricolageGrotesque.ttf#Bricolage Grotesque, Segoe UI Variable, Nirmala UI, Segoe UI</FontFamily>
+    <FontFamily x:Key="GlassFontUI">Segoe UI Variable, Nirmala UI, Segoe UI</FontFamily>
+    <FontFamily x:Key="GlassFontUi">Segoe UI Variable, Nirmala UI, Segoe UI</FontFamily>
+    <FontFamily x:Key="GlassFontMonospace">ms-appx:///Assets/Fonts/DMMono-Regular.ttf#DM Mono, Cascadia Mono, Consolas, Nirmala UI, monospace</FontFamily>
+    <FontFamily x:Key="InstrumentMonoFont">ms-appx:///Assets/Fonts/DMMono-Regular.ttf#DM Mono, Cascadia Mono, Consolas, Nirmala UI, monospace</FontFamily>
 
     <!-- Font Sizes Scale -->
     <x:Double x:Key="GlassFontSizeCaption">12</x:Double>
@@ -943,17 +932,7 @@
                 <VisualStateGroup x:Name="CommonStates">
                     <VisualState x:Name="Normal">
                         <Storyboard>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="TranslateY" To="0" Duration="0:0:0.22">
-                                <DoubleAnimation.EasingFunction>
-                                    <CubicEase EasingMode="EaseOut" />
-                                </DoubleAnimation.EasingFunction>
-                            </DoubleAnimation>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.22">
-                                <DoubleAnimation.EasingFunction>
-                                    <CubicEase EasingMode="EaseOut" />
-                                </DoubleAnimation.EasingFunction>
-                            </DoubleAnimation>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.22">
+                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="TranslateY" To="0" Duration="0:0:0.18">
                                 <DoubleAnimation.EasingFunction>
                                     <CubicEase EasingMode="EaseOut" />
                                 </DoubleAnimation.EasingFunction>
@@ -962,17 +941,7 @@
                     </VisualState>
                     <VisualState x:Name="PointerOver">
                         <Storyboard>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="TranslateY" To="-2" Duration="0:0:0.22">
-                                <DoubleAnimation.EasingFunction>
-                                    <CubicEase EasingMode="EaseOut" />
-                                </DoubleAnimation.EasingFunction>
-                            </DoubleAnimation>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.20">
-                                <DoubleAnimation.EasingFunction>
-                                    <CubicEase EasingMode="EaseOut" />
-                                </DoubleAnimation.EasingFunction>
-                            </DoubleAnimation>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.20">
+                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="TranslateY" To="-2" Duration="0:0:0.18">
                                 <DoubleAnimation.EasingFunction>
                                     <CubicEase EasingMode="EaseOut" />
                                 </DoubleAnimation.EasingFunction>
@@ -986,8 +955,6 @@
                     <VisualState x:Name="Pressed">
                         <Storyboard>
                             <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="TranslateY" To="0" Duration="0:0:0.08" />
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleX" To="0.98" Duration="0:0:0.08" />
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleY" To="0.98" Duration="0:0:0.08" />
                         </Storyboard>
                         <VisualState.Setters>
                             <Setter Target="OuterBorder.Background" Value="{ThemeResource GlassBtnPrimaryPressedBgBrush}" />
@@ -1043,17 +1010,7 @@
                 <VisualStateGroup x:Name="CommonStates">
                     <VisualState x:Name="Normal">
                         <Storyboard>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="TranslateY" To="0" Duration="0:0:0.22">
-                                <DoubleAnimation.EasingFunction>
-                                    <CubicEase EasingMode="EaseOut" />
-                                </DoubleAnimation.EasingFunction>
-                            </DoubleAnimation>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.22">
-                                <DoubleAnimation.EasingFunction>
-                                    <CubicEase EasingMode="EaseOut" />
-                                </DoubleAnimation.EasingFunction>
-                            </DoubleAnimation>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.22">
+                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="TranslateY" To="0" Duration="0:0:0.18">
                                 <DoubleAnimation.EasingFunction>
                                     <CubicEase EasingMode="EaseOut" />
                                 </DoubleAnimation.EasingFunction>
@@ -1062,17 +1019,7 @@
                     </VisualState>
                     <VisualState x:Name="PointerOver">
                         <Storyboard>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="TranslateY" To="-2" Duration="0:0:0.22">
-                                <DoubleAnimation.EasingFunction>
-                                    <CubicEase EasingMode="EaseOut" />
-                                </DoubleAnimation.EasingFunction>
-                            </DoubleAnimation>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.20">
-                                <DoubleAnimation.EasingFunction>
-                                    <CubicEase EasingMode="EaseOut" />
-                                </DoubleAnimation.EasingFunction>
-                            </DoubleAnimation>
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.20">
+                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="TranslateY" To="-2" Duration="0:0:0.18">
                                 <DoubleAnimation.EasingFunction>
                                     <CubicEase EasingMode="EaseOut" />
                                 </DoubleAnimation.EasingFunction>
@@ -1087,8 +1034,6 @@
                     <VisualState x:Name="Pressed">
                         <Storyboard>
                             <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="TranslateY" To="0" Duration="0:0:0.08" />
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleX" To="0.98" Duration="0:0:0.08" />
-                            <DoubleAnimation Storyboard.TargetName="BtnTransform" Storyboard.TargetProperty="ScaleY" To="0.98" Duration="0:0:0.08" />
                         </Storyboard>
                         <VisualState.Setters>
                             <Setter Target="OuterBorder.Background" Value="{ThemeResource GlassBtnSecondaryPressedBgBrush}" />
