@@ -56,6 +56,12 @@ public sealed partial class HomeViewModel : ObservableObject
     [ObservableProperty]
     private bool _isCloudAvailable;
 
+    [ObservableProperty]
+    private string _whatsNewText = string.Empty;
+
+    [ObservableProperty]
+    private bool _showWhatsNew;
+
     public ObservableCollection<RecentFileEntry> RecentFiles { get; } = [];
 
     public Visibility LoadingVisibility => IsLoading ? Visibility.Visible : Visibility.Collapsed;
@@ -65,6 +71,7 @@ public sealed partial class HomeViewModel : ObservableObject
     public Visibility WallpaperPauseVisibility => IsWallpaperRunning ? Visibility.Visible : Visibility.Collapsed;
     public Visibility CloudActionVisibility => IsCloudAvailable ? Visibility.Visible : Visibility.Collapsed;
     public Visibility RecentVisibility => RecentFiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility WhatsNewVisibility => ShowWhatsNew ? Visibility.Visible : Visibility.Collapsed;
     public string PauseResumeLabel => IsWallpaperPaused ? "Resume wallpaper" : "Pause wallpaper";
     public string PauseResumeGlyph => IsWallpaperPaused ? "\uE768" : "\uE769";
 
@@ -113,6 +120,7 @@ public sealed partial class HomeViewModel : ObservableObject
         }
 
         IsCloudAvailable = cloudAvailable;
+        LoadWhatsNewIfUpdated();
         RefreshNowActive();
 
         IsLoading = false;
@@ -200,6 +208,7 @@ public sealed partial class HomeViewModel : ObservableObject
         OnPropertyChanged(nameof(WallpaperPauseVisibility));
         OnPropertyChanged(nameof(CloudActionVisibility));
         OnPropertyChanged(nameof(RecentVisibility));
+        OnPropertyChanged(nameof(WhatsNewVisibility));
         OnPropertyChanged(nameof(PauseResumeLabel));
         OnPropertyChanged(nameof(PauseResumeGlyph));
     }
@@ -249,6 +258,45 @@ public sealed partial class HomeViewModel : ObservableObject
         else
         {
             await _wallpaperEngine.PauseAsync();
+        }
+    }
+
+    [RelayCommand]
+    private void DismissWhatsNew()
+    {
+        var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LockscreenGif");
+        new Core.Features.Theme.WindowStateStore(appData).MarkVersionSeen(Helpers.BuildInfo.ShortVersion);
+        ShowWhatsNew = false;
+        OnPropertyChanged(nameof(WhatsNewVisibility));
+    }
+
+    private void LoadWhatsNewIfUpdated()
+    {
+        try
+        {
+            var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LockscreenGif");
+            var store = new Core.Features.Theme.WindowStateStore(appData);
+            var snap = store.Load();
+            if (string.Equals(snap.LastSeenVersion, Helpers.BuildInfo.ShortVersion, StringComparison.Ordinal))
+            {
+                ShowWhatsNew = false;
+                return;
+            }
+
+            using var stream = typeof(HomeViewModel).Assembly.GetManifestResourceStream("LockscreenGif.whatsnew.md");
+            if (stream is null)
+            {
+                ShowWhatsNew = false;
+                return;
+            }
+
+            using var reader = new StreamReader(stream);
+            WhatsNewText = reader.ReadToEnd().Trim();
+            ShowWhatsNew = !string.IsNullOrWhiteSpace(WhatsNewText);
+        }
+        catch
+        {
+            ShowWhatsNew = false;
         }
     }
 

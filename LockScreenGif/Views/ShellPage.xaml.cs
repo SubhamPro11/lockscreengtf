@@ -267,6 +267,21 @@ public sealed partial class ShellPage : Page
         TitleBarHelper.ApplySystemThemeToCaptionButtons();
         RefreshCloudTabVisibility();
         FadeInOnStartup();
+        _ = TryShowWelcomeOnceAsync();
+    }
+
+    private async Task TryShowWelcomeOnceAsync()
+    {
+        try
+        {
+            var snap = _windowStateStore.Load();
+            if (!snap.HasSeenWelcome && XamlRoot is not null)
+            {
+                _windowStateStore.MarkWelcomeSeen();
+                await Dialogs.WelcomeDialog.ShowAsync(XamlRoot);
+            }
+        }
+        catch { }
     }
 
     private void FadeInOnStartup()
@@ -333,6 +348,13 @@ public sealed partial class ShellPage : Page
 
         switch (e.Key)
         {
+            case Windows.System.VirtualKey.K:
+                if (XamlRoot is not null)
+                {
+                    _ = Dialogs.CommandPaletteDialog.ShowAsync(XamlRoot);
+                    e.Handled = true;
+                }
+                break;
             case Windows.System.VirtualKey.Number1:
                 NavigateToTab("Lockscreen");
                 e.Handled = true;

@@ -132,6 +132,43 @@
                                           Toggled="AccentFromMediaToggle_Toggled"
                                           AutomationProperties.Name="Accent from active wallpaper or lockscreen" />
                         </Grid>
+
+                        <!-- Unfocused Toast Notifications -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Background notifications" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Notify when lockscreen apply or update check completes while minimized or unfocused." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="NotifyUnfocusedToggle"
+                                          Grid.Column="1"
+                                          VerticalAlignment="Center"
+                                          OnContent="On"
+                                          OffContent="Off"
+                                          Toggled="NotifyUnfocusedToggle_Toggled"
+                                          AutomationProperties.Name="Background notifications when unfocused" />
+                        </Grid>
+
+                        <!-- Show Welcome Again -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="First-run welcome" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Re-open the 3-step introduction and quick theme setup." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <Button x:Name="ShowWelcomeButton"
+                                    Grid.Column="1"
+                                    Content="Show welcome again"
+                                    Click="ShowWelcome_Click"
+                                    Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                    AutomationProperties.Name="Show welcome guide again" />
+                        </Grid>
                     </StackPanel>
                 </Border>
             </StackPanel>

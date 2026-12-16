@@ -240,7 +240,33 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- 3. Recent Items (hidden gracefully when empty) -->
+                <!-- 3. What's New (after version update) -->
+                <Border
+                    Style="{StaticResource FlatRaisedCardStyle}"
+                    Visibility="{x:Bind ViewModel.WhatsNewVisibility, Mode=OneWay}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="What's new" Style="{StaticResource SubtitleTextStyle}" />
+                            <TextBlock
+                                Text="{x:Bind ViewModel.WhatsNewText, Mode=OneWay}"
+                                Style="{StaticResource BodyTextStyle}"
+                                Foreground="{ThemeResource TextSecondaryBrush}" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            Content="Dismiss"
+                            Command="{x:Bind ViewModel.DismissWhatsNewCommand}"
+                            Style="{StaticResource MaterialTextButtonStyle}"
+                            VerticalAlignment="Top"
+                            AutomationProperties.Name="Dismiss What's new card" />
+                    </Grid>
+                </Border>
+
+                <!-- 4. Recent Items (hidden gracefully when empty) -->
                 <StackPanel
                     Spacing="10"
                     Visibility="{x:Bind ViewModel.RecentVisibility, Mode=OneWay}">

@@ -63,6 +63,11 @@ public sealed partial class SettingsPage : Page
             SelectComboByTag(ReduceTransparencyCombo, settings.ReduceTransparency.ToString());
             SelectComboByTag(ReduceMotionCombo, settings.ReduceMotion.ToString());
             AccentFromMediaToggle.IsOn = settings.AccentFromMedia;
+            var appData = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "LockscreenGif"
+            );
+            NotifyUnfocusedToggle.IsOn = new Core.Features.Theme.WindowStateStore(appData).Load().NotifyWhenUnfocused;
         }
         finally
         {
@@ -296,6 +301,32 @@ public sealed partial class SettingsPage : Page
         catch (Exception ex)
         {
             Logger.Warn($"Failed to toggle media accent: {ex.Message}");
+        }
+    }
+
+    private void NotifyUnfocusedToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_updatingToggle)
+        {
+            return;
+        }
+
+        var appData = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LockscreenGif");
+        new Core.Features.Theme.WindowStateStore(appData).SetNotifyWhenUnfocused(NotifyUnfocusedToggle.IsOn);
+    }
+
+    private async void ShowWelcome_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (XamlRoot is not null)
+            {
+                await Dialogs.WelcomeDialog.ShowAsync(XamlRoot);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to open welcome dialog: {ex.Message}");
         }
     }
 
