@@ -34,6 +34,7 @@ public sealed partial class MainPage
         sessions.WindowActivated += PrerequisitesNativeWindow_Activated;
         _lockscreenModeTimer.Start();
         _ = RefreshPrerequisitesAsync();
+        _ = CheckLockscreenHealthAsync();
     }
 
     private void StopLockscreenModePolling()
@@ -46,6 +47,84 @@ public sealed partial class MainPage
         var sessions = App.GetService<WindowsSessionMonitor>();
         sessions.Observed -= PrerequisitesSession_Observed;
         sessions.WindowActivated -= PrerequisitesNativeWindow_Activated;
+    }
+
+    private async void MyLockscreens_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot == null)
+        {
+            return;
+        }
+
+        var store = App.GetService<LockscreenGif.Features.LockscreenReliability.LockscreenLibraryStore>();
+        var dialog = new LockscreenGif.Features.LockscreenReliability.MyLockscreensDialog(
+            store,
+            async filePath =>
+            {
+                var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(filePath);
+                await ProcessFileAsync(file);
+            }
+        )
+        {
+            XamlRoot = XamlRoot,
+        };
+        await dialog.ShowAsync();
+    }
+
+    private async Task CheckLockscreenHealthAsync()
+    {
+        try
+        {
+            var healthService = App.GetService<LockscreenGif.Features.LockscreenReliability.LockscreenHealthService>();
+            var store = App.GetService<LockscreenGif.Features.LockscreenReliability.LockscreenLibraryStore>();
+            var result = await healthService.CheckHealthAsync();
+            if (result.Status != LockscreenGif.Features.LockscreenReliability.LockscreenHealthStatus.PossiblyReset || !_prerequisitesLoaded)
+            {
+                return;
+            }
+
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (!_prerequisitesLoaded)
+                {
+                    return;
+                }
+
+                HealthStatusInfoBar.Title = "Lockscreen may need re-apply";
+                HealthStatusInfoBar.Message = result.Reason ?? "Windows state changed since your last apply.";
+
+                var reapplyBtn = new Button { Content = "Re-apply" };
+                reapplyBtn.Click += async (_, _) =>
+                {
+                    var entry = await store.GetEntryByIdAsync(result.LibraryEntryId);
+                    if (entry != null && File.Exists(entry.FilePath))
+                    {
+                        HealthStatusInfoBar.IsOpen = false;
+                        var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(entry.FilePath);
+                        await ProcessFileAsync(file);
+                    }
+                    else
+                    {
+                        MyLockscreens_Click(this, new RoutedEventArgs());
+                    }
+                };
+
+                var dismissBtn = new HyperlinkButton { Content = "Dismiss for this version", Padding = new Thickness(0) };
+                dismissBtn.Click += async (_, _) =>
+                {
+                    HealthStatusInfoBar.IsOpen = false;
+                    await store.DismissHealthWarningForBuildAsync(result.BuildKey);
+                };
+
+                HealthStatusInfoBar.ActionButton = reapplyBtn;
+                HealthStatusInfoBar.Content = dismissBtn;
+                HealthStatusInfoBar.IsOpen = true;
+            });
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Lockscreen health check failed: {ex.Message}");
+        }
     }
 
     private async void OpenSetupCheck_Click(object sender, RoutedEventArgs e)

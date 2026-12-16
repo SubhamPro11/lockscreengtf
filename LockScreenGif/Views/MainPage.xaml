@@ -97,6 +97,9 @@
                         <InfoBar x:Name="OperationStatus" Severity="Informational" IsOpen="False"
                                  AutomationProperties.LiveSetting="Polite" />
 
+                        <InfoBar x:Name="HealthStatusInfoBar" Severity="Warning" IsOpen="False" IsClosable="False"
+                                 AutomationProperties.LiveSetting="Polite" />
+
                         <InfoBar x:Name="EnvironmentStatusInfoBar" IsOpen="False" IsClosable="True" Severity="Warning"
                                  AutomationProperties.LiveSetting="Assertive" />
 
@@ -768,6 +771,10 @@
                                                 Style="{StaticResource MaterialOutlinedButtonStyle}"
                                                 AutomationProperties.Name="Run setup and compatibility check"
                                                 Click="OpenSetupCheck_Click" />
+                                        <Button x:Name="MyLockscreensButton" Content="My Lockscreens"
+                                                Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                                AutomationProperties.Name="Open My Lockscreens library"
+                                                Click="MyLockscreens_Click" />
                                     </StackPanel>
                                 </StackPanel>
                             </Expander>

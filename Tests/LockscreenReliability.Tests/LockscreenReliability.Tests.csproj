@@ -9,6 +9,8 @@
     <Compile Include="../../LockScreenGif/Features/Reporting/ReportingConstants.cs" Link="Production/ReportingConstants.cs" />
     <Compile Include="../../LockScreenGif/Features/Reporting/ReportRedactor.cs" Link="Production/ReportRedactor.cs" />
     <Compile Include="../../LockScreenGif/Features/LockscreenReliability/LockscreenSetupCheckEvaluator.cs" Link="Production/LockscreenSetupCheckEvaluator.cs" />
+    <Compile Include="../../LockScreenGif/Features/LockscreenReliability/LockscreenLibraryStore.cs" Link="Production/LockscreenLibraryStore.cs" />
+    <Compile Include="../../LockScreenGif/Features/LockscreenReliability/LockscreenHealthEvaluator.cs" Link="Production/LockscreenHealthEvaluator.cs" />
     <Compile Include="../../LockScreenGif/Features/LockscreenReliability/GitHubIssueBuilder.cs" Link="Production/GitHubIssueBuilder.cs" />
   </ItemGroup>
 </Project>

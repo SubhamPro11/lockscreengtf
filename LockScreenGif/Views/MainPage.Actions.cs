@@ -131,11 +131,74 @@ public sealed partial class MainPage
                 }
                 _lastAppliedResult = result;
                 _lastAppliedSourcePath = sourcePath;
+                _ = RecordSuccessfulApplyToLibraryAsync(
+                    sourcePath,
+                    Flow.Source == MainFlowSource.Video ? "Video" : "Gif",
+                    _sourceFile?.Name ?? Path.GetFileName(sourcePath)
+                );
+                HealthStatusInfoBar.IsOpen = false;
                 _notificationService.Show(string.Format("AppNotificationSuccess".GetLocalized(), AppContext.BaseDirectory));
             },
             MainFlowOperation.Applying,
             changesLockscreen: true
         );
+    }
+
+    private async Task RecordSuccessfulApplyToLibraryAsync(string preparedGifPath, string sourceType, string sourceName)
+    {
+        try
+        {
+            var store = App.GetService<LockscreenGif.Features.LockscreenReliability.LockscreenLibraryStore>();
+            int? ubr = null;
+            try
+            {
+                using var ntKey = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+                if (ntKey?.GetValue("UBR") is int u)
+                {
+                    ubr = u;
+                }
+            }
+            catch { }
+
+            var rawMode = LockscreenGif.Services.Lockscreen.LockscreenSettings.InferMode();
+            var mode = rawMode switch
+            {
+                LockscreenService.LockScreenMode.PictureOrOther => LockscreenGif
+                    .Features
+                    .LockscreenReliability
+                    .SetupCheckLockScreenMode
+                    .PictureOrOther,
+                LockscreenService.LockScreenMode.Spotlight => LockscreenGif
+                    .Features
+                    .LockscreenReliability
+                    .SetupCheckLockScreenMode
+                    .Spotlight,
+                LockscreenService.LockScreenMode.Slideshow => LockscreenGif
+                    .Features
+                    .LockscreenReliability
+                    .SetupCheckLockScreenMode
+                    .Slideshow,
+                _ => LockscreenGif.Features.LockscreenReliability.SetupCheckLockScreenMode.Unknown,
+            };
+
+            var settingsSummary =
+                sourceType == "Video"
+                    ? $"{_lastAppliedResult?.SourceWidth ?? 0}x{_lastAppliedResult?.SourceHeight ?? 0} · {_startFrame}-{_endFrame}"
+                    : "Original GIF";
+
+            var record = new LockscreenGif.Features.LockscreenReliability.LockscreenApplyRecord
+            {
+                AppliedAtUtc = DateTimeOffset.UtcNow,
+                OsBuild = Environment.OSVersion.Version.Build,
+                OsUbr = ubr,
+                LockScreenMode = mode,
+            };
+            await store.RecordAppliedAsync(preparedGifPath, sourceType, sourceName, settingsSummary, record);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to save lockscreen library entry: {ex.Message}");
+        }
     }
 
     private void ShowApplyOutcome()

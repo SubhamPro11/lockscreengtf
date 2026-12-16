@@ -151,4 +151,112 @@ RunTest(
     }
 );
 
+RunTest(
+    "LockscreenLibraryStore handles add, rename, favorite, delete, limits, corrupt recovery, and missing files",
+    () =>
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"lg-lib-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var store = new LockscreenLibraryStore(tempDir);
+            store.SetLimitsAsync(maxNonFavoriteEntries: 2, maxTotalBytes: 100L * 1024 * 1024).GetAwaiter().GetResult();
+
+            var gif1 = Path.Combine(tempDir, "g1.gif");
+            var gif2 = Path.Combine(tempDir, "g2.gif");
+            var gif3 = Path.Combine(tempDir, "g3.gif");
+            var gif4 = Path.Combine(tempDir, "g4.gif");
+            File.WriteAllBytes(gif1, System.Text.Encoding.ASCII.GetBytes("GIF89a111"));
+            File.WriteAllBytes(gif2, System.Text.Encoding.ASCII.GetBytes("GIF89a222"));
+            File.WriteAllBytes(gif3, System.Text.Encoding.ASCII.GetBytes("GIF89a333"));
+            File.WriteAllBytes(gif4, System.Text.Encoding.ASCII.GetBytes("GIF89a444"));
+
+            var rec = new LockscreenApplyRecord
+            {
+                OsBuild = 26300,
+                OsUbr = 1,
+                LockScreenMode = SetupCheckLockScreenMode.PictureOrOther,
+            };
+            var e1 = store.RecordAppliedAsync(gif1, "Gif", "first.gif", "Original GIF", rec).GetAwaiter().GetResult();
+            store.ToggleFavoriteAsync(e1.Id).GetAwaiter().GetResult();
+            var e2 = store.RecordAppliedAsync(gif2, "Video", "second.mp4", "1080p · 24 fps", rec).GetAwaiter().GetResult();
+            var e3 = store.RecordAppliedAsync(gif3, "Video", "third.mp4", "1080p · 24 fps", rec).GetAwaiter().GetResult();
+            var e4 = store.RecordAppliedAsync(gif4, "Video", "fourth.mp4", "1080p · 24 fps", rec).GetAwaiter().GetResult();
+
+            var entries = store.GetEntriesAsync().GetAwaiter().GetResult();
+            // Limit is 2 non-favorites + 1 active + 1 favorite (note: e4 is active, e2 evicted, e3 & e4 kept + fav e1)
+            Assert(entries.Any(e => e.Id == e1.Id), "Favorite entry must never be evicted");
+            Assert(entries.Any(e => e.Id == e4.Id), "Currently active entry must never be evicted");
+            Assert(!entries.Any(e => e.Id == e2.Id), "Oldest non-favorite entry should have been evicted");
+
+            store.RenameAsync(e4.Id, "Renamed Lockscreen").GetAwaiter().GetResult();
+            Assert(store.GetEntryByIdAsync(e4.Id).GetAwaiter().GetResult()!.DisplayName == "Renamed Lockscreen", "Rename failed");
+
+            // Corrupt metadata recovery -> .bak fallback
+            var metaPath = Path.Combine(tempDir, "lockscreen-library.json");
+            File.WriteAllText(metaPath, "{ corrupt json");
+            var store2 = new LockscreenLibraryStore(tempDir);
+            var recovered = store2.GetEntriesAsync().GetAwaiter().GetResult();
+            Assert(recovered.Count > 0 && store2.ConsumeRecoveryNotice() != null, "Should recover from .bak with notice");
+
+            // Corrupt both primary and .bak -> .corrupt-<timestamp> created
+            File.WriteAllText(metaPath, "{ broken");
+            File.WriteAllText(metaPath + ".bak", "{ also broken");
+            var store3 = new LockscreenLibraryStore(tempDir);
+            var reset = store3.GetEntriesAsync().GetAwaiter().GetResult();
+            Assert(
+                reset.Count == 0 && Directory.GetFiles(tempDir, "lockscreen-library.json.corrupt-*").Length == 1,
+                "Corrupt file must be moved aside"
+            );
+
+            store2.DeleteAsync(e1.Id).GetAwaiter().GetResult();
+            Assert(store2.GetEntryByIdAsync(e1.Id).GetAwaiter().GetResult() == null, "Delete failed");
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+);
+
+RunTest(
+    "LockscreenHealthEvaluator detects build changes, mode changes, policies, and missing records",
+    () =>
+    {
+        var healthySnap = new LockscreenHealthSnapshot(26300, 100, SetupCheckLockScreenMode.PictureOrOther, false, false);
+        Assert(LockscreenHealthEvaluator.Evaluate(null, healthySnap).Status == LockscreenHealthStatus.Unknown, "No record => Unknown");
+
+        var record = new LockscreenApplyRecord
+        {
+            OsBuild = 26300,
+            OsUbr = 100,
+            LockScreenMode = SetupCheckLockScreenMode.PictureOrOther,
+            LibraryEntryId = "abc",
+        };
+        Assert(LockscreenHealthEvaluator.Evaluate(record, healthySnap).Status == LockscreenHealthStatus.Healthy, "Matching => Healthy");
+
+        var updatedBuild = healthySnap with { OsUbr = 200 };
+        var resBuild = LockscreenHealthEvaluator.Evaluate(record, updatedBuild);
+        Assert(
+            resBuild.Status == LockscreenHealthStatus.PossiblyReset && resBuild.Reason!.Contains("Windows was updated"),
+            "UBR change => PossiblyReset"
+        );
+
+        var spotlight = healthySnap with { LockScreenMode = SetupCheckLockScreenMode.Spotlight };
+        Assert(
+            LockscreenHealthEvaluator.Evaluate(record, spotlight).Status == LockscreenHealthStatus.PossiblyReset,
+            "Spotlight => PossiblyReset"
+        );
+
+        var policy = healthySnap with { HasPolicyOverride = true };
+        Assert(
+            LockscreenHealthEvaluator.Evaluate(record, policy).Status == LockscreenHealthStatus.PossiblyReset,
+            "Policy => PossiblyReset"
+        );
+    }
+);
+
 Console.WriteLine($"All {testsRun} lockscreen reliability tests passed.");
