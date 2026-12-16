@@ -135,4 +135,27 @@ RunTest(
     }
 );
 
+RunTest(
+    "WindowStateStore saves and restores last visited page key",
+    () =>
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "LockscreenGifWinStateTest_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var store = new WindowStateStore(dir);
+            AssertTrue(store.Load().LastPageKey is null, "Initial LastPageKey is null");
+            store.SaveLastPageKey("LockscreenGif.ViewModels.SettingsViewModel");
+            AssertTrue(store.Load().LastPageKey == "LockscreenGif.ViewModels.SettingsViewModel", "LastPageKey restored");
+        }
+        finally
+        {
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        }
+    }
+);
+
 Console.WriteLine($"All {passed} theme design tests passed.");

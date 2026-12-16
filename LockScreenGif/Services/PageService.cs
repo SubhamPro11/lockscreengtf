@@ -24,6 +24,14 @@ public class PageService : IPageService
         Configure<SettingsViewModel, SettingsPage>();
     }
 
+    public bool ContainsKey(string key)
+    {
+        lock (_pages)
+        {
+            return _pages.ContainsKey(key);
+        }
+    }
+
     public Type GetPageType(string key)
     {
         Type? pageType;

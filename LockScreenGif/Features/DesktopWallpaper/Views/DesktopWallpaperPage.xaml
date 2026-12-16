@@ -5,6 +5,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:LockscreenGif.Features.DesktopWallpaper.Models"
+    xmlns:custom="using:LockscreenGif.CustomControls"
     xmlns:vm="using:LockscreenGif.Features.DesktopWallpaper.ViewModels"
     mc:Ignorable="d"
     UseLayoutRounding="True">
@@ -28,7 +29,7 @@
                             <Setter Target="LeftColumnDef.Width" Value="*" />
                             <Setter Target="RightColumnDef.Width" Value="0" />
                             <Setter Target="SettingsPanel.(Grid.Column)" Value="0" />
-                            <Setter Target="SettingsPanel.(Grid.Row)" Value="1" />
+                            <Setter Target="SettingsPanel.(Grid.Row)" Value="2" />
                             <Setter Target="SettingsPanel.Margin" Value="0,24,0,0" />
                             <Setter Target="DropTargetCard.MinHeight" Value="300" />
                             <Setter Target="ActivePreviewBorder.MinHeight" Value="320" />
@@ -43,12 +44,19 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
+
+            <custom:PageHeader
+                Grid.Row="0"
+                Grid.ColumnSpan="2"
+                Title="Desktop wallpaper"
+                Subtitle="Play animated video wallpapers behind your desktop icons." />
 
             <!-- =================================================================== -->
             <!-- LEFT COLUMN: DESKTOP PREVIEW STAGE, PLAYBACK TRAY & URL INPUT       -->
             <!-- =================================================================== -->
-            <StackPanel Grid.Column="0" Grid.Row="0" Spacing="18">
+            <StackPanel Grid.Column="0" Grid.Row="1" Spacing="18">
                 <!-- Development Status Tag -->
                 <InfoBar x:Name="WallpaperDevNotice"
                          IsOpen="True"
@@ -315,7 +323,7 @@
             <!-- =================================================================== -->
             <!-- RIGHT COLUMN: WORKING SETTINGS PANEL                                -->
             <!-- =================================================================== -->
-            <StackPanel x:Name="SettingsPanel" Grid.Column="1" Grid.Row="0" Spacing="22">
+            <StackPanel x:Name="SettingsPanel" Grid.Column="1" Grid.Row="1" Spacing="22">
                 <!-- 1. Heading & Subtitle (Figma 7:652) -->
                 <StackPanel Spacing="10">
                     <TextBlock Text="Live wallpaper"

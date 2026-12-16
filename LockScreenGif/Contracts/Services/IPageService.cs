@@ -3,4 +3,6 @@
 public interface IPageService
 {
     Type GetPageType(string key);
+
+    bool ContainsKey(string key);
 }

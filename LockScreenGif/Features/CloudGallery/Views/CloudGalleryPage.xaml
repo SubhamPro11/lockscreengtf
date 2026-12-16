@@ -21,10 +21,7 @@
             </Grid.ColumnDefinitions>
             <StackPanel Spacing="4">
                 <TextBlock Text="Cloud Gallery"
-                           FontFamily="{StaticResource GlassFontDisplay}"
-                           FontSize="28"
-                           FontWeight="SemiBold"
-                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                           Style="{StaticResource TitleTextStyle}" />
                 <TextBlock Text="Browse curated animated lockscreens, download locally, and apply with your existing lockscreen pipeline."
                            FontFamily="{StaticResource GlassFontUi}"
                            FontSize="14"

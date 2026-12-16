@@ -66,7 +66,7 @@
                                     <Setter Target="LeftColumnDef.Width" Value="*" />
                                     <Setter Target="RightColumnDef.Width" Value="0" />
                                     <Setter Target="WorkingPanel.(Grid.Column)" Value="0" />
-                                    <Setter Target="WorkingPanel.(Grid.Row)" Value="1" />
+                                    <Setter Target="WorkingPanel.(Grid.Row)" Value="2" />
                                     <Setter Target="WorkingPanel.Margin" Value="0,24,0,0" />
                                     <Setter Target="DropTargetCard.MinHeight" Value="300" />
                                 </VisualState.Setters>
@@ -80,12 +80,19 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
+
+                    <local:PageHeader
+                        Grid.Row="0"
+                        Grid.ColumnSpan="2"
+                        Title="Lockscreen"
+                        Subtitle="Trim and apply animated GIFs or videos to your Windows lock screen." />
 
                     <!-- =================================================================== -->
                     <!-- LEFT COLUMN: MAIN MEDIA STAGE                                       -->
                     <!-- =================================================================== -->
-                    <StackPanel x:Name="StageColumn" Grid.Column="0" Grid.Row="0" Spacing="16">
+                    <StackPanel x:Name="StageColumn" Grid.Column="0" Grid.Row="1" Spacing="16">
                         <StackPanel.ChildrenTransitions>
                             <TransitionCollection>
                                 <EntranceThemeTransition IsStaggeringEnabled="False" />
@@ -509,7 +516,7 @@
                     <!-- =================================================================== -->
                     <!-- RIGHT COLUMN: WORKING PANEL (Heading, Progress, Actions, Recent)    -->
                     <!-- =================================================================== -->
-                    <StackPanel x:Name="WorkingPanel" Grid.Column="1" Grid.Row="0" Spacing="24">
+                    <StackPanel x:Name="WorkingPanel" Grid.Column="1" Grid.Row="1" Spacing="24">
 
                         <!-- 1. Fraunces Heading & Subtitle -->
                         <StackPanel Spacing="10">
