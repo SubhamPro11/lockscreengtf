@@ -9,8 +9,9 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel
-            MaxWidth="1120"
-            Margin="28,20,28,48"
+            MaxWidth="{StaticResource PageMaxWidth}"
+            HorizontalAlignment="Stretch"
+            Padding="28,20,28,48"
             Spacing="{ThemeResource DensitySectionSpacing}">
 
             <custom:PageHeader

@@ -48,7 +48,7 @@
     <Grid Background="Transparent">
         <ScrollViewer x:Name="StageScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,8,0,48">
             <ContentControl x:Name="PageContent" HorizontalContentAlignment="Stretch">
-                <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Center" MaxWidth="1280" Padding="36,20,36,32" ColumnSpacing="36">
+                <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Stretch" MaxWidth="{StaticResource PageMaxWidth}" Padding="28,20,28,32" ColumnSpacing="32">
                     <VisualStateManager.VisualStateGroups>
                         <VisualStateGroup>
                             <VisualState x:Name="WideLayoutState">
@@ -61,7 +61,7 @@
                                     <AdaptiveTrigger MinWindowWidth="0" />
                                 </VisualState.StateTriggers>
                                 <VisualState.Setters>
-                                    <Setter Target="LayoutRootGrid.Padding" Value="20,16,20,32" />
+                                    <Setter Target="LayoutRootGrid.Padding" Value="24,16,24,32" />
                                     <Setter Target="LayoutRootGrid.ColumnSpacing" Value="0" />
                                     <Setter Target="LeftColumnDef.Width" Value="*" />
                                     <Setter Target="RightColumnDef.Width" Value="0" />
