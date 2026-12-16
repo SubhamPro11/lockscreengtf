@@ -11,6 +11,7 @@
     <Compile Include="../../LockScreenGif/Features/LockscreenReliability/LockscreenSetupCheckEvaluator.cs" Link="Production/LockscreenSetupCheckEvaluator.cs" />
     <Compile Include="../../LockScreenGif/Features/LockscreenReliability/LockscreenLibraryStore.cs" Link="Production/LockscreenLibraryStore.cs" />
     <Compile Include="../../LockScreenGif/Features/LockscreenReliability/LockscreenHealthEvaluator.cs" Link="Production/LockscreenHealthEvaluator.cs" />
+    <Compile Include="../../LockScreenGif/Features/LockscreenReliability/LockscreenQualityPresets.cs" Link="Production/LockscreenQualityPresets.cs" />
     <Compile Include="../../LockScreenGif/Features/LockscreenReliability/GitHubIssueBuilder.cs" Link="Production/GitHubIssueBuilder.cs" />
   </ItemGroup>
 </Project>

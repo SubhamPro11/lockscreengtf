@@ -259,4 +259,54 @@ RunTest(
     }
 );
 
+RunTest(
+    "Quality presets preserve Balanced defaults and extrapolate sample sizes accurately",
+    () =>
+    {
+        var balanced = LockscreenQualityPresets.GetSpec(LockscreenQualityPreset.Balanced, 1920, 60.0);
+        Assert(
+            balanced.TargetWidthOrZeroForOriginal == 0 && balanced.TargetFpsOrZeroForAll == 0.0 && balanced.Quality == 85,
+            "Balanced preset must equal today's exact defaults (Original, All frames, Quality 85)"
+        );
+
+        var small = LockscreenQualityPresets.GetSpec(LockscreenQualityPreset.Small, 1920, 60.0);
+        Assert(
+            small.TargetWidthOrZeroForOriginal == 1280 && small.TargetFpsOrZeroForAll == 15.0 && small.Quality == 75,
+            "Small preset mismatch"
+        );
+
+        var best = LockscreenQualityPresets.GetSpec(LockscreenQualityPreset.Best, 3840, 60.0);
+        Assert(best.TargetWidthOrZeroForOriginal == 0 && best.TargetFpsOrZeroForAll == 0.0 && best.Quality == 95, "Best preset mismatch");
+
+        var est = LockscreenQualityPresets.ExtrapolateEstimatedSizeBytes(sampleBytes: 120_000, sampleFrameCount: 6, totalFrameCount: 120);
+        Assert(est == 2_400_000, $"Expected 2,400,000 bytes, got {est}");
+        Assert(LockscreenQualityPresets.ExtrapolateEstimatedSizeBytes(0, 6, 120) == 0, "Zero sample must yield 0");
+    }
+);
+
+RunTest(
+    "Quality presets preserve Balanced defaults and extrapolate sample sizes accurately",
+    () =>
+    {
+        var balanced = LockscreenQualityPresets.GetSpec(LockscreenQualityPreset.Balanced, 1920, 60.0);
+        Assert(
+            balanced.TargetWidthOrZeroForOriginal == 0 && balanced.TargetFpsOrZeroForAll == 0.0 && balanced.Quality == 85,
+            "Balanced preset must equal today's exact defaults (Original, All frames, Quality 85)"
+        );
+
+        var small = LockscreenQualityPresets.GetSpec(LockscreenQualityPreset.Small, 1920, 60.0);
+        Assert(
+            small.TargetWidthOrZeroForOriginal == 1280 && small.TargetFpsOrZeroForAll == 15.0 && small.Quality == 75,
+            "Small preset mismatch"
+        );
+
+        var best = LockscreenQualityPresets.GetSpec(LockscreenQualityPreset.Best, 3840, 60.0);
+        Assert(best.TargetWidthOrZeroForOriginal == 0 && best.TargetFpsOrZeroForAll == 0.0 && best.Quality == 95, "Best preset mismatch");
+
+        var est = LockscreenQualityPresets.ExtrapolateEstimatedSizeBytes(sampleBytes: 120_000, sampleFrameCount: 6, totalFrameCount: 120);
+        Assert(est == 2_400_000, $"Expected 2,400,000 bytes, got {est}");
+        Assert(LockscreenQualityPresets.ExtrapolateEstimatedSizeBytes(0, 6, 120) == 0, "Zero sample must yield 0");
+    }
+);
+
 Console.WriteLine($"All {testsRun} lockscreen reliability tests passed.");

@@ -169,11 +169,39 @@
                                     <MediaPlayerElement x:Name="VideoPreview" AreTransportControlsEnabled="False" MaxHeight="430" />
                                     <Image x:Name="PreviewStill" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False" MaxHeight="430" />
 
-                                    <!-- Editorial Serif Lock Screen Clock Overlay (Figma 7:496) -->
-                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,42,0,0" Spacing="4" IsHitTestVisible="False">
-                                        <TextBlock Text="10:24" Style="{StaticResource HeroClockTextStyle}" FontSize="96" Foreground="#F5EDE5" HorizontalAlignment="Center" />
-                                        <TextBlock Text="Wednesday, November 18" FontSize="17" Foreground="#F5EDE5" HorizontalAlignment="Center" />
-                                    </StackPanel>
+                                    <!-- Editorial Serif Lock Screen Clock, Notification & Safe-Area Overlay -->
+                                    <Grid x:Name="LockScreenOverlayLayer" IsHitTestVisible="False">
+                                        <Border x:Name="SafeAreaGuideBorder"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Top"
+                                                Margin="0,30,0,0"
+                                                Padding="28,10,28,14"
+                                                CornerRadius="16"
+                                                BorderBrush="#80F5EDE5"
+                                                BorderThickness="1.5">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Text="SAFE AREA (CLOCK &amp; DATE)"
+                                                           FontFamily="{StaticResource GlassFontMonospace}"
+                                                           FontSize="9"
+                                                           Foreground="#B3F5EDE5"
+                                                           HorizontalAlignment="Center" />
+                                                <TextBlock Text="10:24" Style="{StaticResource HeroClockTextStyle}" FontSize="96" Foreground="#F5EDE5" HorizontalAlignment="Center" />
+                                                <TextBlock Text="Wednesday, November 18" FontSize="17" Foreground="#F5EDE5" HorizontalAlignment="Center" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border HorizontalAlignment="Center"
+                                                VerticalAlignment="Top"
+                                                Margin="0,218,0,0"
+                                                Background="#4D120D12"
+                                                BorderBrush="#40F5EDE5"
+                                                BorderThickness="1"
+                                                CornerRadius="14"
+                                                Padding="14,6">
+                                            <TextBlock Text="Notifications · Lock screen preview"
+                                                       FontSize="11"
+                                                       Foreground="#E6F5EDE5" />
+                                        </Border>
+                                    </Grid>
 
                                     <!-- Floating Glass Playback Tray at Bottom of Preview (Figma 7:498) -->
                                     <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,22"
@@ -218,6 +246,24 @@
                                     </Border>
                                 </Grid>
                             </Border>
+
+                            <!-- Preview Overlay & Safe-Area Controls -->
+                            <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Left">
+                                <ToggleSwitch x:Name="ShowLockOverlayToggle"
+                                              OnContent="Show lock screen overlay"
+                                              OffContent="Show lock screen overlay"
+                                              IsOn="True"
+                                              Style="{StaticResource GlassToggleSwitchStyle}"
+                                              Toggled="ShowLockOverlayToggle_Toggled"
+                                              AutomationProperties.Name="Show lock screen overlay" />
+                                <CheckBox x:Name="ShowSafeAreaCheck"
+                                          Content="Safe area guide"
+                                          IsChecked="True"
+                                          Checked="ShowSafeAreaCheck_Changed"
+                                          Unchecked="ShowSafeAreaCheck_Changed"
+                                          VerticalAlignment="Center"
+                                          AutomationProperties.Name="Show lock screen safe area guide" />
+                            </StackPanel>
 
                             <!-- Trim Controls & Boundary Cards -->
                             <ContentControl x:Name="TrimEditorHost" HorizontalContentAlignment="Stretch">
@@ -363,6 +409,20 @@
                                             </Grid>
 
                                             <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
+
+                                            <!-- Quality Presets -->
+                                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <TextBlock Text="Preset" Style="{StaticResource SettingTitleStyle}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <Button x:Name="PresetSmallButton" Content="Small" Tag="Small" Click="QualityPreset_Click"
+                                                        Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                                        AutomationProperties.Name="Small quality preset" />
+                                                <Button x:Name="PresetBalancedButton" Content="Balanced" Tag="Balanced" Click="QualityPreset_Click"
+                                                        Style="{StaticResource MaterialTonalButtonStyle}"
+                                                        AutomationProperties.Name="Balanced quality preset (default)" />
+                                                <Button x:Name="PresetBestButton" Content="Best" Tag="Best" Click="QualityPreset_Click"
+                                                        Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                                        AutomationProperties.Name="Best quality preset" />
+                                            </StackPanel>
 
                                             <!-- Controls -->
                                             <Grid ColumnSpacing="16" x:Name="ComboSettingsStack" Visibility="Visible">
