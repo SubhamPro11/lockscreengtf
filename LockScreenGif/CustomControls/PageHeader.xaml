@@ -18,6 +18,8 @@
                 x:Name="SubtitleTextBlock"
                 Text="{x:Bind Subtitle, Mode=OneWay}"
                 Style="{StaticResource BodyTextStyle}"
+                TextWrapping="Wrap"
+                TextTrimming="None"
                 Foreground="{ThemeResource TextSecondaryBrush}"
                 Visibility="{x:Bind SubtitleVisibility, Mode=OneWay}" />
         </StackPanel>

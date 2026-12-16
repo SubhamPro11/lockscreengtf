@@ -8,7 +8,7 @@
   --space-32: 32px;
   --radius-small: 8px;
   --radius-card: 16px;
-  --radius-pill: 999px;
+  --radius-pill: 22px;
 }
 [data-theme="ember"] {
   --color-surface0: #12110F;

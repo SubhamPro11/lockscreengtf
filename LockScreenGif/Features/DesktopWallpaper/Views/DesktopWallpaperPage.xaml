@@ -11,7 +11,7 @@
     UseLayoutRounding="True">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,8,0,96">
-        <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Center" MaxWidth="1280" Padding="36,20,36,72" ColumnSpacing="36">
+        <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Stretch" MaxWidth="{StaticResource PageMaxWidth}" Padding="28,20,28,72" ColumnSpacing="32">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup>
                     <VisualState x:Name="WideLayoutState">
@@ -24,7 +24,7 @@
                             <AdaptiveTrigger MinWindowWidth="0" />
                         </VisualState.StateTriggers>
                         <VisualState.Setters>
-                            <Setter Target="LayoutRootGrid.Padding" Value="20,16,20,72" />
+                            <Setter Target="LayoutRootGrid.Padding" Value="24,16,24,72" />
                             <Setter Target="LayoutRootGrid.ColumnSpacing" Value="0" />
                             <Setter Target="LeftColumnDef.Width" Value="*" />
                             <Setter Target="RightColumnDef.Width" Value="0" />
@@ -51,7 +51,17 @@
                 Grid.Row="0"
                 Grid.ColumnSpan="2"
                 Title="Desktop wallpaper"
-                Subtitle="Play animated video wallpapers behind your desktop icons." />
+                Subtitle="Play animated video wallpapers behind your desktop icons.">
+                <custom:PageHeader.RightContent>
+                    <Border Style="{StaticResource StatusChipStyle}"
+                            ToolTipService.ToolTip="Desktop wallpaper is in active development.">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE946;" FontSize="12" Foreground="{ThemeResource AccentBrush}" />
+                            <TextBlock Text="In dev" Style="{StaticResource CaptionTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource OnSecondaryContainerBrush}" />
+                        </StackPanel>
+                    </Border>
+                </custom:PageHeader.RightContent>
+            </custom:PageHeader>
 
             <!-- =================================================================== -->
             <!-- LEFT COLUMN: DESKTOP PREVIEW STAGE, PLAYBACK TRAY & URL INPUT       -->

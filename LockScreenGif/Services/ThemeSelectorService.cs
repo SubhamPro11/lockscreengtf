@@ -154,6 +154,17 @@ public class ThemeSelectorService : IThemeSelectorService
         SetBrush(resources, "SecondaryContainerBrush", secondaryContainer);
         SetBrush(resources, "OnSecondaryContainerBrush", onSecondaryContainer);
 
+        SetBrush(resources, "GlassBtnPrimaryBgBrush", accent);
+        SetBrush(resources, "GlassBtnPrimaryHoverBgBrush", accentHover);
+        SetBrush(resources, "GlassBtnPrimaryPressedBgBrush", accentPressed);
+        SetBrush(resources, "GlassBtnPrimaryFgBrush", onAccent);
+        SetBrush(resources, "GlassBtnSecondaryBgBrush", secondaryContainer);
+        SetBrush(resources, "GlassBtnSecondaryHoverBgBrush", surface2);
+        SetBrush(resources, "GlassBtnSecondaryPressedBgBrush", border);
+        SetBrush(resources, "GlassBtnSecondaryFgBrush", onSecondaryContainer);
+        SetBrush(resources, "GlassBtnSecondaryBorderBrush", Color.FromArgb(0x38, accent.R, accent.G, accent.B));
+        SetBrush(resources, "GlassBtnSecondaryHoverBorderBrush", Color.FromArgb(0x70, accent.R, accent.G, accent.B));
+
         // Compatibility aliases so existing pages recolor live without reload
         SetBrush(resources, "GlassBaseBrush", surface0);
         SetBrush(resources, "GlassRaisedBrush", surface1);

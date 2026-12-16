@@ -1,4 +1,4 @@
-﻿namespace LockscreenGif.Contracts.Services;
+namespace LockscreenGif.Contracts.Services;
 
 public interface IPageService
 {
