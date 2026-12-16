@@ -475,4 +475,64 @@ public sealed partial class HomeViewModel : ObservableObject
             _navigationService.NavigateTo(typeof(MainViewModel).FullName!, item.Entry.Path);
         }
     }
+
+    public void OpenFileInLockscreen(string filePath)
+    {
+        if (!string.IsNullOrWhiteSpace(filePath))
+        {
+            _navigationService.NavigateTo(typeof(MainViewModel).FullName!, filePath);
+        }
+    }
+
+    public async Task SetAsWallpaperAsync(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            return;
+        }
+
+        var title = DisplayNameFormatter.FormatTitle(filePath);
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            title = Path.GetFileNameWithoutExtension(filePath);
+        }
+
+        var item = new WallpaperItem
+        {
+            Title = title,
+            SourcePathOrUrl = WallpaperItem.NormalizePathOrUrl(filePath),
+            Type = WallpaperType.Video,
+        };
+        await _wallpaperEngine.ApplyWallpaperAsync(item);
+    }
+
+    public void ShowInFolder(string filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            return;
+        }
+
+        try
+        {
+            System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"/select,\"{filePath}\"",
+                    UseShellExecute = true,
+                }
+            );
+        }
+        catch { }
+    }
+
+    public void RemoveRecentItem(RecentHomeItem item)
+    {
+        if (RecentFiles.Remove(item))
+        {
+            OnPropertyChanged(nameof(RecentVisibility));
+            OnPropertyChanged(nameof(RecentEmptyVisibility));
+        }
+    }
 }

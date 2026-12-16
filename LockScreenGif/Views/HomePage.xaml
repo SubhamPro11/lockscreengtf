@@ -7,7 +7,12 @@
     xmlns:vm="using:LockscreenGif.ViewModels"
     UseLayoutRounding="True">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer
+        AllowDrop="True"
+        DragOver="HomePage_DragOver"
+        Drop="HomePage_Drop"
+        VerticalScrollBarVisibility="Auto"
+        HorizontalScrollBarVisibility="Disabled">
         <StackPanel
             MaxWidth="{StaticResource PageMaxWidth}"
             HorizontalAlignment="Stretch"
@@ -299,6 +304,7 @@
                     <TextBlock Text="Recent files" Style="{StaticResource SubtitleTextStyle}" />
                     <ItemsRepeater
                         ItemsSource="{x:Bind ViewModel.RecentFiles}"
+                        XYFocusKeyboardNavigation="Enabled"
                         Visibility="{x:Bind ViewModel.RecentVisibility, Mode=OneWay}">
                         <ItemsRepeater.Layout>
                             <UniformGridLayout
@@ -311,6 +317,7 @@
                             <DataTemplate x:DataType="vm:RecentHomeItem">
                                 <Button
                                     Click="RecentFile_Click"
+                                    KeyDown="RecentCard_KeyDown"
                                     Tag="{x:Bind}"
                                     Style="{StaticResource GlassCardButtonStyle}"
                                     Background="{ThemeResource Surface1Brush}"
@@ -319,6 +326,15 @@
                                     Padding="12"
                                     ToolTipService.ToolTip="{x:Bind OriginalFileName}"
                                     AutomationProperties.Name="{x:Bind DisplayTitle}">
+                                    <Button.ContextFlyout>
+                                        <MenuFlyout>
+                                            <MenuFlyoutItem Text="Apply as lockscreen" Tag="{x:Bind}" Click="RecentMenu_ApplyLockscreen_Click" />
+                                            <MenuFlyoutItem Text="Set as wallpaper" Tag="{x:Bind}" Click="RecentMenu_SetWallpaper_Click" />
+                                            <MenuFlyoutItem Text="Show in folder" Tag="{x:Bind}" Click="RecentMenu_ShowInFolder_Click" />
+                                            <MenuFlyoutSeparator />
+                                            <MenuFlyoutItem Text="Remove from list" Tag="{x:Bind}" Click="RecentMenu_Remove_Click" />
+                                        </MenuFlyout>
+                                    </Button.ContextFlyout>
                                     <Grid ColumnSpacing="12">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="96" />
