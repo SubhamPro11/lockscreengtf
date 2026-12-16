@@ -650,11 +650,11 @@
 
     <!-- 1. Flat Raised Card Style -->
     <Style x:Key="FlatRaisedCardStyle" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource GlassRaisedBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource GlassHairlineBrush}" />
+        <Setter Property="Background" Value="{ThemeResource Surface1Brush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource BorderBrushToken}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{ThemeResource GlassRadiusControl}" />
-        <Setter Property="Padding" Value="16" />
+        <Setter Property="CornerRadius" Value="{ThemeResource RadiusCard}" />
+        <Setter Property="Padding" Value="{ThemeResource DensityCardPadding}" />
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
@@ -694,13 +694,14 @@
     <Style x:Key="InstrumentCardStyle" TargetType="Border" BasedOn="{StaticResource FlatRaisedCardStyle}" />
 
     <Style x:Key="GlassPillStyle" TargetType="Border">
-        <Setter Property="Background" Value="{ThemeResource GlassSecondaryContainerBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource GlassHairlineBrush}" />
+        <Setter Property="Background" Value="{ThemeResource SecondaryContainerBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource BorderBrushToken}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{ThemeResource GlassRadiusCapsule}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
         <Setter Property="Padding" Value="10,4" />
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
+    <Style x:Key="StatusChipStyle" TargetType="Border" BasedOn="{StaticResource GlassPillStyle}" />
 
     <!-- Font Families (Fraunces Display, Segoe UI Variable Body, DM Mono Numbers, Nirmala UI Devanagari Fallback) -->
     <FontFamily x:Key="GlassFontHeading">ms-appx:///Assets/Fonts/Fraunces.ttf#Fraunces, ms-appx:///Assets/Fonts/BricolageGrotesque.ttf#Bricolage Grotesque, Segoe UI Variable, Nirmala UI, Segoe UI</FontFamily>
@@ -1194,97 +1195,112 @@
     <!-- MATERIAL 3 BUTTON STYLES (PILL GEOMETRY)                                  -->
     <!-- ========================================================================= -->
 
-    <!-- Material 3 Filled / Primary Button (Height 46, Padding 24,0) -->
+    <!-- Material 3 Filled / Primary Button (MinHeight 44, Pill, 2px FocusRing) -->
     <Style x:Key="MaterialFilledButtonStyle" TargetType="Button">
         <Setter Property="Template" Value="{StaticResource MaterialFilledButtonTemplate}" />
-        <Setter Property="Foreground" Value="{ThemeResource GlassBtnPrimaryFgBrush}" />
-        <Setter Property="CornerRadius" Value="23" />
-        <Setter Property="Height" Value="46" />
-        <Setter Property="Padding" Value="24,0" />
-        <Setter Property="FontFamily" Value="{StaticResource GlassFontUI}" />
-        <Setter Property="FontSize" Value="14.5" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="UseLayoutRounding" Value="True" />
-    </Style>
-
-    <!-- Material 3 Filled Large CTA Button (Height 56, FontSize 16) -->
-    <Style x:Key="MaterialFilledButtonLargeStyle" TargetType="Button" BasedOn="{StaticResource MaterialFilledButtonStyle}">
-        <Setter Property="CornerRadius" Value="28" />
-        <Setter Property="Height" Value="56" />
-        <Setter Property="Padding" Value="26,0" />
-        <Setter Property="FontSize" Value="16" />
-    </Style>
-
-    <!-- Material 3 Tonal / Secondary Button (Height 46, Padding 24,0) -->
-    <Style x:Key="MaterialTonalButtonStyle" TargetType="Button">
-        <Setter Property="Template" Value="{StaticResource MaterialTonalButtonTemplate}" />
-        <Setter Property="Foreground" Value="{ThemeResource GlassBtnSecondaryFgBrush}" />
-        <Setter Property="CornerRadius" Value="23" />
-        <Setter Property="Height" Value="46" />
-        <Setter Property="Padding" Value="24,0" />
-        <Setter Property="FontFamily" Value="{StaticResource GlassFontUI}" />
-        <Setter Property="FontSize" Value="14.5" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="UseLayoutRounding" Value="True" />
-    </Style>
-
-    <!-- Material 3 Tonal Large Button (Height 56, FontSize 16) -->
-    <Style x:Key="MaterialTonalButtonLargeStyle" TargetType="Button" BasedOn="{StaticResource MaterialTonalButtonStyle}">
-        <Setter Property="CornerRadius" Value="28" />
-        <Setter Property="Height" Value="56" />
-        <Setter Property="Padding" Value="26,0" />
-        <Setter Property="FontSize" Value="16" />
-    </Style>
-
-    <!-- Material 3 Outlined Button (Height 46) -->
-    <Style x:Key="MaterialOutlinedButtonStyle" TargetType="Button">
-        <Setter Property="Template" Value="{StaticResource MaterialOutlinedButtonTemplate}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{ThemeResource GlassOutlineVariantBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{ThemeResource GlassTextPrimaryBrush}" />
-        <Setter Property="CornerRadius" Value="23" />
-        <Setter Property="Height" Value="46" />
-        <Setter Property="Padding" Value="24,0" />
-        <Setter Property="FontFamily" Value="{StaticResource GlassFontUI}" />
-        <Setter Property="FontSize" Value="14.5" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="UseLayoutRounding" Value="True" />
-    </Style>
-
-    <!-- Material 3 Text Button (Height 46 for consistent row alignment) -->
-    <Style x:Key="MaterialTextButtonStyle" TargetType="Button">
-        <Setter Property="Template" Value="{StaticResource MaterialTextButtonTemplate}" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Foreground" Value="{ThemeResource GlassPrimaryBrush}" />
-        <Setter Property="CornerRadius" Value="23" />
-        <Setter Property="Height" Value="46" />
-        <Setter Property="Padding" Value="16,0" />
-        <Setter Property="FontFamily" Value="{StaticResource GlassFontUI}" />
+        <Setter Property="Foreground" Value="{ThemeResource OnAccentBrush}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="22,8" />
+        <Setter Property="FontFamily" Value="{ThemeResource FontBody}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource FocusRingBrush}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource Surface0Brush}" />
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
-    <!-- Card Button Style (for thumbnail/recent cards without pill border) -->
+    <!-- Material 3 Filled Large CTA Button (MinHeight 52, FontSize 16) -->
+    <Style x:Key="MaterialFilledButtonLargeStyle" TargetType="Button" BasedOn="{StaticResource MaterialFilledButtonStyle}">
+        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
+        <Setter Property="MinHeight" Value="52" />
+        <Setter Property="Padding" Value="26,10" />
+        <Setter Property="FontSize" Value="16" />
+    </Style>
+
+    <!-- Material 3 Tonal / Secondary Button (MinHeight 44, Pill) -->
+    <Style x:Key="MaterialTonalButtonStyle" TargetType="Button">
+        <Setter Property="Template" Value="{StaticResource MaterialTonalButtonTemplate}" />
+        <Setter Property="Foreground" Value="{ThemeResource OnSecondaryContainerBrush}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="22,8" />
+        <Setter Property="FontFamily" Value="{ThemeResource FontBody}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource FocusRingBrush}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource Surface0Brush}" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+    </Style>
+
+    <!-- Material 3 Tonal Large Button (MinHeight 52, FontSize 16) -->
+    <Style x:Key="MaterialTonalButtonLargeStyle" TargetType="Button" BasedOn="{StaticResource MaterialTonalButtonStyle}">
+        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
+        <Setter Property="MinHeight" Value="52" />
+        <Setter Property="Padding" Value="26,10" />
+        <Setter Property="FontSize" Value="16" />
+    </Style>
+
+    <!-- Material 3 Outlined Button (MinHeight 44, Pill) -->
+    <Style x:Key="MaterialOutlinedButtonStyle" TargetType="Button">
+        <Setter Property="Template" Value="{StaticResource MaterialOutlinedButtonTemplate}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{ThemeResource BorderBrushToken}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="22,8" />
+        <Setter Property="FontFamily" Value="{ThemeResource FontBody}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource FocusRingBrush}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource Surface0Brush}" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+    </Style>
+
+    <!-- Material 3 Text Button (MinHeight 44, Pill) -->
+    <Style x:Key="MaterialTextButtonStyle" TargetType="Button">
+        <Setter Property="Template" Value="{StaticResource MaterialTextButtonTemplate}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{ThemeResource AccentBrush}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource RadiusPill}" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="16,8" />
+        <Setter Property="FontFamily" Value="{ThemeResource FontBody}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource FocusRingBrush}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource Surface0Brush}" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+    </Style>
+
+    <!-- Card Button Style -->
     <Style x:Key="GlassCardButtonStyle" TargetType="Button">
         <Setter Property="Template" Value="{StaticResource MaterialTextButtonTemplate}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Foreground" Value="{ThemeResource GlassTextPrimaryBrush}" />
-        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource RadiusCard}" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource FocusRingBrush}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource Surface0Brush}" />
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
@@ -1375,34 +1391,46 @@
     <!-- Implicit Default Button Style: Tonal Button -->
     <Style TargetType="Button" BasedOn="{StaticResource MaterialTonalButtonStyle}" />
 
-    <!-- Standard WinUI Controls Styled with Material 3 Tokens -->
+    <!-- Standard WinUI Controls Styled with Design Tokens -->
     <Style x:Key="GlassTextBoxStyle" TargetType="TextBox">
-        <Setter Property="CornerRadius" Value="{ThemeResource GlassRadiusControl}" />
-        <Setter Property="Background" Value="{ThemeResource GlassSubtleBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource GlassHairlineBrush}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource RadiusSmall}" />
+        <Setter Property="Background" Value="{ThemeResource Surface2Brush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource BorderBrushToken}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{ThemeResource GlassTextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource FocusRingBrush}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource Surface0Brush}" />
     </Style>
 
     <Style x:Key="GlassComboBoxStyle" TargetType="ComboBox">
-        <Setter Property="CornerRadius" Value="{ThemeResource GlassRadiusControl}" />
-        <Setter Property="Background" Value="{ThemeResource GlassSubtleBrush}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource GlassHairlineBrush}" />
+        <Setter Property="CornerRadius" Value="{ThemeResource RadiusSmall}" />
+        <Setter Property="Background" Value="{ThemeResource Surface2Brush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource BorderBrushToken}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{ThemeResource GlassTextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource TextPrimaryBrush}" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource FocusRingBrush}" />
+        <Setter Property="FocusVisualSecondaryBrush" Value="{ThemeResource Surface0Brush}" />
     </Style>
 
     <Style x:Key="GlassSliderStyle" TargetType="Slider">
-        <Setter Property="Foreground" Value="{ThemeResource GlassPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource AccentBrush}" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource FocusRingBrush}" />
     </Style>
 
     <Style x:Key="GlassToggleSwitchStyle" TargetType="ToggleSwitch">
         <Setter Property="OnContent" Value="" />
         <Setter Property="OffContent" Value="" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource FocusRingBrush}" />
     </Style>
 
     <Style x:Key="GlassProgressBarStyle" TargetType="ProgressBar">
-        <Setter Property="Foreground" Value="{ThemeResource GlassPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{ThemeResource AccentBrush}" />
         <Setter Property="CornerRadius" Value="2" />
         <Setter Property="Height" Value="4" />
     </Style>
