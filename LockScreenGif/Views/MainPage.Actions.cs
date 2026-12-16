@@ -142,6 +142,7 @@ public sealed partial class MainPage
     {
         if (Flow.LastApplyOutcome == MainFlowApplyOutcome.Succeeded)
         {
+            OperationStatus.ActionButton = null;
             OperationStatus.IsOpen = false;
             return;
         }
@@ -167,6 +168,33 @@ public sealed partial class MainPage
             Flow.LastApplyOutcome == MainFlowApplyOutcome.Cancelled
                 ? (Flow.LastApplyChangedFiles ? InfoBarSeverity.Warning : InfoBarSeverity.Informational)
                 : InfoBarSeverity.Error;
+
+        if (Flow.LastApplyOutcome != MainFlowApplyOutcome.Cancelled)
+        {
+            var friendlyMsg = OperationStatus.Message;
+            var outcomeKind = Flow.LastApplyOutcome.ToString();
+            var reportBtn = new Button { Content = "Report a problem" };
+            reportBtn.Click += async (_, _) =>
+            {
+                if (XamlRoot == null)
+                {
+                    return;
+                }
+                await LockscreenGif.Features.LockscreenReliability.ReportProblemLauncher.ShowAsync(
+                    XamlRoot,
+                    App.GetService<LockscreenGif.Features.LockscreenReliability.LockscreenSetupCheckService>(),
+                    App.GetService<LockscreenGif.Features.Reporting.ProblemReportService>(),
+                    friendlyMsg,
+                    outcomeKind
+                );
+            };
+            OperationStatus.ActionButton = reportBtn;
+        }
+        else
+        {
+            OperationStatus.ActionButton = null;
+        }
+
         OperationStatus.IsOpen = true;
     }
 

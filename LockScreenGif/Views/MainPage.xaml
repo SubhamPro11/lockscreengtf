@@ -763,6 +763,12 @@
                                                 AutomationProperties.Name="Disable Windows lock-screen image feature"
                                                 Click="DisableWindowsImageFeature_Click" VerticalAlignment="Center" IsEnabled="False" />
                                     </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="CheckSetupButton" Content="Check setup"
+                                                Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                                AutomationProperties.Name="Run setup and compatibility check"
+                                                Click="OpenSetupCheck_Click" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Expander>
                         </Border>

@@ -48,6 +48,22 @@ public sealed partial class MainPage
         sessions.WindowActivated -= PrerequisitesNativeWindow_Activated;
     }
 
+    private async void OpenSetupCheck_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot == null)
+        {
+            return;
+        }
+
+        var dialog = new LockscreenGif.Features.LockscreenReliability.SetupCheckDialog(
+            App.GetService<LockscreenGif.Features.LockscreenReliability.LockscreenSetupCheckService>()
+        )
+        {
+            XamlRoot = XamlRoot,
+        };
+        await dialog.ShowAsync();
+    }
+
     private void PrerequisitesTimer_Tick(Microsoft.UI.Dispatching.DispatcherQueueTimer sender, object args) =>
         _ = RefreshPrerequisitesAsync();
 

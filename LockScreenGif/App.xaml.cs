@@ -130,6 +130,7 @@ public partial class App : Application
                     services.AddTransient<LockscreenGif.Features.DesktopWallpaper.ViewModels.DesktopWallpaperViewModel>();
                     services.AddTransient<LockscreenGif.Features.DesktopWallpaper.Views.DesktopWallpaperPage>();
                     services.AddSingleton<LockscreenGif.Features.Reporting.ProblemReportService>();
+                    services.AddSingleton<LockscreenGif.Features.LockscreenReliability.LockscreenSetupCheckService>();
 
                     // Cloud Gallery Feature (no network calls at startup)
                     services.AddSingleton<LockscreenGif.Core.Features.CloudGallery.CloudSettingsStore>();

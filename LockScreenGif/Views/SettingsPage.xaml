@@ -455,6 +455,11 @@
                                         Click="SaveLogs_Click"
                                         Style="{StaticResource MaterialOutlinedButtonStyle}"
                                         AutomationProperties.Name="Save application logs as ZIP file" />
+                                <Button x:Name="CheckSetupSettingsButton"
+                                        Content="Check setup"
+                                        Click="CheckSetup_Click"
+                                        Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                        AutomationProperties.Name="Run lockscreen setup and compatibility check" />
                                 <Button x:Name="ReportProblemButton"
                                         Content="Report a problem"
                                         Click="ReportProblem_Click"
