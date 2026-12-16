@@ -4,17 +4,13 @@ namespace LockscreenGif.Services;
 
 public sealed record RecentFileEntry(string Path, string FileName, bool IsVideo, DateTimeOffset LastUsed)
 {
-    public string DisplayName => TrimMiddle(FileName, 20);
-
-    private static string TrimMiddle(string name, int maxLen = 20)
+    public string DisplayName
     {
-        if (string.IsNullOrEmpty(name) || name.Length <= maxLen)
+        get
         {
-            return name;
+            var formatted = LockscreenGif.Core.Features.Theme.DisplayNameFormatter.FormatTitle(FileName);
+            return string.IsNullOrWhiteSpace(formatted) ? FileName : formatted;
         }
-        int keep = (maxLen - 3) / 2;
-        int rest = (maxLen - 3) - keep;
-        return string.Concat(name.AsSpan(0, keep), "...", name.AsSpan(name.Length - rest));
     }
 }
 

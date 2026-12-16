@@ -77,7 +77,7 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel MaxWidth="1040"
-                    Margin="28,20,28,80"
+                    Margin="28,12,28,80"
                     Spacing="24"
                     HorizontalAlignment="Stretch">
 
@@ -261,7 +261,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="12" Visibility="{x:Bind ViewModel.RunningVisibility, Mode=OneWay}">
                         <Button Click="Lock_Click"
                                 Content="Lock now"
-                                Style="{StaticResource GlassPrimaryButtonStyle}"
+                                Style="{StaticResource MaterialTonalButtonStyle}"
                                 AutomationProperties.Name="Lock computer now for testing"
                                 IsEnabled="{x:Bind ViewModel.CanLock, Mode=OneWay}" />
                         <Button Click="Stop_Click"

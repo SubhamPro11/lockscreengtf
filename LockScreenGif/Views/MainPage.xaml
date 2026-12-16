@@ -48,7 +48,7 @@
     <Grid Background="Transparent">
         <ScrollViewer x:Name="StageScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,8,0,48">
             <ContentControl x:Name="PageContent" HorizontalContentAlignment="Stretch">
-                <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Stretch" MaxWidth="{StaticResource PageMaxWidth}" Padding="28,20,28,32" ColumnSpacing="32">
+                <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Stretch" MaxWidth="{StaticResource PageMaxWidth}" Padding="28,12,28,32" ColumnSpacing="32">
                     <VisualStateManager.VisualStateGroups>
                         <VisualStateGroup>
                             <VisualState x:Name="WideLayoutState">
@@ -527,7 +527,7 @@
 
                                         <Border Grid.Column="1" Style="{StaticResource FlatRaisedCardStyle}" Padding="16,14">
                                             <StackPanel Spacing="8">
-                                                <Button Click="RunLiveTest_Click" Style="{StaticResource MaterialFilledButtonStyle}"
+                                                <Button Click="RunLiveTest_Click" Style="{StaticResource MaterialTonalButtonStyle}"
                                                         AutomationProperties.Name="Start 5-second countdown lock test">
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                         <FontIcon Glyph="&#xE768;" FontSize="13" />
@@ -763,9 +763,10 @@
                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
                                                 <TextBlock Text="{Binding DisplayName}"
-                                                           FontFamily="{StaticResource GlassFontMonospace}"
-                                                           FontSize="10" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                                           ToolTipService.ToolTip="{Binding FileName}"
+                                                           Style="{StaticResource CaptionTextStyle}"
+                                                           MaxLines="1"
+                                                           TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>

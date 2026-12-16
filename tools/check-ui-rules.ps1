@@ -27,6 +27,18 @@ foreach ($file in $files) {
         if ($line -match 'CornerRadius="?\s*[1-9]\d{2,}|CornerRadius\([1-9]\d{2,}|<CornerRadius\b[^>]*>\s*[1-9]\d{2,}\s*</CornerRadius>') {
             $violations += "$rel`:$($i + 1): CornerRadius >= 100 is disallowed -> $($line.Trim())"
         }
+        if ($file.Extension -eq '.xaml' -and $line -match 'Content="Open"|Text="Open"') {
+            $violations += "$rel`:$($i + 1): Ambiguous 'Open' button label is disallowed -> $($line.Trim())"
+        }
+    }
+}
+
+# 4. Fail on literal Markdown markup in Resources/*.json
+$resourceJsonFiles = Get-ChildItem -Path (Join-Path $Root 'Resources') -Filter *.json -ErrorAction SilentlyContinue
+foreach ($rf in $resourceJsonFiles) {
+    $raw = Get-Content -LiteralPath $rf.FullName -Raw
+    if ($raw -match '\*\*' -or $raw -match '`' -or $raw -match '(?m)^\s*#') {
+        $violations += "Resources\$($rf.Name): Literal Markdown markup is disallowed in resource strings."
     }
 }
 

@@ -8,7 +8,7 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel MaxWidth="1040"
-                    Margin="28,20,28,80"
+                    Margin="28,12,28,80"
                     Spacing="24"
                     HorizontalAlignment="Stretch">
 
@@ -746,7 +746,7 @@
                                 <Button x:Name="CheckUpdatesButton"
                                         Content="Check for updates"
                                         Click="CheckUpdates_Click"
-                                        Style="{StaticResource MaterialFilledButtonStyle}"
+                                        Style="{StaticResource MaterialTonalButtonStyle}"
                                         AutomationProperties.Name="Check for application updates" />
                             </StackPanel>
                         </Grid>

@@ -165,7 +165,7 @@ public class ThemeSelectorService : IThemeSelectorService
         SetBrush(resources, "GlassBtnSecondaryBorderBrush", Color.FromArgb(0x38, accent.R, accent.G, accent.B));
         SetBrush(resources, "GlassBtnSecondaryHoverBorderBrush", Color.FromArgb(0x70, accent.R, accent.G, accent.B));
 
-        // Compatibility aliases so existing pages recolor live without reload
+        SetBrush(resources, "NavigationViewSelectionIndicatorForeground", accent);
         SetBrush(resources, "GlassBaseBrush", surface0);
         SetBrush(resources, "GlassRaisedBrush", surface1);
         SetBrush(resources, "GlassSubtleBrush", surface2);
