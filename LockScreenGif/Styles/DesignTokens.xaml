@@ -18,7 +18,7 @@
     <!-- Radius Scale -->
     <CornerRadius x:Key="RadiusSmall">8</CornerRadius>
     <CornerRadius x:Key="RadiusCard">16</CornerRadius>
-    <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">22</CornerRadius>
 
     <!-- Elevation Levels (border/surface contrast only, no drop-shadow stacks) -->
     <Thickness x:Key="ElevationNoneBorder">0</Thickness>
