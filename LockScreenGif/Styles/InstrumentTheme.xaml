@@ -1513,11 +1513,15 @@
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
-    <!-- Shell Theme: Capsule Navigation Bar Style -->
+    <!-- Shell Theme: Left Navigation Rail Item Style (44px min height, 4px gap, 8px side inset, 12px radius) -->
     <Style x:Key="GlassCapsuleNavItemStyle" TargetType="NavigationViewItem">
-        <Setter Property="CornerRadius" Value="16" />
-        <Setter Property="Margin" Value="2,0" />
-        <Setter Property="Height" Value="32" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Margin" Value="8,2" />
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualPrimaryThickness" Value="2" />
+        <Setter Property="FocusVisualPrimaryBrush" Value="{ThemeResource FocusRingBrush}" />
         <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
