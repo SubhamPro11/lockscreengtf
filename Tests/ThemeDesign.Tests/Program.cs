@@ -228,7 +228,7 @@ RunTest(
     () =>
     {
         var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
-        var jsonPath = Path.Combine(repoRoot, "LockScreenGif", "Assets", "whatsnew.json");
+        var jsonPath = Path.Combine(repoRoot, "LockScreenGif", "Resources", "whatsnew.json");
         AssertTrue(File.Exists(jsonPath), "Assets/whatsnew.json exists");
 
         var release = WhatsNewCatalog.Parse(File.ReadAllText(jsonPath));

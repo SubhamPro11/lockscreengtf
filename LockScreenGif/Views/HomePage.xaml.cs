@@ -1,4 +1,3 @@
-using LockscreenGif.Services;
 using LockscreenGif.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -33,9 +32,50 @@ public sealed partial class HomePage : Page
 
     private void RecentFile_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button btn && btn.Tag is RecentFileEntry entry)
+        if (sender is Button btn && btn.Tag is RecentHomeItem item)
         {
-            ViewModel.OpenRecentFile(entry);
+            ViewModel.OpenRecentFile(item);
         }
+    }
+
+    private async void SeeAllChanges_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is null || ViewModel.AllWhatsNewItems.Count == 0)
+        {
+            return;
+        }
+
+        var panel = new StackPanel { Spacing = 12, Width = 440 };
+        foreach (var item in ViewModel.AllWhatsNewItems)
+        {
+            var row = new StackPanel { Spacing = 2 };
+            row.Children.Add(
+                new TextBlock
+                {
+                    Text = item.Title,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    TextWrapping = TextWrapping.Wrap,
+                }
+            );
+            row.Children.Add(
+                new TextBlock
+                {
+                    Text = item.Text,
+                    TextWrapping = TextWrapping.Wrap,
+                    Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextSecondaryBrush"],
+                }
+            );
+            panel.Children.Add(row);
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = ViewModel.WhatsNewTitle,
+            Content = panel,
+            CloseButtonText = "Close",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+        await dialog.ShowAsync();
     }
 }

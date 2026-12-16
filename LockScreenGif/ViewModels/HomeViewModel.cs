@@ -4,16 +4,70 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LockscreenGif.Contracts.Services;
 using LockscreenGif.Core.Features.CloudGallery;
+using LockscreenGif.Core.Features.Theme;
 using LockscreenGif.Features.CloudGallery.ViewModels;
 using LockscreenGif.Features.DesktopWallpaper.Models;
 using LockscreenGif.Features.DesktopWallpaper.Services;
 using LockscreenGif.Features.DesktopWallpaper.ViewModels;
+using LockscreenGif.Helpers;
 using LockscreenGif.Services;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 
 namespace LockscreenGif.ViewModels;
+
+public sealed partial class RecentHomeItem : ObservableObject
+{
+    public RecentHomeItem(RecentFileEntry entry)
+    {
+        Entry = entry;
+        DisplayTitle = DisplayNameFormatter.FormatTitle(entry.FileName);
+        if (string.IsNullOrWhiteSpace(DisplayTitle))
+        {
+            DisplayTitle = entry.FileName;
+        }
+
+        OriginalFileName = entry.FileName;
+        MediaTypeLabel = entry.IsVideo ? "Video" : "GIF";
+        RelativeDate = FormatRelativeDate(entry.LastUsed);
+        Subtitle = $"{MediaTypeLabel} · {RelativeDate}";
+    }
+
+    public RecentFileEntry Entry { get; }
+    public string DisplayTitle { get; }
+    public string OriginalFileName { get; }
+    public string MediaTypeLabel { get; }
+    public string RelativeDate { get; }
+    public string Subtitle { get; }
+
+    [ObservableProperty]
+    private ImageSource? _thumbnail;
+
+    public Visibility ThumbnailVisibility => Thumbnail is not null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility PlaceholderVisibility => Thumbnail is null ? Visibility.Visible : Visibility.Collapsed;
+
+    partial void OnThumbnailChanged(ImageSource? value)
+    {
+        OnPropertyChanged(nameof(ThumbnailVisibility));
+        OnPropertyChanged(nameof(PlaceholderVisibility));
+    }
+
+    private static string FormatRelativeDate(DateTimeOffset lastUsed)
+    {
+        var elapsed = DateTimeOffset.UtcNow - lastUsed;
+        if (elapsed.TotalHours < 24 && lastUsed.LocalDateTime.Date == DateTime.Now.Date)
+        {
+            return "Today";
+        }
+        if (elapsed.TotalHours < 48 && lastUsed.LocalDateTime.Date == DateTime.Now.Date.AddDays(-1))
+        {
+            return "Yesterday";
+        }
+        var days = Math.Max(1, (int)Math.Floor(elapsed.TotalDays));
+        return days < 30 ? $"{days}d ago" : lastUsed.LocalDateTime.ToString("MMM d");
+    }
+}
 
 public sealed partial class HomeViewModel : ObservableObject
 {
@@ -24,6 +78,7 @@ public sealed partial class HomeViewModel : ObservableObject
     private readonly IPageService _pageService;
     private readonly CloudSettingsStore _cloudSettingsStore;
     private DispatcherQueue? _dispatcherQueue;
+    private CancellationTokenSource? _loadCts;
     private bool _subscribed;
 
     [ObservableProperty]
@@ -33,7 +88,13 @@ public sealed partial class HomeViewModel : ObservableObject
     private string _lockscreenName = "Not set";
 
     [ObservableProperty]
-    private string _lockscreenSubtitle = "Choose a GIF or video to apply as your lockscreen.";
+    private string _lockscreenOriginalName = string.Empty;
+
+    [ObservableProperty]
+    private string _lockscreenSubtitle = "Choose a GIF or video to apply as your lock screen.";
+
+    [ObservableProperty]
+    private bool _isLockscreenSet;
 
     [ObservableProperty]
     private ImageSource? _lockscreenThumbnail;
@@ -42,10 +103,16 @@ public sealed partial class HomeViewModel : ObservableObject
     private string _wallpaperName = "Not set";
 
     [ObservableProperty]
+    private string _wallpaperOriginalName = string.Empty;
+
+    [ObservableProperty]
     private string _wallpaperStateLabel = "Not set";
 
     [ObservableProperty]
     private string _wallpaperStateGlyph = "\uE7F8";
+
+    [ObservableProperty]
+    private ImageSource? _wallpaperThumbnail;
 
     [ObservableProperty]
     private bool _isWallpaperRunning;
@@ -57,22 +124,33 @@ public sealed partial class HomeViewModel : ObservableObject
     private bool _isCloudAvailable;
 
     [ObservableProperty]
-    private string _whatsNewText = string.Empty;
+    private string _whatsNewTitle = "What's new";
 
     [ObservableProperty]
     private bool _showWhatsNew;
 
-    public ObservableCollection<RecentFileEntry> RecentFiles { get; } = [];
+    public ObservableCollection<RecentHomeItem> RecentFiles { get; } = [];
+    public ObservableCollection<WhatsNewItem> WhatsNewPreviewItems { get; } = [];
+    public IReadOnlyList<WhatsNewItem> AllWhatsNewItems { get; private set; } = [];
 
     public Visibility LoadingVisibility => IsLoading ? Visibility.Visible : Visibility.Collapsed;
     public Visibility ContentVisibility => IsLoading ? Visibility.Collapsed : Visibility.Visible;
     public Visibility LockscreenThumbnailVisibility => LockscreenThumbnail is not null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility LockscreenPlaceholderVisibility => LockscreenThumbnail is null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility WallpaperThumbnailVisibility => WallpaperThumbnail is not null ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility WallpaperPlaceholderVisibility => WallpaperThumbnail is null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility WallpaperPauseVisibility => IsWallpaperRunning ? Visibility.Visible : Visibility.Collapsed;
     public Visibility CloudActionVisibility => IsCloudAvailable ? Visibility.Visible : Visibility.Collapsed;
     public Visibility RecentVisibility => RecentFiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility RecentEmptyVisibility => RecentFiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility WhatsNewVisibility => ShowWhatsNew ? Visibility.Visible : Visibility.Collapsed;
-    public string PauseResumeLabel => IsWallpaperPaused ? "Resume wallpaper" : "Pause wallpaper";
+
+    public string LockscreenActionLabel => IsLockscreenSet ? "Change" : "Set lockscreen";
+    public string LockscreenActionAutomationName => IsLockscreenSet ? "Change lockscreen" : "Set lockscreen";
+    public string WallpaperActionLabel => IsWallpaperRunning ? "Manage" : "Set wallpaper";
+    public string WallpaperActionAutomationName => IsWallpaperRunning ? "Manage desktop wallpaper" : "Set desktop wallpaper";
+    public string PauseResumeLabel => IsWallpaperPaused ? "Resume" : "Pause";
+    public string PauseResumeAutomationName => IsWallpaperPaused ? "Resume desktop wallpaper" : "Pause desktop wallpaper";
     public string PauseResumeGlyph => IsWallpaperPaused ? "\uE768" : "\uE769";
 
     public HomeViewModel(
@@ -95,6 +173,11 @@ public sealed partial class HomeViewModel : ObservableObject
     public async Task OnLoadedAsync(DispatcherQueue dispatcherQueue)
     {
         _dispatcherQueue = dispatcherQueue;
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        _loadCts = new CancellationTokenSource();
+        var ct = _loadCts.Token;
+
         if (!_subscribed)
         {
             _wallpaperEngine.StatusChanged += WallpaperEngine_StatusChanged;
@@ -106,33 +189,83 @@ public sealed partial class HomeViewModel : ObservableObject
 
         IReadOnlyList<RecentFileEntry> recent = [];
         var cloudAvailable = false;
-        await Task.Run(() =>
+        await Task.Run(
+            () =>
+            {
+                recent = _recentFilesService.GetRecentFiles().Take(6).ToList();
+                cloudAvailable =
+                    _pageService.ContainsKey(typeof(CloudGalleryViewModel).FullName!) && _cloudSettingsStore.Load().ShowCloudSection;
+            },
+            ct
+        );
+
+        if (ct.IsCancellationRequested)
         {
-            recent = _recentFilesService.GetRecentFiles().Take(6).ToList();
-            cloudAvailable =
-                _pageService.ContainsKey(typeof(CloudGalleryViewModel).FullName!) && _cloudSettingsStore.Load().ShowCloudSection;
-        });
+            return;
+        }
 
         RecentFiles.Clear();
         foreach (var item in recent)
         {
-            RecentFiles.Add(item);
+            RecentFiles.Add(new RecentHomeItem(item));
         }
 
         IsCloudAvailable = cloudAvailable;
         LoadWhatsNewIfUpdated();
-        RefreshNowActive();
+        var (lockPath, wpPath) = RefreshNowActive();
 
         IsLoading = false;
         NotifyDerivedVisibility();
+
+        // Lazy off-UI-thread thumbnail loading (never blocks navigation)
+        _ = LoadThumbnailsAsync(lockPath, wpPath, ct);
     }
 
     public void OnUnloaded()
     {
+        _loadCts?.Cancel();
+        _loadCts?.Dispose();
+        _loadCts = null;
+
         if (_subscribed)
         {
             _wallpaperEngine.StatusChanged -= WallpaperEngine_StatusChanged;
             _subscribed = false;
+        }
+    }
+
+    private async Task LoadThumbnailsAsync(string? lockPath, string? wpPath, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(lockPath) && LockscreenThumbnail is null)
+        {
+            var thumb = await UiThumbnailCache.LoadThumbnailAsync(lockPath, 320, ct);
+            if (!ct.IsCancellationRequested && thumb is not null)
+            {
+                LockscreenThumbnail = thumb;
+                OnPropertyChanged(nameof(LockscreenThumbnailVisibility));
+                OnPropertyChanged(nameof(LockscreenPlaceholderVisibility));
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(wpPath))
+        {
+            var thumb = await UiThumbnailCache.LoadThumbnailAsync(wpPath, 320, ct);
+            if (!ct.IsCancellationRequested && thumb is not null)
+            {
+                WallpaperThumbnail = thumb;
+                OnPropertyChanged(nameof(WallpaperThumbnailVisibility));
+                OnPropertyChanged(nameof(WallpaperPlaceholderVisibility));
+            }
+        }
+
+        foreach (var item in RecentFiles.ToList())
+        {
+            if (ct.IsCancellationRequested)
+            {
+                break;
+            }
+
+            item.Thumbnail = await UiThumbnailCache.LoadThumbnailAsync(item.Entry.Path, 192, ct);
         }
     }
 
@@ -145,28 +278,30 @@ public sealed partial class HomeViewModel : ObservableObject
         });
     }
 
-    private void RefreshNowActive()
+    private (string? LockscreenPath, string? WallpaperPath) RefreshNowActive()
     {
-        var lockName =
-            _lockscreenService.CurrentImage?.Name
-            ?? (
-                !string.IsNullOrWhiteSpace(_lockscreenService.CurrentSource?.Path)
-                    ? Path.GetFileName(_lockscreenService.CurrentSource.Path)
-                    : null
-            );
-        if (!string.IsNullOrWhiteSpace(lockName))
+        var lockPath = _lockscreenService.CurrentImage?.Path ?? _lockscreenService.CurrentSource?.Path;
+        var rawLockName =
+            _lockscreenService.CurrentImage?.Name ?? (!string.IsNullOrWhiteSpace(lockPath) ? Path.GetFileName(lockPath) : null);
+
+        IsLockscreenSet = !string.IsNullOrWhiteSpace(rawLockName);
+        if (IsLockscreenSet)
         {
-            LockscreenName = lockName;
+            LockscreenOriginalName = rawLockName!;
+            var formatted = DisplayNameFormatter.FormatTitle(rawLockName);
+            LockscreenName = string.IsNullOrWhiteSpace(formatted) ? rawLockName! : formatted;
             LockscreenSubtitle = _lockscreenService.IsApplying ? "Applying to lock screen…" : "Ready in Lockscreen editor";
         }
         else
         {
+            LockscreenOriginalName = "No lockscreen file selected";
             LockscreenName = "Not set";
-            LockscreenSubtitle = "Choose a GIF or video to apply as your lockscreen.";
+            LockscreenSubtitle = "Choose a GIF or video to apply as your lock screen.";
         }
         LockscreenThumbnail = _lockscreenService.CurrentImageBitmap;
 
-        var wpName =
+        var wpThumbOrSource = _wallpaperEngine.CurrentWallpaper?.ThumbnailPath ?? _wallpaperEngine.OriginalWallpaperPath;
+        var rawWpName =
             _wallpaperEngine.CurrentWallpaper?.Title
             ?? (
                 !string.IsNullOrWhiteSpace(_wallpaperEngine.OriginalWallpaperPath)
@@ -177,7 +312,18 @@ public sealed partial class HomeViewModel : ObservableObject
         var status = _wallpaperEngine.Status;
         IsWallpaperRunning = _wallpaperEngine.IsRunning || status is WallpaperEngineStatus.Running or WallpaperEngineStatus.Paused;
         IsWallpaperPaused = status == WallpaperEngineStatus.Paused;
-        WallpaperName = !string.IsNullOrWhiteSpace(wpName) ? wpName : "Not set";
+
+        if (!string.IsNullOrWhiteSpace(rawWpName))
+        {
+            WallpaperOriginalName = rawWpName;
+            var formattedWp = DisplayNameFormatter.FormatTitle(rawWpName);
+            WallpaperName = string.IsNullOrWhiteSpace(formattedWp) ? rawWpName : formattedWp;
+        }
+        else
+        {
+            WallpaperOriginalName = "No desktop wallpaper running";
+            WallpaperName = "Not set";
+        }
 
         WallpaperStateLabel = status switch
         {
@@ -197,6 +343,8 @@ public sealed partial class HomeViewModel : ObservableObject
             WallpaperEngineStatus.Error => "\uE7BA",
             _ => "\uE7F8",
         };
+
+        return (lockPath, wpThumbOrSource);
     }
 
     private void NotifyDerivedVisibility()
@@ -205,11 +353,19 @@ public sealed partial class HomeViewModel : ObservableObject
         OnPropertyChanged(nameof(ContentVisibility));
         OnPropertyChanged(nameof(LockscreenThumbnailVisibility));
         OnPropertyChanged(nameof(LockscreenPlaceholderVisibility));
+        OnPropertyChanged(nameof(WallpaperThumbnailVisibility));
+        OnPropertyChanged(nameof(WallpaperPlaceholderVisibility));
         OnPropertyChanged(nameof(WallpaperPauseVisibility));
         OnPropertyChanged(nameof(CloudActionVisibility));
         OnPropertyChanged(nameof(RecentVisibility));
+        OnPropertyChanged(nameof(RecentEmptyVisibility));
         OnPropertyChanged(nameof(WhatsNewVisibility));
+        OnPropertyChanged(nameof(LockscreenActionLabel));
+        OnPropertyChanged(nameof(LockscreenActionAutomationName));
+        OnPropertyChanged(nameof(WallpaperActionLabel));
+        OnPropertyChanged(nameof(WallpaperActionAutomationName));
         OnPropertyChanged(nameof(PauseResumeLabel));
+        OnPropertyChanged(nameof(PauseResumeAutomationName));
         OnPropertyChanged(nameof(PauseResumeGlyph));
     }
 
@@ -265,7 +421,7 @@ public sealed partial class HomeViewModel : ObservableObject
     private void DismissWhatsNew()
     {
         var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LockscreenGif");
-        new Core.Features.Theme.WindowStateStore(appData).MarkVersionSeen(Helpers.BuildInfo.ShortVersion);
+        new WindowStateStore(appData).MarkVersionSeen(BuildInfo.ShortVersion);
         ShowWhatsNew = false;
         OnPropertyChanged(nameof(WhatsNewVisibility));
     }
@@ -275,15 +431,14 @@ public sealed partial class HomeViewModel : ObservableObject
         try
         {
             var appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LockscreenGif");
-            var store = new Core.Features.Theme.WindowStateStore(appData);
-            var snap = store.Load();
-            if (string.Equals(snap.LastSeenVersion, Helpers.BuildInfo.ShortVersion, StringComparison.Ordinal))
+            var snap = new WindowStateStore(appData).Load();
+            if (string.Equals(snap.LastSeenVersion, BuildInfo.ShortVersion, StringComparison.Ordinal))
             {
                 ShowWhatsNew = false;
                 return;
             }
 
-            using var stream = typeof(HomeViewModel).Assembly.GetManifestResourceStream("LockscreenGif.whatsnew.md");
+            using var stream = typeof(HomeViewModel).Assembly.GetManifestResourceStream("LockscreenGif.whatsnew.json");
             if (stream is null)
             {
                 ShowWhatsNew = false;
@@ -291,8 +446,21 @@ public sealed partial class HomeViewModel : ObservableObject
             }
 
             using var reader = new StreamReader(stream);
-            WhatsNewText = reader.ReadToEnd().Trim();
-            ShowWhatsNew = !string.IsNullOrWhiteSpace(WhatsNewText);
+            var release = WhatsNewCatalog.Parse(reader.ReadToEnd());
+            if (release is null || release.Items.Count == 0)
+            {
+                ShowWhatsNew = false;
+                return;
+            }
+
+            WhatsNewTitle = $"What's new in {release.Version}";
+            AllWhatsNewItems = release.Items;
+            WhatsNewPreviewItems.Clear();
+            foreach (var item in release.Items.Take(3))
+            {
+                WhatsNewPreviewItems.Add(item);
+            }
+            ShowWhatsNew = WhatsNewPreviewItems.Count > 0;
         }
         catch
         {
@@ -300,11 +468,11 @@ public sealed partial class HomeViewModel : ObservableObject
         }
     }
 
-    public void OpenRecentFile(RecentFileEntry entry)
+    public void OpenRecentFile(RecentHomeItem item)
     {
-        if (!string.IsNullOrWhiteSpace(entry.Path))
+        if (!string.IsNullOrWhiteSpace(item.Entry.Path))
         {
-            _navigationService.NavigateTo(typeof(MainViewModel).FullName!, entry.Path);
+            _navigationService.NavigateTo(typeof(MainViewModel).FullName!, item.Entry.Path);
         }
     }
 }
