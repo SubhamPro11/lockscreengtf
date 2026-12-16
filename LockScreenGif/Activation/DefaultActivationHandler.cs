@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using LockscreenGif.Contracts.Services;
 using LockscreenGif.Core.Features.Theme;
 using LockscreenGif.ViewModels;
@@ -30,7 +30,7 @@ public class DefaultActivationHandler : ActivationHandler<LaunchActivatedEventAr
         var targetKey =
             !string.IsNullOrWhiteSpace(lastPageKey) && _pageService.ContainsKey(lastPageKey)
                 ? lastPageKey
-                : typeof(MainViewModel).FullName!;
+                : typeof(HomeViewModel).FullName!;
 
         _navigationService.NavigateTo(targetKey, args.Arguments);
 

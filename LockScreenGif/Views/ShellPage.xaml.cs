@@ -24,8 +24,9 @@ public sealed partial class ShellPage : Page
         string? Tooltip = null
     );
 
-    private static readonly IReadOnlyList<NavRailDefinition> PlannedRailItems =
+    private static readonly NavRailDefinition[] PlannedRailItems =
     [
+        new("Home", "Home", "\uE80F", typeof(HomeViewModel), typeof(HomePage)),
         new("Lockscreen", "Lockscreen", "\uE72E", typeof(MainViewModel), typeof(MainPage)),
         new(
             "Wallpaper",

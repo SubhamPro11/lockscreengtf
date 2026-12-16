@@ -146,6 +146,8 @@ public partial class App : Application
                     services.AddTransient<LockscreenGif.Features.CloudGallery.Views.CloudGalleryPage>();
 
                     // Views and ViewModels
+                    services.AddTransient<HomeViewModel>();
+                    services.AddTransient<HomePage>();
                     services.AddTransient<MainViewModel>();
                     services.AddTransient<MainPage>();
                     services.AddTransient<SettingsViewModel>();

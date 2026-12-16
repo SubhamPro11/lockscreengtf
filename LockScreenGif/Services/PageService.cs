@@ -14,6 +14,7 @@ public class PageService : IPageService
 
     public PageService()
     {
+        Configure<HomeViewModel, HomePage>();
         Configure<MainViewModel, MainPage>();
         Configure<DesktopWallpaperViewModel, DesktopWallpaperPage>();
         Configure<

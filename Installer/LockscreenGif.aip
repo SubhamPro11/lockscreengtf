@@ -799,6 +799,7 @@
     <ROW File="NPUDetect.dll" Component_="NPUDetect.dll" FileName="NPUDET~1.DLL|NPUDetect.dll" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\NpuDetect\NPUDetect.dll" SelfReg="false"/>
     <ROW File="App.xbf" Component_="App.xbf" FileName="App.xbf" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\App.xbf" SelfReg="false"/>
     <ROW File="DiagnosticsPage.xbf" Component_="MainPage.xbf" FileName="DIAGNO~1.XBF|DiagnosticsPage.xbf" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\Views\DiagnosticsPage.xbf" SelfReg="false"/>
+    <ROW File="HomePage.xbf" Component_="MainPage.xbf" FileName="HOMEPAGE.XBF|HomePage.xbf" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\Views\HomePage.xbf" SelfReg="false"/>
     <ROW File="ShellPage.xbf" Component_="MainPage.xbf" FileName="SHELLP~1.XBF|ShellPage.xbf" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\Views\ShellPage.xbf" SelfReg="false"/>
     <ROW File="PageHeader.xbf" Component_="VideoTimeline.xbf" FileName="PAGEHE~1.XBF|PageHeader.xbf" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\CustomControls\PageHeader.xbf" SelfReg="false"/>
     <ROW File="VideoTimeline.xbf" Component_="VideoTimeline.xbf" FileName="VIDEOT~1.XBF|VideoTimeline.xbf" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\CustomControls\VideoTimeline.xbf" SelfReg="false"/>
