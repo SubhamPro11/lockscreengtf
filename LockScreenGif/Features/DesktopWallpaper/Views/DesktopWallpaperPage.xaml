@@ -11,7 +11,7 @@
     UseLayoutRounding="True">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,8,0,96">
-        <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Stretch" MaxWidth="{StaticResource PageMaxWidth}" Padding="28,20,28,72" ColumnSpacing="32">
+        <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Stretch" MaxWidth="{StaticResource PageMaxWidth}" Padding="28,12,28,72" ColumnSpacing="32">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup>
                     <VisualState x:Name="WideLayoutState">

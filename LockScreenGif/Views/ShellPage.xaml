@@ -68,7 +68,7 @@
         <NavigationView
             x:Name="NavRail"
             Grid.Row="1"
-            Margin="0,8,0,0"
+            Margin="0,4,0,16"
             Background="Transparent"
             PaneDisplayMode="Left"
             CompactModeThresholdWidth="900"
