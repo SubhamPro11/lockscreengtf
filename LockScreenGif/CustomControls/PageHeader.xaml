@@ -4,14 +4,15 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     UseLayoutRounding="True">
 
-    <Grid ColumnSpacing="16" Margin="0,0,0,8">
+    <Grid ColumnSpacing="16" Margin="{StaticResource PageHeaderBottomMargin}">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+        <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Center">
             <TextBlock
+                x:Name="TitleTextBlock"
                 Text="{x:Bind Title, Mode=OneWay}"
                 Style="{StaticResource TitleTextStyle}" />
             <TextBlock

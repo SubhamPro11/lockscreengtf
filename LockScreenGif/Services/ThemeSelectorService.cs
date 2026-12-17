@@ -246,12 +246,20 @@ public class ThemeSelectorService : IThemeSelectorService
             resources["DensityCardPadding"] = new Thickness(12);
             resources["DensityRowMinHeight"] = 40.0;
             resources["DensitySectionSpacing"] = 12.0;
+            resources["RailItemHeight"] = 36.0;
+            resources["RailItemGap"] = 2.0;
+            resources["RailItemMargin"] = new Thickness(8, 1, 8, 1);
+            resources["NavigationViewItemOnLeftMinHeight"] = 36.0;
         }
         else
         {
             resources["DensityCardPadding"] = new Thickness(16);
             resources["DensityRowMinHeight"] = 48.0;
             resources["DensitySectionSpacing"] = 16.0;
+            resources["RailItemHeight"] = 44.0;
+            resources["RailItemGap"] = 4.0;
+            resources["RailItemMargin"] = new Thickness(8, 2, 8, 2);
+            resources["NavigationViewItemOnLeftMinHeight"] = 44.0;
         }
     }
 

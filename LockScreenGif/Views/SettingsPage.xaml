@@ -6,15 +6,10 @@
     xmlns:custom="using:LockscreenGif.CustomControls"
     UseLayoutRounding="True">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel MaxWidth="1040"
-                    Margin="28,12,28,80"
-                    Spacing="24"
-                    HorizontalAlignment="Stretch">
-
-            <custom:PageHeader
-                Title="Settings"
-                Subtitle="Preferences, diagnostics, and system integration options." />
+    <custom:PageContainer
+        Title="Settings"
+        Subtitle="Preferences, diagnostics, and system integration options.">
+        <StackPanel Spacing="24">
 
             <!-- 2. Appearance & Theme Switcher -->
             <StackPanel Spacing="8">
@@ -780,5 +775,5 @@
             </StackPanel>
 
         </StackPanel>
-    </ScrollViewer>
+    </custom:PageContainer>
 </Page>

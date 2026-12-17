@@ -7,29 +7,21 @@
     xmlns:vm="using:LockscreenGif.ViewModels"
     UseLayoutRounding="True">
 
-    <ScrollViewer
+    <custom:PageContainer
+        Title="Home"
+        Subtitle="Your active lockscreen, desktop wallpaper, and quick actions."
         AllowDrop="True"
         DragOver="HomePage_DragOver"
-        Drop="HomePage_Drop"
-        VerticalScrollBarVisibility="Auto"
-        HorizontalScrollBarVisibility="Disabled">
-        <StackPanel
-            MaxWidth="{StaticResource PageMaxWidth}"
-            HorizontalAlignment="Stretch"
-            Padding="28,12,28,32"
-            Spacing="32">
+        Drop="HomePage_Drop">
+        <custom:PageContainer.RightContent>
+            <Button
+                Content="Choose a file"
+                Command="{x:Bind ViewModel.ChooseFileCommand}"
+                Style="{StaticResource MaterialFilledButtonStyle}"
+                AutomationProperties.Name="Choose a GIF or video file" />
+        </custom:PageContainer.RightContent>
 
-            <custom:PageHeader
-                Title="Home"
-                Subtitle="Your active lockscreen, desktop wallpaper, and quick actions.">
-                <custom:PageHeader.RightContent>
-                    <Button
-                        Content="Choose a file"
-                        Command="{x:Bind ViewModel.ChooseFileCommand}"
-                        Style="{StaticResource MaterialFilledButtonStyle}"
-                        AutomationProperties.Name="Choose a GIF or video file" />
-                </custom:PageHeader.RightContent>
-            </custom:PageHeader>
+        <StackPanel Spacing="32">
 
             <!-- Skeleton Loading State (no spinners, no idle animation) -->
             <Grid
@@ -408,5 +400,5 @@
                 </StackPanel>
             </StackPanel>
         </StackPanel>
-    </ScrollViewer>
+    </custom:PageContainer>
 </Page>

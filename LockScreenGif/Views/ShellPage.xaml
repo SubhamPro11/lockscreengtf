@@ -8,12 +8,12 @@
 
     <Grid Background="{ThemeResource Surface0Brush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
+            <RowDefinition Height="40" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <!-- Custom Title Bar: Brand + Draggable Space + Caption Button Spacer -->
-        <Grid x:Name="TitleBarGrid" Grid.Row="0" Padding="16,0,0,0" ColumnSpacing="12">
+        <Grid x:Name="TitleBarGrid" Grid.Row="0" Height="{StaticResource TitleBarHeight}" Padding="{StaticResource TitleBarBrandPadding}" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -21,10 +21,12 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel
+                x:Name="BrandPanel"
                 Grid.Column="0"
                 Orientation="Horizontal"
                 Spacing="10"
-                VerticalAlignment="Center"
+                Height="32"
+                VerticalAlignment="Top"
                 ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}">
                 <Border
                     Width="22"
@@ -54,13 +56,13 @@
                 Background="Transparent"
                 MinWidth="48"
                 HorizontalAlignment="Stretch"
-                Height="48" />
+                Height="{StaticResource TitleBarHeight}" />
 
             <Grid
                 Grid.Column="2"
                 x:Name="CaptionButtonSpacer"
                 Width="140"
-                Height="48"
+                Height="{StaticResource TitleBarHeight}"
                 Background="Transparent" />
         </Grid>
 
@@ -68,47 +70,56 @@
         <NavigationView
             x:Name="NavRail"
             Grid.Row="1"
-            Margin="0,4,0,16"
+            Margin="{StaticResource ShellNavMargin}"
             Background="Transparent"
             PaneDisplayMode="Left"
             CompactModeThresholdWidth="900"
             ExpandedModeThresholdWidth="900"
             OpenPaneLength="{StaticResource NavRailOpenWidth}"
             CompactPaneLength="56"
+            IsTitleBarAutoPaddingEnabled="False"
             IsBackButtonVisible="Collapsed"
             IsPaneToggleButtonVisible="False"
             IsSettingsVisible="False"
             SelectionChanged="NavRail_SelectionChanged">
 
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
+            <Border
+                x:Name="ContentPanelBorder"
+                Margin="{StaticResource PanelInsetMargin}"
+                Background="{ThemeResource Surface1Brush}"
+                BorderBrush="{ThemeResource BorderBrushToken}"
+                BorderThickness="1"
+                CornerRadius="{StaticResource RadiusCard}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
 
-                <InfoBar
-                    Grid.Row="0"
-                    x:Name="AnalyticsNotice"
-                    Margin="24,8,24,8"
-                    IsOpen="False"
-                    Severity="Informational"
-                    Title="Usage analytics are enabled"
-                    Message="LockscreenGif shares feature use and operation outcomes with PostHog in the EU to help improve the app. You can opt out in Settings > Analytics. Filenames, media, and diagnostic logs are never included.">
-                    <InfoBar.ActionButton>
-                        <Button Content="Open settings" Click="OpenAnalyticsSettings_Click" Style="{StaticResource GlassButtonStyle}" />
-                    </InfoBar.ActionButton>
-                </InfoBar>
+                    <InfoBar
+                        Grid.Row="0"
+                        x:Name="AnalyticsNotice"
+                        Margin="{StaticResource ShellInfoBarMargin}"
+                        IsOpen="False"
+                        Severity="Informational"
+                        Title="Usage analytics are enabled"
+                        Message="LockscreenGif shares feature use and operation outcomes with PostHog in the EU to help improve the app. You can opt out in Settings > Analytics. Filenames, media, and diagnostic logs are never included.">
+                        <InfoBar.ActionButton>
+                            <Button Content="Open settings" Click="OpenAnalyticsSettings_Click" Style="{StaticResource GlassButtonStyle}" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
 
-                <InfoBar
-                    Grid.Row="1"
-                    x:Name="LockscreenVerificationStatus"
-                    Margin="24,0,24,8"
-                    IsOpen="False"
-                    Severity="Informational" />
+                    <InfoBar
+                        Grid.Row="1"
+                        x:Name="LockscreenVerificationStatus"
+                        Margin="{StaticResource ShellInfoBarMargin}"
+                        IsOpen="False"
+                        Severity="Informational" />
 
-                <Frame Grid.Row="2" x:Name="ContentFrame" Navigated="ContentFrame_Navigated" />
-            </Grid>
+                    <Frame Grid.Row="2" x:Name="ContentFrame" Navigated="ContentFrame_Navigated" />
+                </Grid>
+            </Border>
         </NavigationView>
     </Grid>
 </Page>

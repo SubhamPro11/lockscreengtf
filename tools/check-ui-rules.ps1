@@ -59,6 +59,25 @@ for ($i = 0; $i -lt $themeLines.Count; $i++) {
     }
 }
 
+# 5. Fail on raw numeric Margin/Padding in shell layout files (must use tokens)
+$shellFiles = @(
+    (Join-Path $Root 'Views\ShellPage.xaml'),
+    (Join-Path $Root 'CustomControls\PageHeader.xaml'),
+    (Join-Path $Root 'CustomControls\PageContainer.xaml')
+)
+foreach ($sf in $shellFiles) {
+    if (-not (Test-Path -LiteralPath $sf)) { continue }
+    $rel = $sf.Substring($Root.Length).TrimStart('\', '/')
+    $sLines = Get-Content -LiteralPath $sf
+    for ($i = 0; $i -lt $sLines.Count; $i++) {
+        $line = $sLines[$i]
+        if ($line -match '^\s*<!--') { continue }
+        if ($line -match '\b(Margin|Padding)="[0-9,\s]+"') {
+            $violations += "$rel`:$($i + 1): Raw Margin/Padding in shell file is disallowed (use DesignTokens) -> $($line.Trim())"
+        }
+    }
+}
+
 if ($violations.Count -gt 0) {
     Write-Host "FAIL: UI rules guard found $($violations.Count) violation(s):"
     $violations | ForEach-Object { Write-Host "  $_" }

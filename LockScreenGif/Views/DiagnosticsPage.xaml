@@ -75,15 +75,10 @@
         </DataTemplate>
     </Page.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel MaxWidth="1040"
-                    Margin="28,12,28,80"
-                    Spacing="24"
-                    HorizontalAlignment="Stretch">
-
-            <custom:PageHeader
-                Title="Diagnostics"
-                Subtitle="Check what Windows does when your lock screen activates. Start a test, lock your PC, and unlock to inspect results." />
+    <custom:PageContainer
+        Title="Diagnostics"
+        Subtitle="Check what Windows does when your lock screen activates. Start a test, lock your PC, and unlock to inspect results.">
+        <StackPanel Spacing="24">
 
             <!-- 2. Test Setup Card (Flat Raised surface) -->
             <Border Background="{ThemeResource GlassRaisedBrush}"
@@ -436,5 +431,5 @@
             </Border>
 
         </StackPanel>
-    </ScrollViewer>
+    </custom:PageContainer>
 </Page>

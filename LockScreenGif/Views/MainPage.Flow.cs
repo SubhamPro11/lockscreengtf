@@ -150,7 +150,7 @@ public sealed partial class MainPage
                 SuspendEditorPlayback();
             }
             _displayedStage = stage;
-            StageScrollViewer.ChangeView(null, 0, null);
+            StagePageContainer.ScrollViewer.ChangeView(null, 0, null);
             if (IsLoaded)
             {
                 FocusStage();

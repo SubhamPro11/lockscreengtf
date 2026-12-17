@@ -41,6 +41,7 @@ Write-Host "`n[2/3] Extracting defined resource keys across dictionaries..." -Fo
 $dictFiles = @(
     (Join-Path $lockscreenProj "Styles\FontSizes.xaml"),
     (Join-Path $lockscreenProj "Styles\Thickness.xaml"),
+    (Join-Path $lockscreenProj "Styles\DesignTokens.xaml"),
     (Join-Path $lockscreenProj "Styles\TextBlock.xaml"),
     (Join-Path $lockscreenProj "Styles\InstrumentTheme.xaml"),
     (Join-Path $lockscreenProj "CustomControls\VideoTimeline.xaml")
@@ -87,7 +88,7 @@ $knownSystemPrefixes = @(
     "Slider", "ProgressBar", "InfoBar", "ScrollBar", "ComboBox",
     "WindowCaption", "TextControl", "TextFill", "CardBackground", "SubtleFillColor",
     "SolidBackgroundFillColor", "LayerOnMicaBaseAltFillColor", "ControlFillColor",
-    "ControlElevation", "FocusVisual", "DefaultToolTip"
+    "ControlElevation", "FocusVisual", "DefaultToolTip", "AccentButtonStyle"
 )
 
 $orphanErrors = @()
