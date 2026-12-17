@@ -80,6 +80,32 @@ public sealed partial class PageContainer : UserControl
         UpdateScrollHostVisibility();
     }
 
+    private void RootScrollViewer_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateColumnWidth(ScrollColumnGrid, e.NewSize.Width);
+    }
+
+    private void NonScrollingHost_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        UpdateColumnWidth(NonScrollColumnGrid, e.NewSize.Width);
+    }
+
+    private static void UpdateColumnWidth(Grid? target, double availableWidth)
+    {
+        if (target is null || availableWidth <= 0)
+        {
+            return;
+        }
+
+        var maxWidth = 1040.0;
+        if (Application.Current?.Resources.TryGetValue("PageColumnMaxWidth", out var val) == true && val is double d)
+        {
+            maxWidth = d;
+        }
+
+        target.Width = Math.Min(availableWidth, maxWidth);
+    }
+
     private static void OnIsScrollableChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is PageContainer container)

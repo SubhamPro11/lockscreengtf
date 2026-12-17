@@ -9,10 +9,12 @@
         <ScrollViewer
             x:Name="RootScrollViewer"
             VerticalScrollBarVisibility="Auto"
-            HorizontalScrollBarVisibility="Disabled">
+            HorizontalScrollBarVisibility="Disabled"
+            SizeChanged="RootScrollViewer_SizeChanged">
             <Grid
+                x:Name="ScrollColumnGrid"
                 MaxWidth="{StaticResource PageColumnMaxWidth}"
-                HorizontalAlignment="Stretch"
+                HorizontalAlignment="Center"
                 Padding="{StaticResource PageContainerPadding}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -35,25 +37,29 @@
         <Grid
             x:Name="NonScrollingHost"
             Visibility="Collapsed"
-            MaxWidth="{StaticResource PageColumnMaxWidth}"
-            HorizontalAlignment="Stretch"
-            Padding="{StaticResource PageContainerPadding}">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
+            SizeChanged="NonScrollingHost_SizeChanged">
+            <Grid
+                x:Name="NonScrollColumnGrid"
+                MaxWidth="{StaticResource PageColumnMaxWidth}"
+                HorizontalAlignment="Center"
+                Padding="{StaticResource PageContainerPadding}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-            <custom:PageHeader
-                Grid.Row="0"
-                Title="{x:Bind Title, Mode=OneWay}"
-                Subtitle="{x:Bind Subtitle, Mode=OneWay}"
-                RightContent="{x:Bind RightContent, Mode=OneWay}" />
+                <custom:PageHeader
+                    Grid.Row="0"
+                    Title="{x:Bind Title, Mode=OneWay}"
+                    Subtitle="{x:Bind Subtitle, Mode=OneWay}"
+                    RightContent="{x:Bind RightContent, Mode=OneWay}" />
 
-            <ContentPresenter
-                Grid.Row="1"
-                Content="{x:Bind BodyContent, Mode=OneWay}"
-                HorizontalContentAlignment="Stretch"
-                VerticalContentAlignment="Stretch" />
+                <ContentPresenter
+                    Grid.Row="1"
+                    Content="{x:Bind BodyContent, Mode=OneWay}"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Stretch" />
+            </Grid>
         </Grid>
     </Grid>
 </UserControl>
