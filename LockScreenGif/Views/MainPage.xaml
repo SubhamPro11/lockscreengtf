@@ -46,9 +46,12 @@
     </Page.Resources>
 
     <Grid Background="Transparent">
-        <ScrollViewer x:Name="StageScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,8,0,48">
+        <local:PageContainer
+            x:Name="StagePageContainer"
+            Title="Lockscreen"
+            Subtitle="Trim and apply animated GIFs or videos to your Windows lock screen.">
             <ContentControl x:Name="PageContent" HorizontalContentAlignment="Stretch">
-                <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Stretch" MaxWidth="{StaticResource PageMaxWidth}" Padding="28,12,28,32" ColumnSpacing="32">
+                <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Stretch" ColumnSpacing="32">
                     <VisualStateManager.VisualStateGroups>
                         <VisualStateGroup>
                             <VisualState x:Name="WideLayoutState">
@@ -61,7 +64,6 @@
                                     <AdaptiveTrigger MinWindowWidth="0" />
                                 </VisualState.StateTriggers>
                                 <VisualState.Setters>
-                                    <Setter Target="LayoutRootGrid.Padding" Value="24,16,24,32" />
                                     <Setter Target="LayoutRootGrid.ColumnSpacing" Value="0" />
                                     <Setter Target="LeftColumnDef.Width" Value="*" />
                                     <Setter Target="RightColumnDef.Width" Value="0" />
@@ -82,12 +84,6 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
-
-                    <local:PageHeader
-                        Grid.Row="0"
-                        Grid.ColumnSpan="2"
-                        Title="Lockscreen"
-                        Subtitle="Trim and apply animated GIFs or videos to your Windows lock screen." />
 
                     <!-- =================================================================== -->
                     <!-- LEFT COLUMN: MAIN MEDIA STAGE                                       -->
@@ -789,7 +785,7 @@
                     </StackPanel>
                 </Grid>
             </ContentControl>
-        </ScrollViewer>
+        </local:PageContainer>
 
         <!-- Outside ScrollView: Dimmed Modal Material 3 Card Overlay for Video Loading (Screen 6) -->
         <Grid x:Name="VideoLoadPanel" Visibility="Collapsed" Background="#B3000000"
