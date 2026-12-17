@@ -239,7 +239,79 @@ public sealed partial class ShellPage : Page
         {
             TrackCurrentPage();
         }
+#if DEBUG
+        DispatcherQueue.TryEnqueue(VerifyShellLayoutDebug);
+#endif
     }
+
+#if DEBUG
+    private double? _expectedTitleLeft;
+
+    private void VerifyShellLayoutDebug()
+    {
+        try
+        {
+            if (TitleBarGrid is not null && TitleBarGrid.ActualHeight > 0)
+            {
+                System.Diagnostics.Debug.Assert(
+                    Math.Abs(TitleBarGrid.ActualHeight - 40.0) < 0.5,
+                    $"TitleBarGrid.ActualHeight expected 40, got {TitleBarGrid.ActualHeight}"
+                );
+            }
+
+            if (ContentPanelBorder is not null && NavRail?.MenuItems.FirstOrDefault() is NavigationViewItem firstItem)
+            {
+                var panelTop = ContentPanelBorder.TransformToVisual(this).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+                var railTop = firstItem.TransformToVisual(this).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+                System.Diagnostics.Debug.Assert(
+                    Math.Abs(panelTop - railTop) <= 2.5,
+                    $"Panel top ({panelTop:F1}) vs first rail item top ({railTop:F1}) mismatch"
+                );
+            }
+
+            if (ContentFrame?.Content is Microsoft.UI.Xaml.DependencyObject root && ContentPanelBorder is not null)
+            {
+                var header = FindDescendant<CustomControls.PageHeader>(root);
+                if (header?.FindName("TitleTextBlock") is TextBlock titleTb)
+                {
+                    var titleLeft = titleTb.TransformToVisual(ContentPanelBorder).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
+                    if (_expectedTitleLeft is null)
+                    {
+                        _expectedTitleLeft = titleLeft;
+                    }
+                    else
+                    {
+                        System.Diagnostics.Debug.Assert(
+                            Math.Abs(titleLeft - _expectedTitleLeft.Value) < 1.0,
+                            $"Page title left edge shifted: expected {_expectedTitleLeft:F1}, got {titleLeft:F1}"
+                        );
+                    }
+                }
+            }
+        }
+        catch { }
+    }
+
+    private static T? FindDescendant<T>(Microsoft.UI.Xaml.DependencyObject parent)
+        where T : class
+    {
+        var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent);
+        for (int i = 0; i < count; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, i);
+            if (child is T match)
+            {
+                return match;
+            }
+            var nested = FindDescendant<T>(child);
+            if (nested is not null)
+            {
+                return nested;
+            }
+        }
+        return null;
+    }
+#endif
 
     public void StartPageAnalytics()
     {

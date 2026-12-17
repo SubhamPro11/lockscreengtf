@@ -100,7 +100,7 @@
                     <InfoBar
                         Grid.Row="0"
                         x:Name="AnalyticsNotice"
-                        Margin="24,8,24,8"
+                        Margin="{StaticResource ShellInfoBarMargin}"
                         IsOpen="False"
                         Severity="Informational"
                         Title="Usage analytics are enabled"
@@ -113,7 +113,7 @@
                     <InfoBar
                         Grid.Row="1"
                         x:Name="LockscreenVerificationStatus"
-                        Margin="24,0,24,8"
+                        Margin="{StaticResource ShellInfoBarMargin}"
                         IsOpen="False"
                         Severity="Informational" />
 

@@ -1522,7 +1522,6 @@
         <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Margin" Value="{StaticResource RailItemMargin}" />
         <Setter Property="MinHeight" Value="{StaticResource RailItemHeight}" />
-        <Setter Property="Height" Value="{StaticResource RailItemHeight}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="FocusVisualPrimaryThickness" Value="2" />
