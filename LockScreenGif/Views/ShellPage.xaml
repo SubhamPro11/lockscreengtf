@@ -8,12 +8,12 @@
 
     <Grid Background="{ThemeResource Surface0Brush}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
+            <RowDefinition Height="40" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
         <!-- Custom Title Bar: Brand + Draggable Space + Caption Button Spacer -->
-        <Grid x:Name="TitleBarGrid" Grid.Row="0" Padding="16,0,0,0" ColumnSpacing="12">
+        <Grid x:Name="TitleBarGrid" Grid.Row="0" Height="{StaticResource TitleBarHeight}" Padding="{StaticResource TitleBarBrandPadding}" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -21,10 +21,12 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel
+                x:Name="BrandPanel"
                 Grid.Column="0"
                 Orientation="Horizontal"
                 Spacing="10"
-                VerticalAlignment="Center"
+                Height="32"
+                VerticalAlignment="Top"
                 ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}">
                 <Border
                     Width="22"
@@ -54,13 +56,13 @@
                 Background="Transparent"
                 MinWidth="48"
                 HorizontalAlignment="Stretch"
-                Height="48" />
+                Height="{StaticResource TitleBarHeight}" />
 
             <Grid
                 Grid.Column="2"
                 x:Name="CaptionButtonSpacer"
                 Width="140"
-                Height="48"
+                Height="{StaticResource TitleBarHeight}"
                 Background="Transparent" />
         </Grid>
 

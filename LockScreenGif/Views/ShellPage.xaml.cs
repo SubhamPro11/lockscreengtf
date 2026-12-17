@@ -350,6 +350,10 @@ public sealed partial class ShellPage : Page
             var scale = XamlRoot?.RasterizationScale ?? 1.0;
             var inset = titleBar.RightInset > 0 ? titleBar.RightInset / scale : 140;
             CaptionButtonSpacer.Width = Math.Max(48, inset);
+            if (BrandPanel is not null && titleBar.Height > 0)
+            {
+                BrandPanel.Height = titleBar.Height / scale;
+            }
         }
     }
 
