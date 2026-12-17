@@ -14,7 +14,7 @@
   <a href="https://github.com/SubhamPro11/lockscreengtf/actions/workflows/format.yml"><img src="https://github.com/SubhamPro11/lockscreengtf/actions/workflows/format.yml/badge.svg" alt="Code Formatting" /></a>
   <a href="https://github.com/SubhamPro11/lockscreengtf"><img src="https://img.shields.io/badge/Platform-Windows%2011%2024H2%2B%20(x64)-0078D4.svg?logo=windows&logoColor=white" alt="Platform" /></a>
   <a href="https://dotnet.microsoft.com/download/dotnet/10.0"><img src="https://img.shields.io/badge/.NET-10%20Desktop-512BD4.svg?logo=dotnet&logoColor=white" alt=".NET 10" /></a>
-  <a href="https://github.com/SubhamPro11/lockscreengtf/releases"><img src="https://img.shields.io/badge/Version-v4.26.11-brightgreen.svg" alt="Version v4.26.11" /></a>
+  <a href="https://github.com/SubhamPro11/lockscreengtf/releases"><img src="https://img.shields.io/badge/Version-v4.27-brightgreen.svg" alt="Version v4.27" /></a>
   <a href="https://github.com/SubhamPro11/lockscreengtf/releases"><img src="https://img.shields.io/github/v/release/SubhamPro11/lockscreengtf?label=Release&color=success" alt="Latest Release" /></a>
   <a href="LICENSE.txt"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
 </p>
@@ -33,22 +33,29 @@
 ## 🖼️ Screenshots
 
 <p align="center">
-  <img src="docs/preview.png" alt="LockscreenGif Main Interface" width="820" />
+  <img src="docs/preview.png" alt="LockscreenGif Home Interface" width="820" />
   <br>
-  <sub><b>Main Lockscreen Studio</b> — Material 3 pill controls, Bricolage Grotesque typography, Mica glass backdrop, and smooth navigation transitions.</sub>
+  <sub><b>Home Dashboard</b> — Left navigation rail, Now active cards, Quick actions, Recent files with thumbnails, and Command Palette (<code>Ctrl+K</code>).</sub>
 </p>
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <img src="docs/trimmer-preview.png" alt="Frame-Accurate Video Trimmer" width="100%" />
+      <img src="docs/lockscreen-preview.png" alt="Lockscreen Studio" width="100%" />
       <br>
-      <sub><b>Frame-Accurate Video Trimmer</b><br>Dual-handle timeline scrubbing, speed control, and real-time preview before encoding.</sub>
+      <sub><b>Lockscreen Studio</b><br>Drag-and-drop video/GIF trimmer, capsule pill controls, and live Windows readiness check.</sub>
     </td>
     <td align="center" width="50%">
       <img src="docs/wallpaper-preview.png" alt="Live Desktop Wallpaper Engine" width="100%" />
       <br>
       <sub><b>Live Desktop Wallpaper <i>(In Development)</i></b><br>Isolated out-of-process engine with multi-monitor layouts and event-driven power rules.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2">
+      <img src="docs/settings-preview.png" alt="Themes and Appearance Settings" width="820" />
+      <br>
+      <sub><b>Token-Based Themes &amp; Appearance</b><br>Live-switching System, Ember, Paper, Midnight, Forest, and Mono palettes, 8 accent swatches, and density/accessibility controls.</sub>
     </td>
   </tr>
 </table>
@@ -67,7 +74,9 @@
 | 🎵 **Audio-Reactive Visuals** | Real-time WASAPI audio loopback streaming with spectrum analysis for interactive web wallpapers. |
 | 📥 **Close-to-Tray & Single Instance** | Minimizes cleanly to the system tray by default (configurable in **Settings**), restores on double-click or relaunch, and respects Windows shutdown/sign-out. |
 | 🛡️ **Fail-Safe Restoration** | Backs up your static desktop wallpaper and restores cleanly on stop, exit, parent crash, or `explorer.exe` restart. |
-| 💎 **Windows 11 Fluent Glass UI** | WinUI 3 Material 3 pill buttons, **Bricolage Grotesque** typography, Mica backdrop, and Light, Dark, and High Contrast themes. |
+| ☁️ **Cloud Gallery** | Browse curated animated lockscreens with search, category filters, resolution variants, *Coming soon* previews, LRU-capped local `cloud-cache`, and one-click lockscreen apply. |
+| ⌨️ **Command Palette & Left Rail** | Collapsible left navigation rail (`Home`, `Lockscreen`, `Desktop wallpaper`, `Cloud`, `Diagnostics`, `Settings`) and `Ctrl+K` Command Palette for keyboard-first navigation. |
+| 🎨 **Token-Based Theme Engine** | Live-switching **Ember**, **Paper**, **Midnight**, **Forest**, **Mono**, **System**, and **High Contrast** themes, 8 accessible accent swatches, Comfortable/Compact density, Mica backdrop (with solid fallback), and reduced-motion/transparency support. |
 
 ---
 
@@ -87,7 +96,7 @@
 ## 🚀 Quick Start
 
 ### 1. Animated Lock Screen in 3 Steps
-1. **Choose Animation**: Drag and drop any video (`.mp4`, `.webm`, `.mov`, `.mkv`) or animated `.gif` into the **Lockscreen** tab.
+1. **Choose Animation**: Drag and drop any video (`.mp4`, `.webm`, `.mov`, `.mkv`) or animated `.gif` into the **Lockscreen** tab (or browse curated clips in **Cloud**).
 2. **Trim & Customize**: Scrub through the timeline, set Start/End points, adjust playback speed, and pick your target resolution and frame rate.
 3. **Apply**: Click **Set Animated Lockscreen**. LockscreenGif uses FFmpeg and Gifski to generate crisp cache frames, then lets you verify immediately with the in-app **Live Smoke Test**.
 
