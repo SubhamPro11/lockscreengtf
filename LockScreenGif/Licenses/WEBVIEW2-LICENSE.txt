@@ -1,0 +1,7 @@
+Microsoft Edge WebView2 SDK (WebView2Loader.dll)
+
+Version: 1.0.3179.45
+Source: https://developer.microsoft.com/en-us/microsoft-edge/webview2/
+
+TO VERIFY: Copy the exact LICENSE.txt from the Microsoft.Web.WebView2 NuGet
+package before release.

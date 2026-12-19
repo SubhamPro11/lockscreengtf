@@ -1,0 +1,15 @@
+GNU GENERAL PUBLIC LICENSE
+Version 3, 29 June 2007
+
+Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
+Everyone is permitted to copy and distribute verbatim copies
+of this license document, but changing it is not allowed.
+
+Full license text: https://www.gnu.org/licenses/gpl-3.0.txt
+
+Bundled component covered by GPLv3:
+- FFmpeg (Vendor/FFMPEG/ffmpeg.exe, 7.1.1-essentials_build-www.gyan.dev)
+  Configured with: --enable-gpl --enable-version3
+  Source: https://ffmpeg.org / https://www.gyan.dev/ffmpeg/builds/
+
+See Licenses/WRITTEN_SOURCE_OFFER.txt for the corresponding source code offer.

@@ -1,0 +1,6 @@
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+
+Font: Bricolage Grotesque (Assets/Fonts/BricolageGrotesque.ttf)
+Source: https://github.com/ateliertriay/bricolage
+
+Full license text: https://scripts.sil.org/OFL
