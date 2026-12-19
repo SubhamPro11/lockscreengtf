@@ -162,6 +162,7 @@ try
     await ResolutionTests.RunAsync();
     await MediaFailureTests.RunAsync(allFiles[0]);
     await ImportDoctorTests.RunAsync(root, vfr);
+    await EncodingAndCacheTests.RunAsync(root);
     using var activeCancellation = new CancellationTokenSource();
     var cancelProgress = new CancelProgress(activeCancellation);
     try

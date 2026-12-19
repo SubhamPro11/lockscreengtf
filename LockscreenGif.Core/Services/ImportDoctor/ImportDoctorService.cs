@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using LockscreenGif.Core.Services.Encoding;
 
 namespace LockscreenGif.Core.Services.ImportDoctor;
 
@@ -224,27 +225,28 @@ public sealed class ImportDoctorService
 {
     private readonly string _ffmpegPath;
     private readonly string? _ffprobePath;
-    private readonly string _cacheDirectory;
+    private readonly VideoResultCache _resultCache;
+    private readonly HardwareEncoderDetector _encoderDetector;
     private readonly IImportDoctorRunner _runner;
+    private readonly Action<string>? _log;
     private bool? _supportsHdrFilters;
 
     public ImportDoctorService(
         string ffmpegPath,
         string? ffprobePath = null,
         string? cacheDirectory = null,
-        IImportDoctorRunner? runner = null
+        IImportDoctorRunner? runner = null,
+        HardwareEncoderDetector? encoderDetector = null,
+        VideoResultCache? resultCache = null,
+        Action<string>? log = null
     )
     {
         _ffmpegPath = ffmpegPath;
         _ffprobePath = ffprobePath ?? ResolveFfprobePath(ffmpegPath);
-        _cacheDirectory =
-            cacheDirectory
-            ?? Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LockscreenGif",
-                "import-doctor-cache"
-            );
         _runner = runner ?? new ProcessImportDoctorRunner();
+        _log = log;
+        _resultCache = resultCache ?? new VideoResultCache(cacheDirectory);
+        _encoderDetector = encoderDetector ?? new HardwareEncoderDetector(ffmpegPath, runner: _runner);
     }
 
     public static string? ResolveFfprobePath(string ffmpegPath)
@@ -300,6 +302,14 @@ public sealed class ImportDoctorService
         string outputPath,
         ImportVideoIssues issues,
         bool applyHdrToneMap
+    ) => BuildFfmpegArguments(inputPath, outputPath, issues, applyHdrToneMap, HardwareEncoderDetector.SoftwareEncoder);
+
+    public static IReadOnlyList<string> BuildFfmpegArguments(
+        string inputPath,
+        string outputPath,
+        ImportVideoIssues issues,
+        bool applyHdrToneMap,
+        string videoEncoder
     )
     {
         var args = new List<string> { "-y", "-hide_banner", "-loglevel", "error", "-i", inputPath };
@@ -342,11 +352,15 @@ public sealed class ImportDoctorService
         args.Add("-map");
         args.Add("0:a?");
         args.Add("-c:v");
-        args.Add("libx264");
-        args.Add("-preset");
-        args.Add("veryfast");
-        args.Add("-crf");
-        args.Add("16");
+        args.Add(string.IsNullOrWhiteSpace(videoEncoder) ? HardwareEncoderDetector.SoftwareEncoder : videoEncoder);
+        args.Add("-b:v");
+        args.Add("8M");
+        args.Add("-maxrate");
+        args.Add("12M");
+        args.Add("-bufsize");
+        args.Add("16M");
+        args.Add("-pix_fmt");
+        args.Add("yuv420p");
         args.Add("-c:a");
         args.Add("aac");
         args.Add("-movflags");
@@ -431,17 +445,20 @@ public sealed class ImportDoctorService
             return new ImportDoctorResult(inputPath, false, false, false, false, hdrUnavailable, noteOnly);
         }
 
-        Directory.CreateDirectory(_cacheDirectory);
-        var cacheKey = ComputeCacheKey(inputPath, issues, applyHdr);
-        var finalPath = Path.Combine(_cacheDirectory, $"{cacheKey}.mp4");
-        if (!File.Exists(finalPath))
+        Directory.CreateDirectory(_resultCache.CacheDirectory);
+        var ffVer = await _encoderDetector.GetFfmpegVersionAsync(ct).ConfigureAwait(false);
+        var serializedSettings =
+            $"rot={issues.RotationDegrees}|hdr={applyHdr}|vfr={issues.IsVariableFrameRate}|fps={issues.TargetCfrFps:0.###}";
+        var cacheKey = await VideoResultCache.ComputeCacheKeyAsync(inputPath, serializedSettings, ffVer, ct).ConfigureAwait(false);
+        if (!_resultCache.TryGet(cacheKey, out var finalPath))
         {
-            var tempPath = Path.Combine(_cacheDirectory, $"{cacheKey}.{Guid.NewGuid():N}.tmp.mp4");
+            var tempPath = Path.Combine(_resultCache.CacheDirectory, $"{cacheKey}.{Guid.NewGuid():N}.tmp.mp4");
             try
             {
-                var ffArgs = BuildFfmpegArguments(inputPath, tempPath, issues, applyHdr);
-                var res = await _runner.RunAsync(_ffmpegPath, ffArgs, ct).ConfigureAwait(false);
-                if (res.ExitCode != 0 || !File.Exists(tempPath) || new FileInfo(tempPath).Length == 0)
+                var encodeResult = await _encoderDetector
+                    .EncodeWithFallbackAsync(encoder => BuildFfmpegArguments(inputPath, tempPath, issues, applyHdr, encoder), _log, ct)
+                    .ConfigureAwait(false);
+                if (!encodeResult.Success || !File.Exists(tempPath) || new FileInfo(tempPath).Length == 0)
                 {
                     TryDelete(tempPath);
                     return new ImportDoctorResult(
@@ -455,7 +472,7 @@ public sealed class ImportDoctorService
                     );
                 }
 
-                File.Move(tempPath, finalPath, overwrite: true);
+                finalPath = _resultCache.Put(cacheKey, tempPath);
             }
             catch
             {
@@ -492,14 +509,6 @@ public sealed class ImportDoctorService
         {
             return false;
         }
-    }
-
-    private static string ComputeCacheKey(string inputPath, ImportVideoIssues issues, bool applyHdr)
-    {
-        var fi = new FileInfo(inputPath);
-        var raw = $"{inputPath}|{fi.Length}|{fi.LastWriteTimeUtc.Ticks}|{issues.RotationDegrees}|{applyHdr}|{issues.IsVariableFrameRate}";
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(raw));
-        return Convert.ToHexString(hash)[..16].ToLowerInvariant();
     }
 
     private static void TryDelete(string path)
