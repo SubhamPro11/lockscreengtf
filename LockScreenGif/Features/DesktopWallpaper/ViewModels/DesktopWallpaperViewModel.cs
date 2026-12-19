@@ -12,6 +12,7 @@ using LockscreenGif.Features.DesktopWallpaper.Models;
 using LockscreenGif.Features.DesktopWallpaper.Services;
 using LockscreenGif.Features.DesktopWallpaper.Services.Library;
 using LockscreenGif.Features.DesktopWallpaper.Services.Media;
+using LockscreenGif.Features.DesktopWallpaper.Services.Performance;
 using LockscreenGif.Features.DesktopWallpaper.Services.Renderers;
 using LockscreenGif.Features.DesktopWallpaper.Services.System;
 using Microsoft.UI.Dispatching;
@@ -490,6 +491,85 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
         }
     }
 
+    public int AwayModeIndex
+    {
+        get
+        {
+            var rules = _engineService.PerformanceMonitor.Rules;
+            return rules.AwayMode switch
+            {
+                AwayPauseMode.FollowWindowsPowerSettings => 0,
+                AwayPauseMode.Never => 6,
+                AwayPauseMode.AfterMinutes => rules.AwayMinutes switch
+                {
+                    1 => 1,
+                    2 => 2,
+                    5 => 3,
+                    10 => 4,
+                    _ => 5,
+                },
+                _ => 0,
+            };
+        }
+        set
+        {
+            var rules = _engineService.PerformanceMonitor.Rules;
+            switch (value)
+            {
+                case 0:
+                    rules.AwayMode = AwayPauseMode.FollowWindowsPowerSettings;
+                    break;
+                case 1:
+                    rules.AwayMode = AwayPauseMode.AfterMinutes;
+                    rules.AwayMinutes = 1;
+                    break;
+                case 2:
+                    rules.AwayMode = AwayPauseMode.AfterMinutes;
+                    rules.AwayMinutes = 2;
+                    break;
+                case 3:
+                    rules.AwayMode = AwayPauseMode.AfterMinutes;
+                    rules.AwayMinutes = 5;
+                    break;
+                case 4:
+                    rules.AwayMode = AwayPauseMode.AfterMinutes;
+                    rules.AwayMinutes = 10;
+                    break;
+                case 5:
+                    rules.AwayMode = AwayPauseMode.AfterMinutes;
+                    rules.AwayMinutes = 15;
+                    break;
+                default:
+                    rules.AwayMode = AwayPauseMode.Never;
+                    break;
+            }
+            OnPropertyChanged();
+            _ = _libraryService.SaveSettingsAsync();
+        }
+    }
+
+    public bool FreeResourcesWhenScreenOffOrLocked
+    {
+        get => _engineService.PerformanceMonitor.Rules.FreeResourcesWhenScreenOffOrLocked;
+        set
+        {
+            _engineService.PerformanceMonitor.Rules.FreeResourcesWhenScreenOffOrLocked = value;
+            OnPropertyChanged();
+            _ = _libraryService.SaveSettingsAsync();
+        }
+    }
+
+    public bool KeepPcAwakeWhilePlaying
+    {
+        get => _engineService.PerformanceMonitor.Rules.KeepPcAwakeWhilePlaying;
+        set
+        {
+            _engineService.PerformanceMonitor.Rules.KeepPcAwakeWhilePlaying = value;
+            OnPropertyChanged();
+            _ = _libraryService.SaveSettingsAsync();
+        }
+    }
+
     private int _fpsLimitIndex = 3; // 0: 15 FPS, 1: 24 FPS, 2: 30 FPS, 3: 60 FPS, 4: Match monitor (144 Hz), 5: Adaptive
     public int FpsLimitIndex
     {
@@ -802,10 +882,7 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
             )
             : (IsMediaLoaded ? $"{WallpaperTitle} (Ready)" : "Nothing playing");
 
-    public string StateBadgeText =>
-        IsRunning
-            ? (IsAutoPaused && !string.IsNullOrWhiteSpace(AutoPausedReasonText) ? AutoPausedReasonText : (IsPaused ? "Paused" : "Playing"))
-            : "Stopped";
+    public string StateBadgeText => WallpaperRuntimePolicy.FormatStatusLabel(_engineService.Status, IsAutoPaused, AutoPausedReasonText);
 
     public string CpuTextWithLabel => $"CPU: {CpuUsageText}";
     public string MemoryTextWithLabel => $"RAM: {MemoryUsageText}";

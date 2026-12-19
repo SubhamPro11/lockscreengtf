@@ -349,6 +349,22 @@ public partial class App : Application
                     item.PlaybackSpeed = savedSettings.SavedPlaybackSpeed > 0 ? savedSettings.SavedPlaybackSpeed : 1.0;
                     item.Loop = savedSettings.SavedLoop;
 
+                    // Wait for Windows shell (Progman / WorkerW) up to 30 s (Fast Startup / autostart readiness)
+                    var shellReady = false;
+                    for (var attempt = 0; attempt < 60; attempt++)
+                    {
+                        if (LockscreenGif.Features.DesktopWallpaper.Services.Native.DesktopAttachHelper.FindDesktopHost() != null)
+                        {
+                            shellReady = true;
+                            break;
+                        }
+                        await Task.Delay(500);
+                    }
+                    LockscreenGif.Features.DesktopWallpaper.Services.Performance.WallpaperPowerTimelineLog.Write(
+                        "SHELL",
+                        $"startup_shell_ready={shellReady}"
+                    );
+
                     if (!await engineService.ApplyWallpaperAsync(item))
                     {
                         Logger.Warn($"Failed to restore saved wallpaper '{targetPath}': {engineService.CurrentErrorMessage}");

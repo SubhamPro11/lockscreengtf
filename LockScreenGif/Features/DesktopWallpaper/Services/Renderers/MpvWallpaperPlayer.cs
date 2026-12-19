@@ -117,6 +117,7 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
         args.Add("--input-cursor=no");
         args.Add("--cursor-autohide=no");
         args.Add("--media-controls=no");
+        args.Add("--stop-screensaver=no");
 
         if (fill)
         {

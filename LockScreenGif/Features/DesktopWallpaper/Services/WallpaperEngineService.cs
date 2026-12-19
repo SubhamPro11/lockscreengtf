@@ -164,6 +164,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
                     {
                         _playerProcess = proc;
                         Status = WallpaperEngineStatus.Running;
+                        WallpaperPowerTimelineLog.Write("PLAYER", $"attached_existing pid={proc.Id}");
                         _performanceMonitor.Start();
                         RefreshAudioPolicyActive();
                         Logger.Info($"Detected active background wallpaper player process (PID {pid}).");
@@ -305,6 +306,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
                     );
 
                     Status = WallpaperEngineStatus.Running;
+                    WallpaperPowerTimelineLog.Write("PLAYER", $"reloaded_existing type={item.Type}");
                     _performanceMonitor.Start();
                     RefreshAudioPolicyActive();
                     return true;
@@ -396,6 +398,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
                 _currentErrorMessage = proc.HasExited
                     ? $"Wallpaper player process exited prematurely with code {proc.ExitCode}."
                     : "Timed out waiting for wallpaper player process to initialize.";
+                WallpaperPowerTimelineLog.Write("PLAYER", proc.HasExited ? $"start_failed exitCode={proc.ExitCode}" : "start_timeout");
                 Logger.Error(_currentErrorMessage);
                 await TryApplyStaticFallbackAsync(effectiveSource);
                 Status = WallpaperEngineStatus.Error;
@@ -403,6 +406,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
             }
 
             Status = WallpaperEngineStatus.Running;
+            WallpaperPowerTimelineLog.Write("PLAYER", $"started pid={proc.Id} type={item.Type}");
             _performanceMonitor.Start();
             RefreshAudioPolicyActive();
             Logger.Info($"Wallpaper '{item.Title}' applied and playing via isolated background process.");
