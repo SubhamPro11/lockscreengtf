@@ -858,9 +858,18 @@ RunTest(
 
         // Status chip formatting consistency
         Assert(WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Running, false, null) == "Playing", "Expected Playing");
-        Assert(WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Running, true, "Paused: screen off") == "Paused: screen off", "Expected Paused: screen off without double prefix");
-        Assert(WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Running, true, "screen off") == "Paused: screen off", "Expected Paused: screen off");
-        Assert(WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Error, false, null) == "Wallpaper stopped. Restart", "Expected Wallpaper stopped. Restart");
+        Assert(
+            WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Running, true, "Paused: screen off") == "Paused: screen off",
+            "Expected Paused: screen off without double prefix"
+        );
+        Assert(
+            WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Running, true, "screen off") == "Paused: screen off",
+            "Expected Paused: screen off"
+        );
+        Assert(
+            WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Error, false, null) == "Wallpaper stopped. Restart",
+            "Expected Wallpaper stopped. Restart"
+        );
     }
 );
 
