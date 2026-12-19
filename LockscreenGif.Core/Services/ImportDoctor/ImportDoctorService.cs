@@ -162,22 +162,27 @@ public static class ImportDoctorProbeParser
             }
         }
 
-        if (
-            stream.TryGetProperty("tags", out var tags)
-            && tags.ValueKind == JsonValueKind.Object
-            && tags.TryGetProperty("rotate", out var tagRot)
-        )
+        if (stream.TryGetProperty("tags", out var tags) && tags.ValueKind == JsonValueKind.Object)
         {
-            if (
-                tagRot.ValueKind == JsonValueKind.String
-                && double.TryParse(tagRot.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var ds)
-            )
+            foreach (var prop in tags.EnumerateObject())
             {
-                return NormalizeDegrees((int)Math.Round(ds));
-            }
-            if (tagRot.ValueKind == JsonValueKind.Number && tagRot.TryGetDouble(out var d))
-            {
-                return NormalizeDegrees((int)Math.Round(d));
+                if (!string.Equals(prop.Name, "rotate", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var tagRot = prop.Value;
+                if (
+                    tagRot.ValueKind == JsonValueKind.String
+                    && double.TryParse(tagRot.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var ds)
+                )
+                {
+                    return NormalizeDegrees((int)Math.Round(ds));
+                }
+                if (tagRot.ValueKind == JsonValueKind.Number && tagRot.TryGetDouble(out var d))
+                {
+                    return NormalizeDegrees((int)Math.Round(d));
+                }
             }
         }
 
@@ -473,7 +478,7 @@ public sealed class ImportDoctorService
 
     private async Task<bool> CheckHdrFilterSupportAsync(CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(_ffmpegPath) || !File.Exists(_ffmpegPath))
+        if (string.IsNullOrWhiteSpace(_ffmpegPath) || (_runner is ProcessImportDoctorRunner && !File.Exists(_ffmpegPath)))
         {
             return false;
         }

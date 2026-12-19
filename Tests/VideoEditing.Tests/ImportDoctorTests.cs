@@ -128,7 +128,7 @@ static class ImportDoctorTests
         var ffprobeExe = ImportDoctorService.ResolveFfprobePath(ffmpegExe);
         if (ffprobeExe is not null)
         {
-            var rotatedClip = Path.Combine(root, "rotated-sample.mp4");
+            var rotatedClip = Path.Combine(root, "rotated-sample.mkv");
             await RunProcessAsync(
                 ffmpegExe,
                 [
