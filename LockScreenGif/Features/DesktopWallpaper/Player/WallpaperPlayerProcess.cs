@@ -1080,6 +1080,10 @@ public static class WallpaperPlayerProcess
         if (shouldPause && !_isAutoPaused)
         {
             _isAutoPaused = true;
+            WallpaperPowerTimelineLog.Write(
+                "STATE",
+                $"auto_pause suspended={_isSuspended} locked={_isSessionLocked} displayOff={_isDisplayOff} remote={_isRemoteSession}"
+            );
             _playerQos.SetThreadById(_staThreadId, ThreadQosMode.Eco);
             _syncContext?.Post(
                 async _ =>
@@ -1095,6 +1099,7 @@ public static class WallpaperPlayerProcess
         else if (!shouldPause && _isAutoPaused)
         {
             _isAutoPaused = false;
+            WallpaperPowerTimelineLog.Write("STATE", "auto_resume all_blockers_cleared");
             _playerQos.SetThreadById(_staThreadId, ThreadQosMode.Managed);
             _syncContext?.Post(
                 async _ =>
@@ -1266,6 +1271,7 @@ public static class WallpaperPlayerProcess
         }
 
         DesktopAttachHelper.LogAttach($"Heartbeat: visible={visible}, {playbackSummary}, {zOrder}");
+        WallpaperPowerTimelineLog.Write("HEALTH", $"heartbeat visible={visible} {playbackSummary} workerWAboveHost={workerWAboveHost}");
         DesktopAttachHelper.LogWindowHierarchyDump(hostWin.Hwnd, mpvRenderer?.ProcessId, "heartbeat_60s");
         if (workerWAboveHost)
         {
@@ -1302,6 +1308,10 @@ public static class WallpaperPlayerProcess
         };
         var attempt = _webViewCrashCount;
         DesktopAttachHelper.LogAttach($"WebView2 crash recovery scheduled: attempt={attempt}/3, delayMs={delayMs}");
+        WallpaperPowerTimelineLog.Write(
+            "RECOVERY",
+            $"webview2_process_failed kind={args.ProcessFailedKind} attempt={attempt}/3 delayMs={delayMs}"
+        );
 
         _syncContext?.Post(
             async _ =>
@@ -1320,6 +1330,7 @@ public static class WallpaperPlayerProcess
     private static void ReattachOrReloadOnDesktop(int delayMs, string reason = "unspecified")
     {
         DesktopAttachHelper.LogAttach($"ReattachOrReloadOnDesktop queued: reason={reason}, delayMs={delayMs}");
+        WallpaperPowerTimelineLog.Write("ATTACH", $"reattach_queued reason={reason} delayMs={delayMs}");
         _syncContext?.Post(
             async _ =>
             {
@@ -1357,6 +1368,10 @@ public static class WallpaperPlayerProcess
                 DesktopAttachHelper.LogAttach(
                     $"WM_TASKBARCREATED: Explorer PID changed {_prevExplorerPid} -> {newExplorerPid} (crashLoop={inCrashLoop})"
                 );
+                WallpaperPowerTimelineLog.Write(
+                    "SHELL",
+                    $"taskbar_created explorerPid={_prevExplorerPid}->{newExplorerPid} crashLoop={inCrashLoop}"
+                );
                 _prevExplorerPid = newExplorerPid;
                 _lastExplorerRestartUtc = now;
 
@@ -1388,24 +1403,29 @@ public static class WallpaperPlayerProcess
                 case DesktopNativeMethods.WTS_SESSION_LOCK:
                     _isSessionLocked = true;
                     DesktopAttachHelper.LogAttach("Session event: WTS_SESSION_LOCK");
+                    WallpaperPowerTimelineLog.Write("SESSION", "WTS_SESSION_LOCK");
                     break;
                 case DesktopNativeMethods.WTS_SESSION_UNLOCK:
                     _isSessionLocked = false;
                     DesktopAttachHelper.LogAttach("Session event: WTS_SESSION_UNLOCK");
+                    WallpaperPowerTimelineLog.Write("SESSION", "WTS_SESSION_UNLOCK");
                     EnsureCurrentHostZOrder("session_unlock");
                     ReattachOrReloadOnDesktop(300, "session_unlock");
                     break;
                 case DesktopNativeMethods.WTS_REMOTE_CONNECT:
                     _isRemoteSession = true;
                     DesktopAttachHelper.LogAttach("Session event: WTS_REMOTE_CONNECT");
+                    WallpaperPowerTimelineLog.Write("SESSION", "WTS_REMOTE_CONNECT");
                     break;
                 case DesktopNativeMethods.WTS_REMOTE_DISCONNECT:
                     _isRemoteSession = false;
                     DesktopAttachHelper.LogAttach("Session event: WTS_REMOTE_DISCONNECT");
+                    WallpaperPowerTimelineLog.Write("SESSION", "WTS_REMOTE_DISCONNECT");
                     break;
                 case DesktopNativeMethods.WTS_CONSOLE_CONNECT:
                     _isRemoteSession = false;
                     DesktopAttachHelper.LogAttach("Session event: WTS_CONSOLE_CONNECT");
+                    WallpaperPowerTimelineLog.Write("SESSION", "WTS_CONSOLE_CONNECT");
                     break;
             }
             EvaluatePerformanceRules();
@@ -1420,14 +1440,17 @@ public static class WallpaperPlayerProcess
                 case DesktopNativeMethods.PBT_APMSUSPEND:
                     _isSuspended = true;
                     DesktopAttachHelper.LogAttach("Power event: PBT_APMSUSPEND");
+                    WallpaperPowerTimelineLog.Write("POWER", "PBT_APMSUSPEND");
                     break;
                 case DesktopNativeMethods.PBT_APMRESUMEAUTOMATIC:
                     _isSuspended = false;
                     DesktopAttachHelper.LogAttach("Power event: PBT_APMRESUMEAUTOMATIC");
+                    WallpaperPowerTimelineLog.Write("POWER", "PBT_APMRESUMEAUTOMATIC");
                     break;
                 case DesktopNativeMethods.PBT_APMRESUMESUSPEND:
                     _isSuspended = false;
                     DesktopAttachHelper.LogAttach("Power event: PBT_APMRESUMESUSPEND");
+                    WallpaperPowerTimelineLog.Write("POWER", "PBT_APMRESUMESUSPEND");
                     break;
                 case DesktopNativeMethods.PBT_POWERSETTINGCHANGE when lParam != 0:
                     var setting = Marshal.PtrToStructure<DesktopNativeMethods.POWERBROADCAST_SETTING>(lParam);
@@ -1435,6 +1458,10 @@ public static class WallpaperPlayerProcess
                     {
                         _isDisplayOff = setting.Data == 0;
                         DesktopAttachHelper.LogAttach($"Power event: GUID_CONSOLE_DISPLAY_STATE displayOff={_isDisplayOff}");
+                        WallpaperPowerTimelineLog.Write(
+                            "POWER",
+                            $"GUID_CONSOLE_DISPLAY_STATE data={setting.Data} displayOff={_isDisplayOff}"
+                        );
                     }
                     break;
             }
@@ -1449,6 +1476,7 @@ public static class WallpaperPlayerProcess
         {
             var evtName = msg == 0x007E ? "WM_DISPLAYCHANGE" : "WM_DPICHANGED";
             DesktopAttachHelper.LogAttach($"Display/DPI event: {evtName}");
+            WallpaperPowerTimelineLog.Write("DISPLAY", evtName);
             EnsureCurrentHostZOrder(evtName);
             ReattachOrReloadOnDesktop(500, evtName);
             return 0;
@@ -1532,6 +1560,7 @@ public static class WallpaperPlayerProcess
                         _ => 4000,
                     };
                     DesktopAttachHelper.LogAttach($"mpv exited unexpectedly; restarting (attempt={attempt}/3, delayMs={delayMs}).");
+                    WallpaperPowerTimelineLog.Write("RECOVERY", $"mpv_unexpected_exit attempt={attempt}/3 delayMs={delayMs}");
                     await Task.Delay(delayMs);
                     if (!_isExiting && _renderers.Contains(sender) && !string.IsNullOrWhiteSpace(_mediaPath))
                     {

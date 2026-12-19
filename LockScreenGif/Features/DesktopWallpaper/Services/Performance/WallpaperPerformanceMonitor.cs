@@ -439,6 +439,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
                     _currentAutoPauseReason = triggerReason;
                     Logger.Info($"Performance rule triggered pause: {triggerReason}");
                     DesktopAttachHelper.LogAttach($"Gate decision: PAUSE ({triggerReason})");
+                    WallpaperPowerTimelineLog.Write("POLICY", $"pause reason={triggerReason}");
                     if (Rules.UseEcoQos)
                     {
                         _monitorQos.SetCurrentThread(ThreadQosMode.Eco);
@@ -455,6 +456,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
                     _currentAutoPauseReason = null;
                     Logger.Info("Performance rule cleared; resuming wallpaper playback.");
                     DesktopAttachHelper.LogAttach("Gate decision: RESUME (all rules cleared)");
+                    WallpaperPowerTimelineLog.Write("POLICY", "resume all_rules_cleared");
                     if (Rules.UseEcoQos)
                     {
                         _monitorQos.SetCurrentThread(ThreadQosMode.Managed);
