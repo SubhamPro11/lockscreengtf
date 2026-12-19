@@ -1418,7 +1418,7 @@ public static class WallpaperPlayerProcess
                     WallpaperPowerTimelineLog.Write("SESSION", "WTS_REMOTE_CONNECT");
                     break;
                 case DesktopNativeMethods.WTS_REMOTE_DISCONNECT:
-                    _isRemoteSession = false;
+                    _isRemoteSession = true;
                     DesktopAttachHelper.LogAttach("Session event: WTS_REMOTE_DISCONNECT");
                     WallpaperPowerTimelineLog.Write("SESSION", "WTS_REMOTE_DISCONNECT");
                     break;
@@ -1456,7 +1456,7 @@ public static class WallpaperPlayerProcess
                     var setting = Marshal.PtrToStructure<DesktopNativeMethods.POWERBROADCAST_SETTING>(lParam);
                     if (setting.PowerSetting == DesktopNativeMethods.GUID_CONSOLE_DISPLAY_STATE)
                     {
-                        _isDisplayOff = setting.Data == 0;
+                        _isDisplayOff = setting.Data == 0 || setting.Data == 2;
                         DesktopAttachHelper.LogAttach($"Power event: GUID_CONSOLE_DISPLAY_STATE displayOff={_isDisplayOff}");
                         WallpaperPowerTimelineLog.Write(
                             "POWER",

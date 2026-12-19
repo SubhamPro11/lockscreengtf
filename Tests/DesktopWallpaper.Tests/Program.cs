@@ -626,6 +626,101 @@ RunTest(
     }
 );
 
+RunTest(
+    "AwayIdleThresholdCalculator handles FollowWindowsPowerSettings (AC/DC, zero, tiny, huge), AfterMinutes, and Never",
+    () =>
+    {
+        Assert(AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.Never, 5, 300, 600) is null, "Never mode should return null");
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.AfterMinutes, 2, 300, 600) == TimeSpan.FromMinutes(2),
+            "AfterMinutes(2) should return 2 minutes"
+        );
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.FollowWindowsPowerSettings, 5, 300, 900)
+                == TimeSpan.FromSeconds(280),
+            "300s display / 900s sleep should yield 280s"
+        );
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.FollowWindowsPowerSettings, 5, 30, 120) == TimeSpan.FromSeconds(30),
+            "Tiny 30s timeout should clamp to 30s minimum"
+        );
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.FollowWindowsPowerSettings, 5, 3600, 7200)
+                == TimeSpan.FromSeconds(600),
+            "Huge timeout should clamp to 600s maximum"
+        );
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.FollowWindowsPowerSettings, 5, 0, 0) == TimeSpan.FromSeconds(600),
+            "Both zero (never) should fall back to 600s"
+        );
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.FollowWindowsPowerSettings, 5, 0, 180) == TimeSpan.FromSeconds(160),
+            "Single nonzero sleep timeout 180s should yield 160s"
+        );
+
+        var rules = new WallpaperPerformanceRules();
+        var decisionAway = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new LockscreenGif.Core.Abstractions.PowerAndSessionSnapshot(false, false, false, false),
+            new LockscreenGif.Core.Abstractions.CoverageSnapshot(false, false),
+            idleTimeMs: 300_000,
+            foregroundProcessName: null,
+            awayThreshold: TimeSpan.FromSeconds(280)
+        );
+        Assert(decisionAway.PauseReason == "Paused: you're away", "Should pause when idle exceeds awayThreshold");
+    }
+);
+
+RunTest(
+    "Static guard: SetThreadExecutionState/PowerSetRequest only in WallpaperKeepAwakeHelper and mpv disables screensaver block",
+    () =>
+    {
+        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var scanRoots = new[] { Path.Combine(repoRoot, "LockScreenGif"), Path.Combine(repoRoot, "LockscreenGif.Core") };
+        foreach (var root in scanRoots)
+        {
+            foreach (var cs in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                if (
+                    cs.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                    || cs.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
+                )
+                {
+                    continue;
+                }
+                if (Path.GetFileName(cs).Equals("WallpaperKeepAwakeHelper.cs", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                var text = File.ReadAllText(cs);
+                Assert(
+                    !text.Contains("SetThreadExecutionState", StringComparison.Ordinal)
+                        && !text.Contains("PowerSetRequest", StringComparison.Ordinal),
+                    $"Disallowed power request API in {cs}"
+                );
+            }
+        }
+
+        var mpvPlayerPath = Path.Combine(
+            repoRoot,
+            "LockScreenGif",
+            "Features",
+            "DesktopWallpaper",
+            "Services",
+            "Renderers",
+            "MpvWallpaperPlayer.cs"
+        );
+        var mpvSource = File.ReadAllText(mpvPlayerPath);
+        Assert(
+            mpvSource.Contains("\"--stop-screensaver=no\"", StringComparison.Ordinal),
+            "MpvWallpaperPlayer must pass --stop-screensaver=no"
+        );
+
+        var defaults = new WallpaperPerformanceRules();
+        Assert(!defaults.KeepPcAwakeWhilePlaying, "KeepPcAwakeWhilePlaying must default to false");
+    }
+);
+
 Console.WriteLine($"All {testsRun} desktop wallpaper tests passed.");
 
 file sealed class FakeSingletonHost

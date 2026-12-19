@@ -21,6 +21,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
     private readonly Timer _audioTimer;
     private readonly Timer _coalesceTimer;
     private readonly Timer _fallbackTimer;
+    private readonly Timer _awayTimer;
     private readonly object _stateLock = new();
     private readonly ProcessTreeMonitor _processTreeMonitor = new();
 
@@ -82,6 +83,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         _audioTimer = new Timer(OnAudioTimerTick, null, Timeout.Infinite, Timeout.Infinite);
         _coalesceTimer = new Timer(OnCoalesceTimerTick, null, Timeout.Infinite, Timeout.Infinite);
         _fallbackTimer = new Timer(OnFallbackTimerTick, null, Timeout.Infinite, Timeout.Infinite);
+        _awayTimer = new Timer(_ => EvaluateRules(), null, Timeout.Infinite, Timeout.Infinite);
 
         try
         {
@@ -115,6 +117,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             _fallbackTimer.Change(5000, 5000);
         }
 
+        UpdateAwayTimerState();
         EvaluateRules();
     }
 
@@ -129,6 +132,8 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             _audioTimer.Change(Timeout.Infinite, Timeout.Infinite);
             _coalesceTimer.Change(Timeout.Infinite, Timeout.Infinite);
             _fallbackTimer.Change(Timeout.Infinite, Timeout.Infinite);
+            _awayTimer.Change(Timeout.Infinite, Timeout.Infinite);
+            WallpaperKeepAwakeHelper.Release();
             _audioPolicyEnabled = false;
             _isAutoMuted = false;
             _currentAutoMuteReason = null;
@@ -361,7 +366,6 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         }
 
         var isRemoteSession = DesktopNativeMethods.GetSystemMetrics(DesktopNativeMethods.SM_REMOTESESSION) != 0;
-        var idleMs = (Rules.PauseWhenIdle && Rules.IdleMinutes > 0) ? GetIdleTimeMs() : 0u;
         var fgProc = GetForegroundProcessName();
         var isLocked = Rules.PauseWhenLockedOrDisplayOff && IsWorkstationLocked();
 
@@ -381,6 +385,17 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
                 saverOn = powerStatus.SystemStatusFlag == 1;
             }
         }
+
+        var (displayTimeoutSec, sleepTimeoutSec) =
+            Rules.AwayMode == AwayPauseMode.FollowWindowsPowerSettings ? WindowsPowerPlanReader.ReadActiveTimeouts(onBattery) : (0u, 0u);
+        var awayThreshold = AwayIdleThresholdCalculator.ComputeThreshold(
+            Rules.AwayMode,
+            Rules.AwayMinutes,
+            displayTimeoutSec,
+            sleepTimeoutSec
+        );
+        var needIdleMs = awayThreshold.HasValue || (Rules.PauseWhenIdle && Rules.IdleMinutes > 0);
+        var idleMs = needIdleMs ? GetIdleTimeMs() : 0u;
 
         var isExcludedFromOcclusion = fgProc != null && Rules.NeverPauseProcessNames.Contains(fgProc);
         var isFullscreen = Rules.PauseWhenFullscreenAppActive && !isExcludedFromOcclusion && IsForegroundAppFullscreen();
@@ -423,10 +438,13 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             new LockscreenGif.Core.Abstractions.PowerAndSessionSnapshot(onBattery, saverOn, isLocked, isRemoteSession),
             new LockscreenGif.Core.Abstractions.CoverageSnapshot(isFullscreen, isCovered),
             idleMs,
-            fgProc
+            fgProc,
+            awayThreshold
         );
         EffectivePowerMode = decision.EffectivePowerMode;
         var triggerReason = decision.PauseReason;
+        WallpaperKeepAwakeHelper.SetKeepAwake(Rules.KeepPcAwakeWhilePlaying && triggerReason == null);
+        UpdateAwayTimerState(isAwayPaused: string.Equals(triggerReason, "Paused: you're away", StringComparison.Ordinal));
 
         // Apply state transition
         lock (_stateLock)
@@ -763,7 +781,9 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         _audioTimer.Dispose();
         _coalesceTimer.Dispose();
         _fallbackTimer.Dispose();
+        _awayTimer.Dispose();
         _processTreeMonitor.Dispose();
+        WallpaperKeepAwakeHelper.Release();
     }
 
     // Ported from Lite Wallpaper (github.com/HM-dev3/lite-wallpaper) by Hasib (@HM-dev3)
@@ -908,5 +928,18 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         }
 
         EvaluateRules();
+    }
+
+    private void UpdateAwayTimerState(bool isAwayPaused = false)
+    {
+        if (!_isMonitoring || _disposed || Rules.AwayMode == AwayPauseMode.Never)
+        {
+            _awayTimer.Change(Timeout.Infinite, Timeout.Infinite);
+            return;
+        }
+
+        // 15 s while playing; 1 s while away-paused so input resumes within ~1 s.
+        var intervalMs = isAwayPaused ? 1000 : 15000;
+        _awayTimer.Change(intervalMs, intervalMs);
     }
 }
