@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using LockscreenGif.Core.Services.ImportDoctor;
 using LockscreenGif.Helpers;
 using LockscreenGif.Models;
 using LockscreenGif.Services;
@@ -545,6 +546,14 @@ public sealed partial class MainPage
             var loadSource = _videoLoadCts = new CancellationTokenSource();
             var token = loadSource.Token;
             BeginVideoLoading(file.Name);
+            VideoLoadStatus.Text = "Checking video properties…";
+            var importDoctor = new ImportDoctorService(Path.Combine(AppContext.BaseDirectory, "Vendor", "FFMPEG", "ffmpeg.exe"));
+            var doctorResult = await importDoctor.ProcessAsync(file.Path, token);
+            if (doctorResult.WasModified && File.Exists(doctorResult.OutputPath))
+            {
+                file = await StorageFile.GetFileFromPathAsync(doctorResult.OutputPath);
+            }
+
             double fps;
             uint width,
                 height;
@@ -656,6 +665,16 @@ public sealed partial class MainPage
             if (playbackError is not null)
             {
                 ShowPlaybackUnavailable(playbackError);
+            }
+            else if (!string.IsNullOrWhiteSpace(doctorResult.UserNote))
+            {
+                OperationStatus.Title = doctorResult.WasModified ? "Video adjusted" : "Video check";
+                OperationStatus.Message = doctorResult.UserNote;
+                OperationStatus.Severity =
+                    doctorResult.HdrToneMapUnavailable && !doctorResult.WasModified
+                        ? InfoBarSeverity.Warning
+                        : InfoBarSeverity.Informational;
+                OperationStatus.IsOpen = true;
             }
             _analyticsService.Track(
                 AnalyticsEvent.VideoLoadCompleted,

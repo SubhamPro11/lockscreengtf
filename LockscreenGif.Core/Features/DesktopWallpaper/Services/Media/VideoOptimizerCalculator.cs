@@ -149,9 +149,26 @@ public static class VideoOptimizerCalculator
         return new OptimizerTarget(tw, th, fpsNumerator, fpsDenominator, bitrate);
     }
 
-    public static string BuildFfmpegOptimizeArguments(string sourcePath, string outputPath, string vfArgs, string rateArgs, bool keepAudio)
+    public static string BuildFfmpegOptimizeArguments(
+        string sourcePath,
+        string outputPath,
+        string vfArgs,
+        string rateArgs,
+        bool keepAudio
+    ) => BuildFfmpegOptimizeArguments(sourcePath, outputPath, vfArgs, rateArgs, keepAudio, "libx264");
+
+    public static string BuildFfmpegOptimizeArguments(
+        string sourcePath,
+        string outputPath,
+        string vfArgs,
+        string rateArgs,
+        bool keepAudio,
+        string videoEncoder
+    )
     {
         var audioArgs = keepAudio ? "-c:a aac -b:a 128k" : "-an";
-        return $"-y -i \"{sourcePath}\" -c:v libx264 -preset veryfast {rateArgs} -pix_fmt yuv420p {vfArgs} {audioArgs} -movflags +faststart \"{outputPath}\"";
+        var encoder = string.IsNullOrWhiteSpace(videoEncoder) ? "libx264" : videoEncoder;
+        var presetArgs = string.Equals(encoder, "libx264", StringComparison.OrdinalIgnoreCase) ? " -preset veryfast" : string.Empty;
+        return $"-y -i \"{sourcePath}\" -c:v {encoder}{presetArgs} {rateArgs} -pix_fmt yuv420p {vfArgs} {audioArgs} -movflags +faststart \"{outputPath}\"";
     }
 }
