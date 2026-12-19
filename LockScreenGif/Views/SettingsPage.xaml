@@ -715,8 +715,8 @@
                             <Button x:Name="ViewLicensesButton"
                                     Click="ViewLicenses_Click"
                                     Style="{StaticResource MaterialTonalButtonStyle}"
-                                    Content="Open-source licenses"
-                                    AutomationProperties.Name="View open-source software licenses" />
+                                    Content="Licenses and components"
+                                    AutomationProperties.Name="View licenses and bundled components" />
                         </StackPanel>
                     </StackPanel>
                 </Border>
