@@ -325,16 +325,14 @@ public sealed partial class HomeViewModel : ObservableObject
             WallpaperName = "Not set";
         }
 
-        WallpaperStateLabel = status switch
-        {
-            WallpaperEngineStatus.Running => "Playing",
-            WallpaperEngineStatus.Paused => string.IsNullOrWhiteSpace(_wallpaperEngine.PerformanceMonitor?.CurrentAutoPauseReason)
-                ? "Paused"
-                : $"Paused: {_wallpaperEngine.PerformanceMonitor.CurrentAutoPauseReason}",
-            WallpaperEngineStatus.Starting => "Starting",
-            WallpaperEngineStatus.Error => "Error",
-            _ => "Not set",
-        };
+        WallpaperStateLabel =
+            status == WallpaperEngineStatus.Stopped
+                ? "Not set"
+                : LockscreenGif.Features.DesktopWallpaper.Services.Performance.WallpaperRuntimePolicy.FormatStatusLabel(
+                    status,
+                    _wallpaperEngine.PerformanceMonitor?.IsAutoPaused ?? false,
+                    _wallpaperEngine.PerformanceMonitor?.CurrentAutoPauseReason
+                );
 
         WallpaperStateGlyph = status switch
         {

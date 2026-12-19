@@ -1,4 +1,5 @@
 using System;
+using LockscreenGif.Features.DesktopWallpaper.Models;
 
 namespace LockscreenGif.Features.DesktopWallpaper.Services.Performance;
 
@@ -220,5 +221,35 @@ public static class WallpaperRuntimePolicy
             }
         }
         return current;
+    }
+
+    public static string FormatStatusLabel(WallpaperEngineStatus status, bool isAutoPaused, string? reason)
+    {
+        if (status == WallpaperEngineStatus.Error)
+        {
+            return "Wallpaper stopped. Restart";
+        }
+
+        if (status == WallpaperEngineStatus.Starting)
+        {
+            return "Starting";
+        }
+
+        if (status is WallpaperEngineStatus.Running or WallpaperEngineStatus.Paused)
+        {
+            if (isAutoPaused && !string.IsNullOrWhiteSpace(reason))
+            {
+                return
+                    reason.StartsWith("Paused:", StringComparison.OrdinalIgnoreCase)
+                    || reason.Equals("Recovering...", StringComparison.OrdinalIgnoreCase)
+                    || reason.Equals("Wallpaper stopped. Restart", StringComparison.OrdinalIgnoreCase)
+                    ? reason
+                    : $"Paused: {reason}";
+            }
+
+            return status == WallpaperEngineStatus.Paused ? "Paused" : "Playing";
+        }
+
+        return "Stopped";
     }
 }

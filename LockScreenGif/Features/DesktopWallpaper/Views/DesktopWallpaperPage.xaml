@@ -541,6 +541,35 @@
                             </Grid>
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="When I'm away" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <ComboBox Grid.Column="1" Width="210"
+                                          SelectedIndex="{x:Bind ViewModel.AwayModeIndex, Mode=TwoWay}"
+                                          Style="{StaticResource GlassComboBoxStyle}"
+                                          AutomationProperties.Name="When I'm away">
+                                    <ComboBoxItem Content="Follow Windows power settings" />
+                                    <ComboBoxItem Content="After 1 minute" />
+                                    <ComboBoxItem Content="After 2 minutes" />
+                                    <ComboBoxItem Content="After 5 minutes" />
+                                    <ComboBoxItem Content="After 10 minutes" />
+                                    <ComboBoxItem Content="After 15 minutes" />
+                                    <ComboBoxItem Content="Never" />
+                                </ComboBox>
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="Free resources when the screen is off or locked" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.FreeResourcesWhenScreenOffOrLocked, Mode=TwoWay}" Style="{StaticResource GlassToggleSwitchStyle}" AutomationProperties.Name="Free resources when the screen is off or locked" />
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Keep the PC awake while the wallpaper plays" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="This stops your screen from turning off and your PC from sleeping." FontSize="11" Foreground="{ThemeResource GlassTextSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.KeepPcAwakeWhilePlaying, Mode=TwoWay}" Style="{StaticResource GlassToggleSwitchStyle}" AutomationProperties.Name="Keep the PC awake while the wallpaper plays" />
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="Lower decode quality" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.LowerDecodeQuality, Mode=TwoWay}" Style="{StaticResource GlassToggleSwitchStyle}" AutomationProperties.Name="Lower decode quality" />
                             </Grid>
