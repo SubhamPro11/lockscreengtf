@@ -55,15 +55,28 @@ public static class WallpaperPlayerProcess
     private static bool _keepRunningOnClose;
     private static bool _isSessionLocked;
     private static bool _isDisplayOff;
+    private static DisplayPowerState _displayState = DisplayPowerState.On;
     private static bool _isSuspended;
     private static bool _isRemoteSession;
+    private static bool _isParked;
     private static bool _isExiting;
+    private static DateTimeOffset? _lastWakeOrUnlockUtc;
+    private static DateTimeOffset? _screenOffOrLockedSinceUtc;
+    private static readonly SemaphoreSlim _reconcileGate = new(1, 1);
+    private static readonly WallpaperRecoveryLadder _recoveryLadder = new();
+    private static System.Threading.Timer? _reconcileDebounceTimer;
+    private static System.Threading.Timer? _displayOnFallbackTimer;
+    private static System.Threading.Timer? _parkDelayTimer;
+    private static System.Threading.Timer? _healthCheck1Timer;
+    private static System.Threading.Timer? _healthCheck4Timer;
+    private static System.Threading.Timer? _healthCheck10Timer;
     private static string? _originalWallpaperPath;
     private static uint _staThreadId;
     private static readonly ThreadQosController _playerQos = new("WallpaperPlayerSTA");
     private static uint _msgThreadId;
     private static nint _msgHwnd;
     private static nint _powerNotifyHandle;
+    private static nint _sessionDisplayNotifyHandle;
     private static nint _winEventHook;
     private static nint _workerWDestroyHook;
     private static nint _watchedWorkerWHwnd;
@@ -378,6 +391,19 @@ public static class WallpaperPlayerProcess
                     }
                 }
             }
+#if DEBUG
+            if (string.Equals(arg, "--simulate-resume", StringComparison.OrdinalIgnoreCase))
+            {
+                _isSuspended = false;
+                MarkWakeOrUnlockAndScheduleChecks("debug_simulate_resume");
+            }
+            else if (string.Equals(arg, "--simulate-display-off", StringComparison.OrdinalIgnoreCase))
+            {
+                _displayState = DisplayPowerState.Off;
+                _isDisplayOff = true;
+                ScheduleReconcile(0);
+            }
+#endif
         }
     }
 
@@ -1000,6 +1026,8 @@ public static class WallpaperPlayerProcess
             _wtsRegistered = DesktopNativeMethods.WTSRegisterSessionNotification(_msgHwnd, DesktopNativeMethods.NOTIFY_FOR_THIS_SESSION);
             var displayGuid = DesktopNativeMethods.GUID_CONSOLE_DISPLAY_STATE;
             _powerNotifyHandle = DesktopNativeMethods.RegisterPowerSettingNotification(_msgHwnd, ref displayGuid, 0);
+            var sessionDisplayGuid = DesktopNativeMethods.GUID_SESSION_DISPLAY_STATUS;
+            _sessionDisplayNotifyHandle = DesktopNativeMethods.RegisterPowerSettingNotification(_msgHwnd, ref sessionDisplayGuid, 0);
         }
 
         _winEventHook = DesktopNativeMethods.SetWinEventHook(
@@ -1032,85 +1060,303 @@ public static class WallpaperPlayerProcess
         uint dwmsEventTime
     ) => EvaluatePerformanceRules();
 
-    private static void EvaluatePerformanceRules()
+    private static void ScheduleReconcile(int debounceMs = 500)
     {
-        if (!_isPlaying || _isPaused || _isExiting)
+        if (_isExiting)
         {
             return;
         }
 
-        var shouldPause =
-            _isSuspended
-            || _isSessionLocked
-            || _isDisplayOff
-            || _isRemoteSession
-            || DesktopNativeMethods.GetSystemMetrics(DesktopNativeMethods.SM_REMOTESESSION) != 0;
+        _reconcileDebounceTimer ??= new System.Threading.Timer(
+            _ => _syncContext?.Post(async _ => await ReconcileRuntimeStateAsync(), null),
+            null,
+            Timeout.Infinite,
+            Timeout.Infinite
+        );
+        _reconcileDebounceTimer.Change(Math.Max(0, debounceMs), Timeout.Infinite);
+    }
 
-        // Battery / Energy Saver
-        if (!shouldPause)
+    private static void MarkWakeOrUnlockAndScheduleChecks(string reason)
+    {
+        _lastWakeOrUnlockUtc = DateTimeOffset.UtcNow;
+        _displayOnFallbackTimer ??= new System.Threading.Timer(
+            _ =>
+            {
+                _displayState = WallpaperRuntimePolicy.ResolveDisplayStateAfterWake(
+                    _displayState,
+                    _lastWakeOrUnlockUtc,
+                    DateTimeOffset.UtcNow
+                );
+                _isDisplayOff = _displayState is DisplayPowerState.Off or DisplayPowerState.Dimmed;
+                WallpaperPowerTimelineLog.Write("POWER", $"display_on_fallback state={_displayState}");
+                ScheduleReconcile(0);
+            },
+            null,
+            Timeout.Infinite,
+            Timeout.Infinite
+        );
+        _displayOnFallbackTimer.Change(3000, Timeout.Infinite);
+
+        SchedulePostWakeHealthChecks(reason);
+        ScheduleReconcile(500);
+    }
+
+    private static void SchedulePostWakeHealthChecks(string reason)
+    {
+        _healthCheck1Timer ??= new System.Threading.Timer(
+            _ => _syncContext?.Post(async _ => await RunHealthCheckAsync($"{reason}+1s"), null),
+            null,
+            Timeout.Infinite,
+            Timeout.Infinite
+        );
+        _healthCheck4Timer ??= new System.Threading.Timer(
+            _ => _syncContext?.Post(async _ => await RunHealthCheckAsync($"{reason}+4s"), null),
+            null,
+            Timeout.Infinite,
+            Timeout.Infinite
+        );
+        _healthCheck10Timer ??= new System.Threading.Timer(
+            _ => _syncContext?.Post(async _ => await RunHealthCheckAsync($"{reason}+10s"), null),
+            null,
+            Timeout.Infinite,
+            Timeout.Infinite
+        );
+
+        _healthCheck1Timer.Change(1000, Timeout.Infinite);
+        _healthCheck4Timer.Change(4000, Timeout.Infinite);
+        _healthCheck10Timer.Change(10000, Timeout.Infinite);
+    }
+
+    private static async Task RunHealthCheckAsync(string tag)
+    {
+        if (_isExiting || _isParked || string.IsNullOrWhiteSpace(_mediaPath))
         {
+            return;
+        }
+
+        var healthy = await IsEngineHealthyAsync();
+        WallpaperPowerTimelineLog.Write("HEALTH", $"check tag={tag} healthy={healthy}");
+        if (!healthy && !_recoveryLadder.IsExhausted)
+        {
+            var result = await _recoveryLadder.ExecuteAsync(new PlayerRecoveryTarget());
+            WallpaperPowerTimelineLog.Write(
+                "RECOVERY",
+                $"ladder_result recovered={result.Recovered} step={result.SucceededAtStep} gaveUp={result.GaveUp} backoffMs={result.BackoffAppliedMs}"
+            );
+            if (result.GaveUp)
+            {
+                Console.WriteLine("ERROR Wallpaper stopped. Restart");
+                Console.Out.Flush();
+            }
+        }
+    }
+
+    private static async Task<bool> IsEngineHealthyAsync()
+    {
+        if (_hostWindows.Count == 0 || _renderers.Count == 0)
+        {
+            return false;
+        }
+
+        foreach (var host in _hostWindows)
+        {
+            if (host.Hwnd == 0 || !DesktopNativeMethods.IsWindowVisible(host.Hwnd))
+            {
+                return false;
+            }
+        }
+
+        foreach (var r in _renderers)
+        {
+            if (r is MpvWallpaperPlayer mpv && mpv.HasExited)
+            {
+                return false;
+            }
+        }
+
+        return await Task.FromResult(true);
+    }
+
+    private sealed class PlayerRecoveryTarget : IWallpaperRecoveryTarget
+    {
+        public Task<bool> TryRePlaceAndFixZOrderAsync(CancellationToken ct)
+        {
+            EnsureCurrentHostZOrder("recovery_zorder");
+            return Task.FromResult(_hostWindows.Count > 0);
+        }
+
+        public Task<bool> TryReAttachToDesktopAsync(CancellationToken ct)
+        {
+            var target = DesktopAttachHelper.FindDesktopHost();
+            if (target is null || _hostWindows.Count == 0)
+            {
+                return Task.FromResult(false);
+            }
+
+            _lastAttachTarget = target;
+            var monitors = DesktopAttachHelper.GetMonitors();
+            var allOk = true;
+            for (var i = 0; i < _hostWindows.Count; i++)
+            {
+                var hostWin = _hostWindows[i];
+                bool ok;
+                if (_layoutMode == WallpaperLayoutMode.SpanAllMonitors || monitors.Count == 0)
+                {
+                    var (left, top, spanW, spanH) = DesktopAttachHelper.GetVirtualScreenBounds();
+                    ok = hostWin.AttachToDesktop(target, left, top, spanW, spanH);
+                }
+                else
+                {
+                    var monitor = monitors[Math.Min(i, monitors.Count - 1)];
+                    ok = hostWin.AttachToDesktop(target, monitor.Left, monitor.Top, monitor.Width, monitor.Height);
+                }
+                allOk &= ok;
+            }
+            return Task.FromResult(allOk);
+        }
+
+        public async Task<bool> TryReloadContentAsync(CancellationToken ct)
+        {
+            if (string.IsNullOrWhiteSpace(_mediaPath))
+            {
+                return false;
+            }
+
+            await LoadMediaAsync(_mediaPath);
+            return _renderers.Count > 0;
+        }
+
+        public async Task<bool> TryRestartPlayerProcessAsync(CancellationToken ct) => await TryReloadContentAsync(ct);
+
+        public async Task<bool> TryRecreateEngineAsync(CancellationToken ct)
+        {
+            await CleanRenderersAsync();
+            CleanHostWindows();
+            return await TryReloadContentAsync(ct);
+        }
+
+        public Task<bool> IsHealthyAsync(CancellationToken ct) => IsEngineHealthyAsync();
+    }
+
+    private static void EvaluatePerformanceRules() => ScheduleReconcile(500);
+
+    private static async Task ReconcileRuntimeStateAsync()
+    {
+        if (_isExiting || (!_isPlaying && !_isParked))
+        {
+            return;
+        }
+
+        await _reconcileGate.WaitAsync();
+        try
+        {
+            if (_isExiting || (!_isPlaying && !_isParked))
+            {
+                return;
+            }
+
+            _displayState = WallpaperRuntimePolicy.ResolveDisplayStateAfterWake(_displayState, _lastWakeOrUnlockUtc, DateTimeOffset.UtcNow);
+            _isDisplayOff = _displayState is DisplayPowerState.Off or DisplayPowerState.Dimmed;
+
+            var isScreenOffOrLocked = _isSessionLocked || _isDisplayOff;
+            if (isScreenOffOrLocked)
+            {
+                _screenOffOrLockedSinceUtc ??= DateTimeOffset.UtcNow;
+                _parkDelayTimer ??= new System.Threading.Timer(_ => ScheduleReconcile(0), null, Timeout.Infinite, Timeout.Infinite);
+                _parkDelayTimer.Change(121_000, Timeout.Infinite);
+            }
+            else
+            {
+                _screenOffOrLockedSinceUtc = null;
+                _parkDelayTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            }
+
+            var offDurationSec = _screenOffOrLockedSinceUtc.HasValue
+                ? (DateTimeOffset.UtcNow - _screenOffOrLockedSinceUtc.Value).TotalSeconds
+                : 0.0;
+
+            var onBattery = false;
+            var saverOn = false;
             try
             {
-                if (
-                    Windows.System.Power.PowerManager.EnergySaverStatus == Windows.System.Power.EnergySaverStatus.On
-                    || Windows.System.Power.PowerManager.PowerSupplyStatus != Windows.System.Power.PowerSupplyStatus.Adequate
-                )
-                {
-                    shouldPause = true;
-                }
+                saverOn = Windows.System.Power.PowerManager.EnergySaverStatus == Windows.System.Power.EnergySaverStatus.On;
+                onBattery = Windows.System.Power.PowerManager.PowerSupplyStatus != Windows.System.Power.PowerSupplyStatus.Adequate;
             }
             catch
             {
-                if (
-                    DesktopNativeMethods.GetSystemPowerStatus(out var powerStatus)
-                    && (powerStatus.SystemStatusFlag == 1 || powerStatus.ACLineStatus == 0)
-                )
+                if (DesktopNativeMethods.GetSystemPowerStatus(out var powerStatus))
                 {
-                    shouldPause = true;
+                    onBattery = powerStatus.ACLineStatus == 0;
+                    saverOn = powerStatus.SystemStatusFlag == 1;
+                }
+            }
+
+            var snapshot = new WallpaperRuntimeSnapshot(
+                UserPaused: _isPaused,
+                SessionLocked: _isSessionLocked,
+                DisplayState: _displayState,
+                Suspended: _isSuspended,
+                RemoteDisconnected: _isRemoteSession || DesktopNativeMethods.GetSystemMetrics(DesktopNativeMethods.SM_REMOTESESSION) != 0,
+                OnBattery: onBattery,
+                BatterySaver: saverOn,
+                UserIdleSeconds: 0,
+                AwayThresholdSeconds: null,
+                PauseOnBattery: true,
+                PauseInBatterySaver: true,
+                PauseWhenLockedOrDisplayOff: true,
+                PauseWhenDesktopCovered: false,
+                PauseWhenFullscreenAppActive: true,
+                DesktopCovered: false,
+                FullscreenApp: IsForegroundAppFullscreen(),
+                EngineHealthy: _isParked || await IsEngineHealthyAsync(),
+                FreeResourcesWhenScreenOffOrLocked: true,
+                ScreenOffOrLockedDurationSeconds: offDurationSec
+            );
+
+            var decision = WallpaperRuntimePolicy.Reconcile(snapshot, _recoveryLadder.IsExhausted);
+
+            if (decision.ShouldParkEngine && !_isParked)
+            {
+                _isParked = true;
+                _isAutoPaused = true;
+                WallpaperPowerTimelineLog.Write("STATE", $"park reason={decision.PauseReason}");
+                _playerQos.SetThreadById(_staThreadId, ThreadQosMode.Eco);
+                await CleanRenderersAsync();
+                CleanHostWindows();
+                return;
+            }
+
+            if (!decision.ShouldParkEngine && _isParked && !string.IsNullOrWhiteSpace(_mediaPath))
+            {
+                _isParked = false;
+                WallpaperPowerTimelineLog.Write("STATE", "unpark_restore");
+                await LoadMediaAsync(_mediaPath);
+            }
+
+            if (decision.ShouldPauseRenderer && !_isAutoPaused)
+            {
+                _isAutoPaused = true;
+                WallpaperPowerTimelineLog.Write("STATE", $"auto_pause reason={decision.PauseReason}");
+                _playerQos.SetThreadById(_staThreadId, ThreadQosMode.Eco);
+                foreach (var r in _renderers)
+                {
+                    await r.PauseAsync();
+                }
+            }
+            else if (!decision.ShouldPauseRenderer && _isAutoPaused && !_isPaused)
+            {
+                _isAutoPaused = false;
+                WallpaperPowerTimelineLog.Write("STATE", "auto_resume all_blockers_cleared");
+                _playerQos.SetThreadById(_staThreadId, ThreadQosMode.Managed);
+                foreach (var r in _renderers)
+                {
+                    await r.ResumeAsync();
                 }
             }
         }
-
-        // Fullscreen Application or Game
-        if (!shouldPause && IsForegroundAppFullscreen())
+        finally
         {
-            shouldPause = true;
-        }
-
-        if (shouldPause && !_isAutoPaused)
-        {
-            _isAutoPaused = true;
-            WallpaperPowerTimelineLog.Write(
-                "STATE",
-                $"auto_pause suspended={_isSuspended} locked={_isSessionLocked} displayOff={_isDisplayOff} remote={_isRemoteSession}"
-            );
-            _playerQos.SetThreadById(_staThreadId, ThreadQosMode.Eco);
-            _syncContext?.Post(
-                async _ =>
-                {
-                    foreach (var r in _renderers)
-                    {
-                        await r.PauseAsync();
-                    }
-                },
-                null
-            );
-        }
-        else if (!shouldPause && _isAutoPaused)
-        {
-            _isAutoPaused = false;
-            WallpaperPowerTimelineLog.Write("STATE", "auto_resume all_blockers_cleared");
-            _playerQos.SetThreadById(_staThreadId, ThreadQosMode.Managed);
-            _syncContext?.Post(
-                async _ =>
-                {
-                    foreach (var r in _renderers)
-                    {
-                        await r.ResumeAsync();
-                    }
-                },
-                null
-            );
+            _reconcileGate.Release();
         }
     }
 
@@ -1410,7 +1656,7 @@ public static class WallpaperPlayerProcess
                     DesktopAttachHelper.LogAttach("Session event: WTS_SESSION_UNLOCK");
                     WallpaperPowerTimelineLog.Write("SESSION", "WTS_SESSION_UNLOCK");
                     EnsureCurrentHostZOrder("session_unlock");
-                    ReattachOrReloadOnDesktop(300, "session_unlock");
+                    MarkWakeOrUnlockAndScheduleChecks("session_unlock");
                     break;
                 case DesktopNativeMethods.WTS_REMOTE_CONNECT:
                     _isRemoteSession = true;
@@ -1441,27 +1687,44 @@ public static class WallpaperPlayerProcess
                     _isSuspended = true;
                     DesktopAttachHelper.LogAttach("Power event: PBT_APMSUSPEND");
                     WallpaperPowerTimelineLog.Write("POWER", "PBT_APMSUSPEND");
+                    ScheduleReconcile(0);
                     break;
                 case DesktopNativeMethods.PBT_APMRESUMEAUTOMATIC:
                     _isSuspended = false;
                     DesktopAttachHelper.LogAttach("Power event: PBT_APMRESUMEAUTOMATIC");
                     WallpaperPowerTimelineLog.Write("POWER", "PBT_APMRESUMEAUTOMATIC");
+                    MarkWakeOrUnlockAndScheduleChecks("resume_automatic");
                     break;
                 case DesktopNativeMethods.PBT_APMRESUMESUSPEND:
                     _isSuspended = false;
                     DesktopAttachHelper.LogAttach("Power event: PBT_APMRESUMESUSPEND");
                     WallpaperPowerTimelineLog.Write("POWER", "PBT_APMRESUMESUSPEND");
+                    MarkWakeOrUnlockAndScheduleChecks("resume_suspend");
                     break;
                 case DesktopNativeMethods.PBT_POWERSETTINGCHANGE when lParam != 0:
                     var setting = Marshal.PtrToStructure<DesktopNativeMethods.POWERBROADCAST_SETTING>(lParam);
-                    if (setting.PowerSetting == DesktopNativeMethods.GUID_CONSOLE_DISPLAY_STATE)
+                    if (
+                        setting.PowerSetting == DesktopNativeMethods.GUID_CONSOLE_DISPLAY_STATE
+                        || setting.PowerSetting == DesktopNativeMethods.GUID_SESSION_DISPLAY_STATUS
+                    )
                     {
-                        _isDisplayOff = setting.Data == 0 || setting.Data == 2;
-                        DesktopAttachHelper.LogAttach($"Power event: GUID_CONSOLE_DISPLAY_STATE displayOff={_isDisplayOff}");
-                        WallpaperPowerTimelineLog.Write(
-                            "POWER",
-                            $"GUID_CONSOLE_DISPLAY_STATE data={setting.Data} displayOff={_isDisplayOff}"
-                        );
+                        _displayState = setting.Data switch
+                        {
+                            0 => DisplayPowerState.Off,
+                            2 => DisplayPowerState.Dimmed,
+                            _ => DisplayPowerState.On,
+                        };
+                        _isDisplayOff = _displayState is DisplayPowerState.Off or DisplayPowerState.Dimmed;
+                        var guidName =
+                            setting.PowerSetting == DesktopNativeMethods.GUID_CONSOLE_DISPLAY_STATE
+                                ? "GUID_CONSOLE_DISPLAY_STATE"
+                                : "GUID_SESSION_DISPLAY_STATUS";
+                        DesktopAttachHelper.LogAttach($"Power event: {guidName} state={_displayState}");
+                        WallpaperPowerTimelineLog.Write("POWER", $"{guidName} data={setting.Data} state={_displayState}");
+                        if (_displayState == DisplayPowerState.On)
+                        {
+                            SchedulePostWakeHealthChecks("display_on");
+                        }
                     }
                     break;
             }
@@ -1638,6 +1901,19 @@ public static class WallpaperPlayerProcess
             DesktopNativeMethods.UnregisterPowerSettingNotification(_powerNotifyHandle);
             _powerNotifyHandle = 0;
         }
+
+        if (_sessionDisplayNotifyHandle != 0)
+        {
+            DesktopNativeMethods.UnregisterPowerSettingNotification(_sessionDisplayNotifyHandle);
+            _sessionDisplayNotifyHandle = 0;
+        }
+
+        _reconcileDebounceTimer?.Dispose();
+        _displayOnFallbackTimer?.Dispose();
+        _parkDelayTimer?.Dispose();
+        _healthCheck1Timer?.Dispose();
+        _healthCheck4Timer?.Dispose();
+        _healthCheck10Timer?.Dispose();
 
         if (_wtsRegistered && _msgHwnd != 0)
         {

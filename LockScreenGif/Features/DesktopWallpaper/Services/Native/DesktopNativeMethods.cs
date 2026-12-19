@@ -484,6 +484,7 @@ internal static class DesktopNativeMethods
     public const int PBT_POWERSETTINGCHANGE = 0x8013;
 
     public static readonly Guid GUID_CONSOLE_DISPLAY_STATE = new("6FE69556-704A-47A0-8F24-C28D936FDA47");
+    public static readonly Guid GUID_SESSION_DISPLAY_STATUS = new("2B84C20E-AD23-4ddf-93DB-05FFBD7EFCA5");
 
     [StructLayout(LayoutKind.Sequential)]
     public struct POWERBROADCAST_SETTING
