@@ -1,0 +1,10 @@
+[package]
+name = "lsg-updater"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Unelevated MSI update handoff helper for LockscreenGif"
+
+[[bin]]
+name = "lsg-updater"
+path = "src/main.rs"
