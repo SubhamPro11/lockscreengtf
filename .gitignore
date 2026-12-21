@@ -366,3 +366,4 @@ FodyWeavers.xsd
 
 Installer/LockscreenGif-cache/
 Installer/Setup Files/
+rust/target/

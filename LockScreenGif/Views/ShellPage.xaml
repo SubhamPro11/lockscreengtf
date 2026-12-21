@@ -94,11 +94,20 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
                     <InfoBar
                         Grid.Row="0"
+                        x:Name="UpdateResultInfoBar"
+                        Margin="{StaticResource ShellInfoBarMargin}"
+                        IsOpen="False"
+                        IsClosable="True"
+                        Severity="Informational" />
+
+                    <InfoBar
+                        Grid.Row="1"
                         x:Name="AnalyticsNotice"
                         Margin="{StaticResource ShellInfoBarMargin}"
                         IsOpen="False"
@@ -111,13 +120,13 @@
                     </InfoBar>
 
                     <InfoBar
-                        Grid.Row="1"
+                        Grid.Row="2"
                         x:Name="LockscreenVerificationStatus"
                         Margin="{StaticResource ShellInfoBarMargin}"
                         IsOpen="False"
                         Severity="Informational" />
 
-                    <Frame Grid.Row="2" x:Name="ContentFrame" Navigated="ContentFrame_Navigated" />
+                    <Frame Grid.Row="3" x:Name="ContentFrame" Navigated="ContentFrame_Navigated" />
                 </Grid>
             </Border>
         </NavigationView>

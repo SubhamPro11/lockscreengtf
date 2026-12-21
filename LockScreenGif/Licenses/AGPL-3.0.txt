@@ -1,0 +1,15 @@
+GNU AFFERO GENERAL PUBLIC LICENSE
+Version 3, 19 November 2007
+
+Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
+Everyone is permitted to copy and distribute verbatim copies
+of this license document, but changing it is not allowed.
+
+Full license text: https://www.gnu.org/licenses/agpl-3.0.txt
+
+Bundled component:
+- Gifski (Vendor/gifski/gifski.dll)
+  Source: https://github.com/ImageOptim/gifski
+  Status: TO VERIFY whether AGPLv3 or a separate commercial license applies.
+
+See Licenses/WRITTEN_SOURCE_OFFER.txt for the corresponding source code offer.

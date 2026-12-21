@@ -359,8 +359,52 @@ public sealed partial class ShellPage : Page
         }
         TitleBarHelper.ApplySystemThemeToCaptionButtons();
         RefreshCloudTabVisibility();
+        ShowPendingUpdateResult();
         FadeInOnStartup();
         _ = TryShowWelcomeOnceAsync();
+    }
+
+    private void ShowPendingUpdateResult()
+    {
+        try
+        {
+            var result = LockscreenGif.Core.Features.Updates.UpdateHandoffService.TryReadAndConsumeResult();
+            if (result is null)
+            {
+                return;
+            }
+
+            if (result.Status is "success" or "restart_required")
+            {
+                UpdateResultInfoBar.Severity = InfoBarSeverity.Success;
+                UpdateResultInfoBar.Title = $"Updated to v{BuildInfo.ShortVersion}";
+                UpdateResultInfoBar.Message = result.Message;
+                UpdateResultInfoBar.ActionButton = null;
+            }
+            else
+            {
+                UpdateResultInfoBar.Severity = result.Status == "cancelled" ? InfoBarSeverity.Informational : InfoBarSeverity.Warning;
+                UpdateResultInfoBar.Title = "Update did not complete";
+                UpdateResultInfoBar.Message = result.Message;
+
+                var retryBtn = new Button { Content = "Retry" };
+                retryBtn.Click += (_, _) =>
+                {
+                    UpdateResultInfoBar.IsOpen = false;
+                    NavigateToTab("Settings");
+                };
+                UpdateResultInfoBar.ActionButton = retryBtn;
+                UpdateResultInfoBar.Content = new HyperlinkButton
+                {
+                    Content = "Open release page",
+                    NavigateUri = new Uri("https://github.com/SubhamPro11/lockscreengtf/releases"),
+                    Padding = new Thickness(0, 0, 0, 8),
+                };
+            }
+
+            UpdateResultInfoBar.IsOpen = true;
+        }
+        catch { }
     }
 
     private async Task TryShowWelcomeOnceAsync()

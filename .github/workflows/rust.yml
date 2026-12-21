@@ -1,0 +1,65 @@
+name: Rust Components
+
+on:
+  push:
+    branches: [master, main, update-and-rust]
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust.yml'
+  pull_request:
+    branches: [master, main, update-and-rust]
+    paths:
+      - 'rust/**'
+      - '.github/workflows/rust.yml'
+  workflow_dispatch:
+
+jobs:
+  rust-check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Cache Cargo artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust/target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rust/rust-toolchain.toml', 'rust/Cargo.toml', 'rust/crates/**/Cargo.toml') }}
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Run unit tests
+        run: cargo test
+
+      - name: Build release binary
+        run: cargo build --release
+
+      - name: Install cargo-deny and cargo-audit
+        run: |
+          if (!(Get-Command cargo-deny -ErrorAction SilentlyContinue)) { cargo install --locked cargo-deny }
+          if (!(Get-Command cargo-audit -ErrorAction SilentlyContinue)) { cargo install --locked cargo-audit }
+        shell: pwsh
+
+      - name: License and advisory check
+        run: |
+          cargo deny check
+          cargo audit

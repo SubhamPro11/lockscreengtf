@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "components": [
+    {
+      "name": "FFmpeg",
+      "binaryPath": "Vendor/FFMPEG/ffmpeg.exe",
+      "version": "7.1.1-essentials_build-www.gyan.dev",
+      "versionProbe": "ffmpeg-cli",
+      "license": "GNU General Public License v3.0 (GPLv3)",
+      "licenseFile": "Licenses/GPL-3.0.txt",
+      "sourceOfferFile": "Licenses/WRITTEN_SOURCE_OFFER.txt",
+      "sourceUrl": "https://www.gyan.dev/ffmpeg/builds/",
+      "upstreamUrl": "https://ffmpeg.org",
+      "gplOrAgplBuildOptions": "Yes: --enable-gpl --enable-version3 (from ffmpeg -version configuration)",
+      "verificationStatus": "TO VERIFY: Confirm GPLv3 obligations and written source offer archive for the exact gyan.dev 7.1.1-essentials_build binary."
+    },
+    {
+      "name": "Gifski",
+      "binaryPath": "Vendor/gifski/gifski.dll",
+      "version": "TO VERIFY",
+      "versionProbe": "pe-optional",
+      "license": "GNU Affero General Public License v3.0 (AGPLv3) — TO VERIFY",
+      "licenseFile": "Licenses/AGPL-3.0.txt",
+      "sourceOfferFile": "Licenses/WRITTEN_SOURCE_OFFER.txt",
+      "sourceUrl": "https://github.com/ImageOptim/gifski",
+      "upstreamUrl": "https://gif.ski",
+      "gplOrAgplBuildOptions": "TO VERIFY (upstream Gifski is AGPLv3 unless a separate commercial license is held)",
+      "verificationStatus": "TO VERIFY: gifski.dll has no embedded PE FileVersion resource; confirm exact upstream version/commit and AGPLv3 vs commercial license."
+    },
+    {
+      "name": "Microsoft Edge WebView2 Loader",
+      "binaryPath": "WebView2Loader.dll",
+      "version": "1.0.3179.45",
+      "versionProbe": "pe-fileversion",
+      "license": "Microsoft Edge WebView2 SDK License (TO VERIFY exact redistribution notice)",
+      "licenseFile": "Licenses/WEBVIEW2-LICENSE.txt",
+      "sourceOfferFile": null,
+      "sourceUrl": "https://developer.microsoft.com/en-us/microsoft-edge/webview2/",
+      "upstreamUrl": "https://www.nuget.org/packages/Microsoft.Web.WebView2",
+      "gplOrAgplBuildOptions": "No",
+      "verificationStatus": "TO VERIFY: Confirm exact redistribution notice from the Microsoft.Web.WebView2 NuGet package."
+    },
+    {
+      "name": "FFMpegCore",
+      "binaryPath": "FFMpegCore.dll",
+      "version": "5.0.0.0",
+      "versionProbe": "pe-fileversion",
+      "license": "MIT License",
+      "licenseFile": "Licenses/MIT-PACKAGES.txt",
+      "sourceOfferFile": null,
+      "sourceUrl": "https://github.com/rosenbjerg/FFMpegCore",
+      "upstreamUrl": "https://www.nuget.org/packages/FFMpegCore/5.4.0",
+      "gplOrAgplBuildOptions": "No",
+      "verificationStatus": "Verified from FFMpegCore.dll FileVersion (NuGet package 5.4.0)."
+    },
+    {
+      "name": "Gifski.Net",
+      "binaryPath": "Gifski.Net.dll",
+      "version": "1.2.0.0",
+      "versionProbe": "pe-fileversion",
+      "license": "MIT License",
+      "licenseFile": "Licenses/MIT-PACKAGES.txt",
+      "sourceOfferFile": null,
+      "sourceUrl": "https://github.com/tdmr9/Gifski.Net",
+      "upstreamUrl": "https://www.nuget.org/packages/Gifski.Net/1.2.0",
+      "gplOrAgplBuildOptions": "No",
+      "verificationStatus": "Verified from Gifski.Net.dll FileVersion (NuGet package 1.2.0)."
+    },
+    {
+      "name": "Bricolage Grotesque",
+      "binaryPath": "Assets/Fonts/BricolageGrotesque.ttf",
+      "version": "TO VERIFY",
+      "versionProbe": "file-exists",
+      "license": "SIL Open Font License 1.1 (OFL-1.1)",
+      "licenseFile": "Licenses/OFL-1.1.txt",
+      "sourceOfferFile": null,
+      "sourceUrl": "https://github.com/ateliertriay/bricolage",
+      "upstreamUrl": "https://github.com/ateliertriay/bricolage",
+      "gplOrAgplBuildOptions": "No",
+      "verificationStatus": "TO VERIFY: Confirm exact font release version for Assets/Fonts/BricolageGrotesque.ttf."
+    }
+  ]
+}

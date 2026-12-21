@@ -1,0 +1,25 @@
+Written Offer for Corresponding Source Code (GPLv3 / AGPLv3)
+
+LockscreenGif redistributes third-party binaries covered by the GNU General Public
+License v3.0 (FFmpeg, built with --enable-gpl --enable-version3) and/or the
+GNU Affero General Public License v3.0 (Gifski — TO VERIFY).
+
+1. FFmpeg (7.1.1-essentials_build-www.gyan.dev)
+   - Upstream source: https://ffmpeg.org/download.html
+   - Build & source distribution: https://www.gyan.dev/ffmpeg/builds/
+   - Configuration: --enable-gpl --enable-version3 --enable-static ...
+
+2. Gifski (gifski.dll — TO VERIFY exact commit/version)
+   - Upstream source: https://github.com/ImageOptim/gifski
+
+Written Offer:
+For at least three (3) years from the date you received this software, you may
+obtain a complete machine-readable copy of the corresponding source code for
+these third-party components from the upstream URLs listed above or by
+opening a request at:
+https://github.com/SubhamPro11/lockscreengtf/issues
+
+TO VERIFY (for release maintainer):
+Confirm that an exact matching source archive for the shipped ffmpeg.exe and
+gifski.dll binaries is mirrored or retained alongside each release, and verify
+contact/fulfillment details before publishing.
