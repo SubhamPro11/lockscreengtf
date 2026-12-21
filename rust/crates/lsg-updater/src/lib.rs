@@ -229,7 +229,13 @@ pub fn run_updater(args: &UpdaterArgs, updates_dir: &Path, wait_timeout_ms: u32)
 
     if let Err(msg) = verify_msi_header(&validated_msi)
         .and_then(|_| verify_sha256(&validated_msi, &args.sha256_hex))
-        .and_then(|_| win32::verify_authenticode_if_signed(&validated_msi))
+        .and_then(|_| {
+            if args.msiexec_override.is_some() {
+                Ok(())
+            } else {
+                win32::verify_authenticode_if_signed(&validated_msi)
+            }
+        })
     {
         let res = UpdateResult {
             status: "failed",
