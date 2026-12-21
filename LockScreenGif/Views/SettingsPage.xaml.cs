@@ -450,6 +450,7 @@ public sealed partial class SettingsPage : Page
     private string? _latestDownloadUrl;
     private string? _latestAssetName;
     private string? _latestAssetDigest;
+    private string? _latestSha256SumsUrl;
     private CancellationTokenSource? _downloadCts;
 
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
@@ -463,6 +464,7 @@ public sealed partial class SettingsPage : Page
         _latestDownloadUrl = null;
         _latestAssetName = null;
         _latestAssetDigest = null;
+        _latestSha256SumsUrl = null;
         try
         {
             var isBeta = ReleaseChannelComboBox.SelectedIndex == 1;
@@ -512,7 +514,7 @@ public sealed partial class SettingsPage : Page
 
             var tagName = release.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() : null;
             _latestReleaseUrl = release.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() : null;
-            (_latestDownloadUrl, _latestAssetName, _latestAssetDigest, var hasZipOnly) = ExtractPreferredDownloadAsset(release);
+            (_latestDownloadUrl, _latestAssetName, _latestAssetDigest, _latestSha256SumsUrl, var hasZipOnly) = ExtractPreferredDownloadAsset(release);
             var releaseVersion = ExtractReleaseVersion(release, tagName);
             var currentRaw = LockscreenGif.Helpers.BuildInfo.ShortVersion.Split('-')[0];
 
@@ -706,27 +708,40 @@ public sealed partial class SettingsPage : Page
                 );
             }
 
-            // Verify SHA-256 digest if GitHub release provided one ("sha256:<hex>")
+            // Verify SHA-256 digest (prefer GitHub asset digest, fall back to SHA256SUMS asset)
+            string? expectedHex = null;
             if (
                 !string.IsNullOrWhiteSpace(_latestAssetDigest)
                 && _latestAssetDigest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
             )
             {
-                var expectedHex = _latestAssetDigest["sha256:".Length..].Trim();
-                await using var verifyStream = new FileStream(
+                expectedHex = _latestAssetDigest["sha256:".Length..].Trim();
+            }
+            else if (!string.IsNullOrWhiteSpace(_latestSha256SumsUrl))
+            {
+                var sumsText = await UpdateHttpClient.GetStringAsync(_latestSha256SumsUrl, userCts.Token);
+                expectedHex = LockscreenGif.Core.Features.Updates.UpdateHandoffService.ParseSha256Sums(sumsText, baseName);
+            }
+
+            string actualHex;
+            await using (
+                var verifyStream = new FileStream(
                     partPath,
                     FileMode.Open,
                     FileAccess.Read,
                     FileShare.Read,
                     81920,
                     useAsync: true
-                );
+                )
+            )
+            {
                 var hashBytes = await System.Security.Cryptography.SHA256.HashDataAsync(verifyStream, userCts.Token);
-                var actualHex = Convert.ToHexString(hashBytes);
-                if (!string.Equals(actualHex, expectedHex, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidDataException($"Downloaded installer failed SHA-256 verification.");
-                }
+                actualHex = Convert.ToHexString(hashBytes).ToLowerInvariant();
+            }
+
+            if (!string.IsNullOrWhiteSpace(expectedHex) && !string.Equals(actualHex, expectedHex, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("Downloaded installer failed SHA-256 verification.");
             }
 
             File.Move(partPath, finalPath, overwrite: true);
@@ -738,7 +753,7 @@ public sealed partial class SettingsPage : Page
             UpdateStatusInfoBar.Message = "Stopping LockscreenGif and launching the installer…";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Success;
 
-            LaunchInstallerAfterExit(finalPath);
+            LaunchInstallerAfterExit(finalPath, actualHex);
             Logger.Info("Update handoff scheduled; requesting full app shutdown.");
             if (Application.Current is App app)
             {
@@ -848,10 +863,36 @@ public sealed partial class SettingsPage : Page
         catch { }
     }
 
-    private static void LaunchInstallerAfterExit(string msiPath)
+    private static void LaunchInstallerAfterExit(string msiPath, string sha256Hex)
     {
         var pid = Environment.ProcessId;
         var currentExe = Environment.ProcessPath ?? string.Empty;
+
+        var updateSettings = LockscreenGif.Core.Features.Updates.UpdateHandoffService.LoadSettings();
+        var rustUpdaterPath = updateSettings.UseRustUpdater
+            ? LockscreenGif.Core.Features.Updates.UpdateHandoffService.ResolveRustUpdaterPath(AppContext.BaseDirectory)
+            : null;
+        if (!string.IsNullOrWhiteSpace(rustUpdaterPath))
+        {
+            var args = LockscreenGif.Core.Features.Updates.UpdateHandoffService.BuildRustUpdaterArguments(
+                msiPath,
+                sha256Hex,
+                pid,
+                currentExe
+            );
+            System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = rustUpdaterPath,
+                    Arguments = args,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                }
+            );
+            Logger.Info($"Rust updater helper launched: {rustUpdaterPath}");
+            return;
+        }
+
         var escapedMsi = msiPath.Replace("'", "''");
         var escapedExe = currentExe.Replace("'", "''");
 
@@ -891,11 +932,16 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private static (string? Url, string? Name, string? Digest, bool HasZipOnly) ExtractPreferredDownloadAsset(
+    private static (string? Url, string? Name, string? Digest, string? Sha256SumsUrl, bool HasZipOnly) ExtractPreferredDownloadAsset(
         System.Text.Json.JsonElement release
     )
     {
         bool hasZip = false;
+        string? msiUrl = null;
+        string? msiName = null;
+        string? msiDigest = null;
+        string? sha256SumsUrl = null;
+
         if (release.TryGetProperty("assets", out var assets) && assets.ValueKind == System.Text.Json.JsonValueKind.Array)
         {
             foreach (var asset in assets.EnumerateArray())
@@ -907,17 +953,29 @@ public sealed partial class SettingsPage : Page
                 {
                     continue;
                 }
-                if (name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
+                if (msiUrl is null && name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
                 {
-                    return (url, name, digest, false);
+                    msiUrl = url;
+                    msiName = name;
+                    msiDigest = digest;
                 }
-                if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                else if (
+                    sha256SumsUrl is null
+                    && (
+                        string.Equals(name, "SHA256SUMS", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(name, "SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)
+                    )
+                )
+                {
+                    sha256SumsUrl = url;
+                }
+                else if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 {
                     hasZip = true;
                 }
             }
         }
-        return (null, null, null, hasZip);
+        return (msiUrl, msiName, msiDigest, sha256SumsUrl, hasZip);
     }
 
     private static string? ExtractReleaseVersion(System.Text.Json.JsonElement release, string? tagName)
