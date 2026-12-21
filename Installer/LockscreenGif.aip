@@ -17,7 +17,7 @@
     <ROW Property="ProductName" Value="Lockscreen Gif"/>
     <ROW Property="ProductVersion" Value="1.0.0" Options="32"/>
     <ROW Property="RUNAPPLICATION" Value="1" Type="4"/>
-    <ROW Property="SecureCustomProperties" Value="OLDPRODUCTS;AI_NEWERPRODUCTFOUND;LOCKSCREENGIF_WINDOWS_BUILD"/>
+    <ROW Property="SecureCustomProperties" Value="OLDPRODUCTS;AI_NEWERPRODUCTFOUND;LOCKSCREENGIF_WINDOWS_BUILD;ACCEPTED_LICENSE_VERSION"/>
     <ROW Property="UpgradeCode" Value="{7220BFE6-1277-492D-8552-B88B8303F6DE}"/>
     <ROW Property="WindowsType9X" MultiBuildValue="DefaultBuild:Windows 9x/ME" ValueLocId="-"/>
     <ROW Property="WindowsType9XDisplay" MultiBuildValue="DefaultBuild:Windows 9x/ME" ValueLocId="-"/>
@@ -172,6 +172,7 @@
     <ROW Component="BricolageGrotesque.ttf" ComponentId="{8C9E5A3D-4F1E-4A27-9E2B-7B6C1D4F8E01}" Directory_="Fonts_Dir" Attributes="0" KeyPath="BricolageGrotesque.ttf"/>
     <ROW Component="Licenses_Dir" ComponentId="{B7D31E2A-9F14-4C6D-8B2E-1234567890AB}" Directory_="Licenses_Dir" Attributes="0" KeyPath="GPL-3.0.txt"/>
     <ROW Component="LockscreenGif.dll" ComponentId="{AA6F747C-E4F0-40E1-913A-888137B9B080}" Directory_="APPDIR" Attributes="256" KeyPath="LockscreenGif.dll"/>
+    <ROW Component="lsg_updater.exe" ComponentId="{9E8B2E6A-4D1C-4B6A-9F7A-1C2D3E4F5A6B}" Directory_="APPDIR" Attributes="256" KeyPath="lsg_updater.exe"/>
     <ROW Component="LockscreenGif.exe" ComponentId="{FA037A32-CF15-41DE-B7F2-7D9FD1412690}" Directory_="APPDIR" Attributes="256" KeyPath="LockscreenGif.exe"/>
     <ROW Component="Logger.dll" ComponentId="{B0E3596D-FA34-4F2D-A72D-791ECD65F0D5}" Directory_="APPDIR" Attributes="0" KeyPath="Logger.dll"/>
     <ROW Component="MRM.dll" ComponentId="{6C1A052C-2BCA-4C57-A4B9-EC5974B0E22D}" Directory_="APPDIR" Attributes="256" KeyPath="MRM.dll"/>
@@ -539,6 +540,7 @@
     <ROW File="Microsoft.UI.Xaml.Phone.dll.mui_46" Component_="Microsoft.ui.xaml.dll.mui_46" FileName="MICROS~2.MUI|Microsoft.UI.Xaml.Phone.dll.mui" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\lo-LA\Microsoft.UI.Xaml.Phone.dll.mui" SelfReg="false"/>
     <ROW File="LockscreenGif.deps.json" Component_="App.xbf" FileName="LOCKSC~1.JSO|LockscreenGif.deps.json" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\LockscreenGif.deps.json" SelfReg="false"/>
     <ROW File="LockscreenGif.dll" Component_="LockscreenGif.dll" FileName="LOCKSC~1.DLL|LockscreenGif.dll" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\LockscreenGif.dll" SelfReg="false"/>
+    <ROW File="lsg_updater.exe" Component_="lsg_updater.exe" FileName="LSG-UP~1.EXE|lsg-updater.exe" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\lsg-updater.exe" SelfReg="false" DigSign="true"/>
     <ROW File="LockscreenGif.exe" Component_="LockscreenGif.exe" FileName="LOCKSC~1.EXE|LockscreenGif.exe" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\LockscreenGif.exe" SelfReg="false" DigSign="true"/>
     <ROW File="LockscreenGif.runtimeconfig.json" Component_="App.xbf" FileName="LOCKSC~2.JSO|LockscreenGif.runtimeconfig.json" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\LockscreenGif.runtimeconfig.json" SelfReg="false"/>
     <ROW File="Logger.dll" Component_="Logger.dll" FileName="Logger.dll" Version="65535.65535.65535.65535" Attributes="0" SourcePath="..\artifacts\app\Logger.dll" SelfReg="false"/>
@@ -869,6 +871,7 @@
   </COMPONENT>
   <COMPONENT cid="caphyon.advinst.msicomp.MsiAppSearchComponent">
     <ROW Property="LOCKSCREENGIF_WINDOWS_BUILD" Signature_="LockscreenGifWindowsBuild"/>
+    <ROW Property="ACCEPTED_LICENSE_VERSION" Signature_="AcceptedLicenseVersionSig"/>
     <ROW Property="AI_IA_ENABLE" Signature_="AI_IA_ENABLE"/>
     <ROW Property="AI_IA_ENABLE" Signature_="AI_IA_ENABLE_1"/>
   </COMPONENT>
@@ -881,9 +884,11 @@
     <ROW Dialog_="LicenseAgreementDlg" Control="AgreementText" Type="ScrollableText" X="20" Y="60" Width="330" Height="120" Attributes="7" Text="..\artifacts\app\LICENSE.rtf" Order="400" TextLocId="Control.Text.LicenseAgreementDlg#AgreementText" MsiKey="LicenseAgreementDlg#AgreementText"/>
   </COMPONENT>
   <COMPONENT cid="caphyon.advinst.msicomp.MsiControlEventComponent">
-    <ROW Dialog_="WelcomeDlg" Control_="Next" Event="NewDialog" Argument="LicenseAgreementDlg" Condition="AI_INSTALL" Ordering="1"/>
+    <ROW Dialog_="WelcomeDlg" Control_="Next" Event="NewDialog" Argument="LicenseAgreementDlg" Condition="AI_INSTALL AND (ACCEPTED_LICENSE_VERSION &lt;&gt; &quot;2026-12&quot;)" Ordering="1"/>
+    <ROW Dialog_="WelcomeDlg" Control_="Next" Event="NewDialog" Argument="FolderDlg" Condition="AI_INSTALL AND (ACCEPTED_LICENSE_VERSION = &quot;2026-12&quot;)" Ordering="2"/>
     <ROW Dialog_="FolderDlg" Control_="Next" Event="NewDialog" Argument="VerifyReadyDlg" Condition="AI_INSTALL" Ordering="201"/>
-    <ROW Dialog_="FolderDlg" Control_="Back" Event="NewDialog" Argument="LicenseAgreementDlg" Condition="AI_INSTALL" Ordering="1"/>
+    <ROW Dialog_="FolderDlg" Control_="Back" Event="NewDialog" Argument="LicenseAgreementDlg" Condition="AI_INSTALL AND (ACCEPTED_LICENSE_VERSION &lt;&gt; &quot;2026-12&quot;)" Ordering="1"/>
+    <ROW Dialog_="FolderDlg" Control_="Back" Event="NewDialog" Argument="WelcomeDlg" Condition="AI_INSTALL AND (ACCEPTED_LICENSE_VERSION = &quot;2026-12&quot;)" Ordering="2"/>
     <ROW Dialog_="MaintenanceWelcomeDlg" Control_="Next" Event="NewDialog" Argument="MaintenanceTypeDlg" Condition="AI_MAINT" Ordering="99"/>
     <ROW Dialog_="VerifyReadyDlg" Control_="Install" Event="EndDialog" Argument="Return" Condition="AI_MAINT" Ordering="198"/>
     <ROW Dialog_="VerifyReadyDlg" Control_="Back" Event="NewDialog" Argument="CustomizeDlg" Condition="AI_MAINT" Ordering="202"/>
@@ -1004,6 +1009,7 @@
     <ROW Feature_="MainFeature" Component_="Microsoft.ui.xaml.dll.mui_45"/>
     <ROW Feature_="MainFeature" Component_="Microsoft.ui.xaml.dll.mui_46"/>
     <ROW Feature_="MainFeature" Component_="LockscreenGif.dll"/>
+    <ROW Feature_="MainFeature" Component_="lsg_updater.exe"/>
     <ROW Feature_="MainFeature" Component_="LockscreenGif.exe"/>
     <ROW Feature_="MainFeature" Component_="Logger.dll"/>
     <ROW Feature_="MainFeature" Component_="Microsoft.ui.xaml.dll.mui_47"/>
@@ -1242,6 +1248,7 @@
   </COMPONENT>
   <COMPONENT cid="caphyon.advinst.msicomp.MsiRegLocatorComponent">
     <ROW Signature_="LockscreenGifWindowsBuild" Root="2" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" Type="18"/>
+    <ROW Signature_="AcceptedLicenseVersionSig" Root="2" Key="Software\[Manufacturer]\[ProductName]" Name="AcceptedLicenseVersion" Type="2"/>
     <ROW Signature_="AI_IA_ENABLE" Root="2" Key="Software\[Manufacturer]\[ProductCode]" Name="AI_IA_ENABLE" Type="2"/>
     <ROW Signature_="AI_IA_ENABLE_1" Root="1" Key="Software\[Manufacturer]\[ProductCode]" Name="AI_IA_ENABLE" Type="2"/>
   </COMPONENT>
@@ -1253,6 +1260,7 @@
     <ROW Registry="ProductName" Root="-1" Key="Software\[Manufacturer]\[ProductName]" Name="\"/>
     <ROW Registry="Software" Root="-1" Key="Software" Name="\"/>
     <ROW Registry="Version" Root="-1" Key="Software\[Manufacturer]\[ProductName]" Name="Version" Value="[ProductVersion]" Component_="ProductInformation"/>
+    <ROW Registry="AcceptedLicenseVersion" Root="-1" Key="Software\[Manufacturer]\[ProductName]" Name="AcceptedLicenseVersion" Value="2026-12" Component_="ProductInformation"/>
   </COMPONENT>
   <COMPONENT cid="caphyon.advinst.msicomp.MsiShortsComponent">
     <ROW Shortcut="LockscreenGif.exe" Directory_="SHORTCUTDIR" Name="LOCKSC~1.EXE|LockscreenGif.exe" Component_="LockscreenGif.exe" Target="[#LockscreenGif.exe]" Description="LockscreenGif.exe" Hotkey="0" IconIndex="0" ShowCmd="1" WkDir="APPDIR"/>

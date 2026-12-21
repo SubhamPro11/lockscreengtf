@@ -68,6 +68,20 @@ jobs:
           $exe = Get-Item '../artifacts/app/LockscreenGif.exe'
           if ($exe.VersionInfo.ProductVersion -ne $env:BUILD_IDENTITY) { throw 'Built app version does not match this run' }
 
+      - name: Build Rust updater helper
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          targets: x86_64-pc-windows-msvc
+
+      - name: Package Rust updater helper
+        working-directory: rust
+        shell: pwsh
+        run: |
+          cargo build --release -p lsg-updater
+          if ($LASTEXITCODE -ne 0) { throw 'Rust updater build failed' }
+          Copy-Item 'target/release/lsg-updater.exe' '../artifacts/app/lsg-updater.exe' -Force
+
       - name: Verify privileged helper packaging
         shell: pwsh
         run: ./scripts/Test-PrivilegedPackaging.ps1
@@ -99,7 +113,7 @@ jobs:
             $pfxBytes = [System.Convert]::FromBase64String($env:SIGNING_CERTIFICATE)
             $pfxPath = "$env:TEMP\signing_cert.pfx"
             [System.IO.File]::WriteAllBytes($pfxPath, $pfxBytes)
-            & signtool.exe sign /f $pfxPath /p $env:SIGNING_PASSWORD /tr http://timestamp.digicert.com /td sha256 /fd sha256 artifacts/app/LockscreenGif.exe artifacts/app/LockscreenGif.Privileged.Helper.exe setup/installLockscreenGif.msi
+            & signtool.exe sign /f $pfxPath /p $env:SIGNING_PASSWORD /tr http://timestamp.digicert.com /td sha256 /fd sha256 artifacts/app/LockscreenGif.exe artifacts/app/LockscreenGif.Privileged.Helper.exe artifacts/app/lsg-updater.exe setup/installLockscreenGif.msi
             Remove-Item $pfxPath -Force
             Write-Host "Authenticode code signing completed successfully."
           } catch {
