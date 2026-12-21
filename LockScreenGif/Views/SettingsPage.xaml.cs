@@ -514,7 +514,8 @@ public sealed partial class SettingsPage : Page
 
             var tagName = release.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() : null;
             _latestReleaseUrl = release.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() : null;
-            (_latestDownloadUrl, _latestAssetName, _latestAssetDigest, _latestSha256SumsUrl, var hasZipOnly) = ExtractPreferredDownloadAsset(release);
+            (_latestDownloadUrl, _latestAssetName, _latestAssetDigest, _latestSha256SumsUrl, var hasZipOnly) =
+                ExtractPreferredDownloadAsset(release);
             var releaseVersion = ExtractReleaseVersion(release, tagName);
             var currentRaw = LockscreenGif.Helpers.BuildInfo.ShortVersion.Split('-')[0];
 
@@ -724,16 +725,7 @@ public sealed partial class SettingsPage : Page
             }
 
             string actualHex;
-            await using (
-                var verifyStream = new FileStream(
-                    partPath,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.Read,
-                    81920,
-                    useAsync: true
-                )
-            )
+            await using (var verifyStream = new FileStream(partPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true))
             {
                 var hashBytes = await System.Security.Cryptography.SHA256.HashDataAsync(verifyStream, userCts.Token);
                 actualHex = Convert.ToHexString(hashBytes).ToLowerInvariant();

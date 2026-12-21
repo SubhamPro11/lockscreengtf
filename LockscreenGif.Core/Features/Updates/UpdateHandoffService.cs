@@ -4,13 +4,7 @@ namespace LockscreenGif.Core.Features.Updates;
 
 public sealed record UpdateSettings(bool UseRustUpdater = false);
 
-public sealed record UpdateResultRecord(
-    string Status,
-    int Code,
-    string Message,
-    string? LogPath,
-    long TimestampEpoch
-);
+public sealed record UpdateResultRecord(string Status, int Code, string Message, string? LogPath, long TimestampEpoch);
 
 public static class UpdateHandoffService
 {
@@ -22,18 +16,10 @@ public static class UpdateHandoffService
     };
 
     public static string GetDefaultUpdatesDirectory() =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LockscreenGif",
-            "updates"
-        );
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LockscreenGif", "updates");
 
     public static string GetDefaultSettingsPath() =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LockscreenGif",
-            "update-settings.json"
-        );
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LockscreenGif", "update-settings.json");
 
     public static UpdateSettings LoadSettings(string? path = null)
     {
@@ -117,13 +103,7 @@ public static class UpdateHandoffService
         return null;
     }
 
-    public static string BuildRustUpdaterArguments(
-        string msiPath,
-        string sha256Hex,
-        int pid,
-        string relaunchExePath,
-        bool silent = false
-    )
+    public static string BuildRustUpdaterArguments(string msiPath, string sha256Hex, int pid, string relaunchExePath, bool silent = false)
     {
         var modeFlag = silent ? "--silent" : "--passive";
         return $"--msi \"{msiPath}\" --sha256 {sha256Hex} --pid {pid} --relaunch \"{relaunchExePath}\" {modeFlag}";
