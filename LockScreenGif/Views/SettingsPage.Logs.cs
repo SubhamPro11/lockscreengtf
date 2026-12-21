@@ -44,6 +44,21 @@ public sealed partial class SettingsPage
         }
     }
 
+    private async void CheckSetup_Click(object sender, RoutedEventArgs args)
+    {
+        if (XamlRoot == null)
+        {
+            return;
+        }
+        var dialog = new LockscreenGif.Features.LockscreenReliability.SetupCheckDialog(
+            App.GetService<LockscreenGif.Features.LockscreenReliability.LockscreenSetupCheckService>()
+        )
+        {
+            XamlRoot = XamlRoot,
+        };
+        await dialog.ShowAsync();
+    }
+
     private async void ReportProblem_Click(object sender, RoutedEventArgs args)
     {
         if (XamlRoot == null)

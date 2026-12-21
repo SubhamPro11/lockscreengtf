@@ -626,6 +626,253 @@ RunTest(
     }
 );
 
+RunTest(
+    "AwayIdleThresholdCalculator handles FollowWindowsPowerSettings (AC/DC, zero, tiny, huge), AfterMinutes, and Never",
+    () =>
+    {
+        Assert(AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.Never, 5, 300, 600) is null, "Never mode should return null");
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.AfterMinutes, 2, 300, 600) == TimeSpan.FromMinutes(2),
+            "AfterMinutes(2) should return 2 minutes"
+        );
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.FollowWindowsPowerSettings, 5, 300, 900)
+                == TimeSpan.FromSeconds(280),
+            "300s display / 900s sleep should yield 280s"
+        );
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.FollowWindowsPowerSettings, 5, 30, 120) == TimeSpan.FromSeconds(30),
+            "Tiny 30s timeout should clamp to 30s minimum"
+        );
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.FollowWindowsPowerSettings, 5, 3600, 7200)
+                == TimeSpan.FromSeconds(600),
+            "Huge timeout should clamp to 600s maximum"
+        );
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.FollowWindowsPowerSettings, 5, 0, 0) == TimeSpan.FromSeconds(600),
+            "Both zero (never) should fall back to 600s"
+        );
+        Assert(
+            AwayIdleThresholdCalculator.ComputeThreshold(AwayPauseMode.FollowWindowsPowerSettings, 5, 0, 180) == TimeSpan.FromSeconds(160),
+            "Single nonzero sleep timeout 180s should yield 160s"
+        );
+
+        var rules = new WallpaperPerformanceRules();
+        var decisionAway = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new LockscreenGif.Core.Abstractions.PowerAndSessionSnapshot(false, false, false, false),
+            new LockscreenGif.Core.Abstractions.CoverageSnapshot(false, false),
+            idleTimeMs: 300_000,
+            foregroundProcessName: null,
+            awayThreshold: TimeSpan.FromSeconds(280)
+        );
+        Assert(decisionAway.PauseReason == "Paused: you're away", "Should pause when idle exceeds awayThreshold");
+    }
+);
+
+RunTest(
+    "Static guard: SetThreadExecutionState/PowerSetRequest only in WallpaperKeepAwakeHelper and mpv disables screensaver block",
+    () =>
+    {
+        var repoRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
+        var scanRoots = new[] { Path.Combine(repoRoot, "LockScreenGif"), Path.Combine(repoRoot, "LockscreenGif.Core") };
+        foreach (var root in scanRoots)
+        {
+            foreach (var cs in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                if (
+                    cs.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
+                    || cs.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
+                )
+                {
+                    continue;
+                }
+                if (Path.GetFileName(cs).Equals("WallpaperKeepAwakeHelper.cs", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                var text = File.ReadAllText(cs);
+                Assert(
+                    !text.Contains("SetThreadExecutionState", StringComparison.Ordinal)
+                        && !text.Contains("PowerSetRequest", StringComparison.Ordinal),
+                    $"Disallowed power request API in {cs}"
+                );
+            }
+        }
+
+        var mpvPlayerPath = Path.Combine(
+            repoRoot,
+            "LockScreenGif",
+            "Features",
+            "DesktopWallpaper",
+            "Services",
+            "Renderers",
+            "MpvWallpaperPlayer.cs"
+        );
+        var mpvSource = File.ReadAllText(mpvPlayerPath);
+        Assert(
+            mpvSource.Contains("\"--stop-screensaver=no\"", StringComparison.Ordinal),
+            "MpvWallpaperPlayer must pass --stop-screensaver=no"
+        );
+
+        var defaults = new WallpaperPerformanceRules();
+        Assert(!defaults.KeepPcAwakeWhilePlaying, "KeepPcAwakeWhilePlaying must default to false");
+    }
+);
+
+RunTest(
+    "WallpaperRuntimePolicy reconciles stuck sequences, park mode, and 3s display-on fallback",
+    () =>
+    {
+        static WallpaperRuntimeSnapshot Base(
+            bool userPaused = false,
+            bool locked = false,
+            DisplayPowerState display = DisplayPowerState.On,
+            bool suspended = false,
+            bool remote = false,
+            bool onBattery = false,
+            bool saver = false,
+            double idleSec = 0,
+            double? awaySec = null,
+            bool covered = false,
+            bool fullscreen = false,
+            bool healthy = true,
+            bool freeOnOff = true,
+            double offDurSec = 0
+        ) =>
+            new(
+                userPaused,
+                locked,
+                display,
+                suspended,
+                remote,
+                onBattery,
+                saver,
+                idleSec,
+                awaySec,
+                true,
+                true,
+                true,
+                true,
+                true,
+                covered,
+                fullscreen,
+                healthy,
+                freeOnOff,
+                offDurSec
+            );
+
+        // Normal playing
+        var playing = WallpaperRuntimePolicy.Reconcile(Base());
+        Assert(playing.State == WallpaperRuntimeState.Playing && !playing.ShouldPauseRenderer, "Expected Playing");
+
+        // Resume before display-on -> paused until 3s fallback flips display to On
+        var wakeAt = DateTimeOffset.UtcNow;
+        var beforeFallback = WallpaperRuntimePolicy.ResolveDisplayStateAfterWake(DisplayPowerState.Off, wakeAt, wakeAt.AddSeconds(1));
+        Assert(beforeFallback == DisplayPowerState.Off, "Display should remain Off before 3s fallback");
+        var afterFallback = WallpaperRuntimePolicy.ResolveDisplayStateAfterWake(DisplayPowerState.Off, wakeAt, wakeAt.AddSeconds(3.1));
+        Assert(afterFallback == DisplayPowerState.On, "Display should become On after 3s fallback");
+        Assert(
+            WallpaperRuntimePolicy.Reconcile(Base(display: afterFallback)).State == WallpaperRuntimeState.Playing,
+            "Should resume Playing after 3s fallback"
+        );
+
+        // Display-on without unlock -> stays Paused: locked
+        var dLocked = WallpaperRuntimePolicy.Reconcile(Base(locked: true, display: DisplayPowerState.On));
+        Assert(dLocked.State == WallpaperRuntimeState.Paused && dLocked.PauseReason == "Paused: locked", "Expected Paused: locked");
+
+        // Suspend during idle pause -> Parked
+        var dSuspended = WallpaperRuntimePolicy.Reconcile(Base(suspended: true, idleSec: 600, awaySec: 300));
+        Assert(dSuspended.State == WallpaperRuntimeState.Parked && dSuspended.ShouldParkEngine, "Expected Parked on suspend");
+
+        // Park after 120s screen off when FreeResourcesWhenScreenOffOrLocked = true
+        var dParkedOff = WallpaperRuntimePolicy.Reconcile(Base(display: DisplayPowerState.Off, offDurSec: 121));
+        Assert(dParkedOff.State == WallpaperRuntimeState.Parked && dParkedOff.ShouldParkEngine, "Expected Parked after 120s off");
+
+        // Do not park when FreeResourcesWhenScreenOffOrLocked = false
+        var dNoPark = WallpaperRuntimePolicy.Reconcile(Base(display: DisplayPowerState.Off, freeOnOff: false, offDurSec: 300));
+        Assert(dNoPark.State == WallpaperRuntimeState.Paused && !dNoPark.ShouldParkEngine, "Should pause without parking");
+
+        // Dead/stalled player triggers recovery
+        var dRecover = WallpaperRuntimePolicy.Reconcile(Base(healthy: false));
+        Assert(dRecover.ShouldRecoverEngine && dRecover.PauseReason == "Recovering...", "Expected ShouldRecoverEngine");
+
+        // Exhausted recovery
+        var dStop = WallpaperRuntimePolicy.Reconcile(Base(healthy: false), recoveryExhausted: true);
+        Assert(
+            dStop.State == WallpaperRuntimeState.StoppedError && dStop.PauseReason == "Wallpaper stopped. Restart",
+            "Expected StoppedError"
+        );
+    }
+);
+
+RunTest(
+    "WallpaperRecoveryLadder stops at first healthy step, uses 1s/3s/8s backoff, and gives up after 3 in 5 minutes",
+    () =>
+    {
+        var now = new DateTimeOffset(2026, 12, 19, 8, 0, 0, TimeSpan.Zero);
+        var delays = new List<int>();
+        var ladder = new WallpaperRecoveryLadder(
+            () => now,
+            (ms, _) =>
+            {
+                delays.Add(ms);
+                return Task.CompletedTask;
+            }
+        );
+
+        var target = new FakeRecoveryTarget { SucceedAt = RecoveryStep.ReloadContent };
+        var r1 = ladder.ExecuteAsync(target).GetAwaiter().GetResult();
+        Assert(
+            r1.Recovered && r1.SucceededAtStep == RecoveryStep.ReloadContent && r1.BackoffAppliedMs == 1000,
+            "First attempt should stop at ReloadContent with 1s backoff"
+        );
+
+        target.SucceedAt = null; // fail all steps
+        var r2 = ladder.ExecuteAsync(target).GetAwaiter().GetResult();
+        Assert(!r2.Recovered && !r2.GaveUp && r2.BackoffAppliedMs == 3000, "Second attempt should use 3s backoff");
+
+        var r3 = ladder.ExecuteAsync(target).GetAwaiter().GetResult();
+        Assert(!r3.Recovered && r3.GaveUp && r3.BackoffAppliedMs == 8000, "Third attempt in 5 min should use 8s backoff and give up");
+        Assert(ladder.IsExhausted, "Ladder should be exhausted after 3 attempts in 5 min");
+
+        // Advance fake clock past 5 minutes -> window clears
+        now = now.AddMinutes(6);
+        Assert(!ladder.IsExhausted, "Ladder should recover after 5-minute window expires");
+
+        // Status chip formatting consistency
+        Assert(WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Running, false, null) == "Playing", "Expected Playing");
+        Assert(
+            WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Running, true, "Paused: screen off") == "Paused: screen off",
+            "Expected Paused: screen off without double prefix"
+        );
+        Assert(
+            WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Running, true, "screen off") == "Paused: screen off",
+            "Expected Paused: screen off"
+        );
+        Assert(
+            WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Error, false, null) == "Wallpaper stopped. Restart",
+            "Expected Wallpaper stopped. Restart"
+        );
+
+        // Status chip formatting consistency
+        Assert(WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Running, false, null) == "Playing", "Expected Playing");
+        Assert(
+            WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Running, true, "Paused: screen off") == "Paused: screen off",
+            "Expected Paused: screen off without double prefix"
+        );
+        Assert(
+            WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Running, true, "screen off") == "Paused: screen off",
+            "Expected Paused: screen off"
+        );
+        Assert(
+            WallpaperRuntimePolicy.FormatStatusLabel(WallpaperEngineStatus.Error, false, null) == "Wallpaper stopped. Restart",
+            "Expected Wallpaper stopped. Restart"
+        );
+    }
+);
+
 Console.WriteLine($"All {testsRun} desktop wallpaper tests passed.");
 
 file sealed class FakeSingletonHost
@@ -642,4 +889,28 @@ file sealed class FakeSingletonHost
         + (AutoPauseStateChanged?.GetInvocationList().Length ?? 0)
         + (LibraryChanged?.GetInvocationList().Length ?? 0)
         + (ActiveWallpaperChanged?.GetInvocationList().Length ?? 0);
+}
+
+file sealed class FakeRecoveryTarget : IWallpaperRecoveryTarget
+{
+    public RecoveryStep? SucceedAt { get; set; }
+    private bool _healthy;
+
+    public Task<bool> TryRePlaceAndFixZOrderAsync(CancellationToken ct) => Step(RecoveryStep.RePlaceAndFixZOrder);
+
+    public Task<bool> TryReAttachToDesktopAsync(CancellationToken ct) => Step(RecoveryStep.ReAttachToDesktop);
+
+    public Task<bool> TryReloadContentAsync(CancellationToken ct) => Step(RecoveryStep.ReloadContent);
+
+    public Task<bool> TryRestartPlayerProcessAsync(CancellationToken ct) => Step(RecoveryStep.RestartPlayerProcess);
+
+    public Task<bool> TryRecreateEngineAsync(CancellationToken ct) => Step(RecoveryStep.RecreateEngine);
+
+    public Task<bool> IsHealthyAsync(CancellationToken ct) => Task.FromResult(_healthy);
+
+    private Task<bool> Step(RecoveryStep step)
+    {
+        _healthy = SucceedAt == step;
+        return Task.FromResult(_healthy);
+    }
 }

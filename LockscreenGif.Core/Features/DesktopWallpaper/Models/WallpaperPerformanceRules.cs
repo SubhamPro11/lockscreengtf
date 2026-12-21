@@ -7,6 +7,13 @@ public enum WallpaperPowerMode
     BatterySaver,
 }
 
+public enum AwayPauseMode
+{
+    FollowWindowsPowerSettings,
+    AfterMinutes,
+    Never,
+}
+
 /// <summary>
 /// User-configurable rules for auto-pausing wallpaper and optimizing system resource usage.
 /// </summary>
@@ -44,6 +51,10 @@ public sealed class WallpaperPerformanceRules
     // Extended rules for smart power & process management
     public bool PauseWhenIdle { get; set; }
     public int IdleMinutes { get; set; } = 5;
+    public AwayPauseMode AwayMode { get; set; } = AwayPauseMode.FollowWindowsPowerSettings;
+    public int AwayMinutes { get; set; } = 5;
+    public bool FreeResourcesWhenScreenOffOrLocked { get; set; } = true;
+    public bool KeepPcAwakeWhilePlaying { get; set; } = false;
     public System.Collections.Generic.List<string> PauseProcessNames { get; } =
     ["obs64", "obs32", "premiere", "photoshop", "afterfx", "blender"];
     public System.Collections.Generic.List<string> NeverPauseProcessNames { get; } = [];

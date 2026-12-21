@@ -650,8 +650,34 @@ public sealed partial class MainPage : Page
         var quality = QualitySlider != null ? (uint)QualitySlider.Value : 85;
 
         var estimate = SizeEstimator.EstimateGifSize(frameCount, targetWidth, targetHeight, quality);
-        TelemetrySizeText.Text = $"~{estimate.FormattedSize}";
+        TelemetrySizeText.Text = $"about {estimate.FormattedSize}";
         TelemetryImpactText.Text = $"• Cache: {estimate.ImpactDescription}";
+
+        if (_videoFile != null && _frames != null && _endFrame > _startFrame)
+        {
+            var fpsArg = (ComboFps?.SelectedItem as ComboBoxItem)?.Tag as double? ?? 0.0;
+            var widthArg = targetWidth == (int)_videoWidth ? 0 : targetWidth;
+            _sampleSizeEstimator.ScheduleEstimate(
+                _videoFile.Path,
+                _frames,
+                _startFrame,
+                _endFrame,
+                frameCount,
+                widthArg,
+                fpsArg,
+                quality,
+                estimatedBytes =>
+                {
+                    DispatcherQueue.TryEnqueue(() =>
+                    {
+                        if (TelemetrySizeText != null)
+                        {
+                            TelemetrySizeText.Text = $"about {SizeEstimator.FormatBytes(estimatedBytes)}";
+                        }
+                    });
+                }
+            );
+        }
 
         var brushKey = estimate.ImpactLevel switch
         {
@@ -663,6 +689,93 @@ public sealed partial class MainPage : Page
         if (Application.Current.Resources.TryGetValue(brushKey, out var brushObj) && brushObj is Brush brush)
         {
             TelemetryImpactText.Foreground = brush;
+        }
+    }
+
+    private readonly LockscreenGif.Features.LockscreenReliability.SampleSizeEstimator _sampleSizeEstimator = new();
+
+    private void ShowLockOverlayToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (LockScreenOverlayLayer != null && ShowLockOverlayToggle != null)
+        {
+            LockScreenOverlayLayer.Visibility = ShowLockOverlayToggle.IsOn ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    private void ShowSafeAreaCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (SafeAreaGuideBorder != null && ShowSafeAreaCheck != null)
+        {
+            var showGuide = ShowSafeAreaCheck.IsChecked == true;
+            SafeAreaGuideBorder.BorderThickness = showGuide ? new Thickness(1.5) : new Thickness(0);
+        }
+    }
+
+    private void QualityPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (
+            sender is not Button { Tag: string tag }
+            || !Enum.TryParse<LockscreenGif.Features.LockscreenReliability.LockscreenQualityPreset>(tag, out var preset)
+        )
+        {
+            return;
+        }
+
+        var spec = LockscreenGif.Features.LockscreenReliability.LockscreenQualityPresets.GetSpec(
+            preset,
+            (int)_videoWidth,
+            _videoFps ?? 0.0
+        );
+
+        if (ComboResolution != null)
+        {
+            var targetIdx = 0;
+            if (spec.TargetWidthOrZeroForOriginal > 0)
+            {
+                for (var i = 0; i < ComboResolution.Items.Count; i++)
+                {
+                    if (ComboResolution.Items[i] is ComboBoxItem { Tag: int w } && w == spec.TargetWidthOrZeroForOriginal)
+                    {
+                        targetIdx = i;
+                        break;
+                    }
+                }
+            }
+            ComboResolution.SelectedIndex = targetIdx;
+        }
+
+        if (ComboFps != null)
+        {
+            var fpsIdx = 0;
+            if (spec.TargetFpsOrZeroForAll > 0)
+            {
+                for (var i = 0; i < ComboFps.Items.Count; i++)
+                {
+                    if (ComboFps.Items[i] is ComboBoxItem { Tag: double f } && Math.Abs(f - spec.TargetFpsOrZeroForAll) < 0.01)
+                    {
+                        fpsIdx = i;
+                        break;
+                    }
+                }
+            }
+            ComboFps.SelectedIndex = fpsIdx;
+        }
+
+        if (QualitySlider != null)
+        {
+            QualitySlider.Value = spec.Quality;
+        }
+
+        if (
+            Application.Current.Resources["MaterialTonalButtonStyle"] is Style tonal
+            && Application.Current.Resources["MaterialOutlinedButtonStyle"] is Style outlined
+        )
+        {
+            PresetSmallButton.Style =
+                preset == LockscreenGif.Features.LockscreenReliability.LockscreenQualityPreset.Small ? tonal : outlined;
+            PresetBalancedButton.Style =
+                preset == LockscreenGif.Features.LockscreenReliability.LockscreenQualityPreset.Balanced ? tonal : outlined;
+            PresetBestButton.Style = preset == LockscreenGif.Features.LockscreenReliability.LockscreenQualityPreset.Best ? tonal : outlined;
         }
     }
 

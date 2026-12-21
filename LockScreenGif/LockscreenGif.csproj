@@ -71,6 +71,7 @@
     <Content Include="Assets\Fonts\BricolageGrotesque.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <EmbeddedResource Include="Resources\whatsnew.json" LogicalName="LockscreenGif.whatsnew.json" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">

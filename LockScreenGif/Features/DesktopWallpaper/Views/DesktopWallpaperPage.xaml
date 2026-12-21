@@ -5,12 +5,25 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:models="using:LockscreenGif.Features.DesktopWallpaper.Models"
+    xmlns:custom="using:LockscreenGif.CustomControls"
     xmlns:vm="using:LockscreenGif.Features.DesktopWallpaper.ViewModels"
     mc:Ignorable="d"
     UseLayoutRounding="True">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,8,0,96">
-        <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Center" MaxWidth="1280" Padding="36,20,36,72" ColumnSpacing="36">
+    <custom:PageContainer
+        Title="Desktop wallpaper"
+        Subtitle="Play animated video wallpapers behind your desktop icons.">
+        <custom:PageContainer.RightContent>
+            <Border Style="{StaticResource StatusChipStyle}"
+                    ToolTipService.ToolTip="Desktop wallpaper is in active development.">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE946;" FontSize="12" Foreground="{ThemeResource AccentBrush}" />
+                    <TextBlock Text="In dev" Style="{StaticResource CaptionTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource OnSecondaryContainerBrush}" />
+                </StackPanel>
+            </Border>
+        </custom:PageContainer.RightContent>
+
+        <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Stretch" ColumnSpacing="32">
             <VisualStateManager.VisualStateGroups>
                 <VisualStateGroup>
                     <VisualState x:Name="WideLayoutState">
@@ -23,12 +36,11 @@
                             <AdaptiveTrigger MinWindowWidth="0" />
                         </VisualState.StateTriggers>
                         <VisualState.Setters>
-                            <Setter Target="LayoutRootGrid.Padding" Value="20,16,20,72" />
                             <Setter Target="LayoutRootGrid.ColumnSpacing" Value="0" />
                             <Setter Target="LeftColumnDef.Width" Value="*" />
                             <Setter Target="RightColumnDef.Width" Value="0" />
                             <Setter Target="SettingsPanel.(Grid.Column)" Value="0" />
-                            <Setter Target="SettingsPanel.(Grid.Row)" Value="1" />
+                            <Setter Target="SettingsPanel.(Grid.Row)" Value="2" />
                             <Setter Target="SettingsPanel.Margin" Value="0,24,0,0" />
                             <Setter Target="DropTargetCard.MinHeight" Value="300" />
                             <Setter Target="ActivePreviewBorder.MinHeight" Value="320" />
@@ -43,12 +55,13 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- =================================================================== -->
             <!-- LEFT COLUMN: DESKTOP PREVIEW STAGE, PLAYBACK TRAY & URL INPUT       -->
             <!-- =================================================================== -->
-            <StackPanel Grid.Column="0" Grid.Row="0" Spacing="18">
+            <StackPanel Grid.Column="0" Grid.Row="1" Spacing="18">
                 <!-- Development Status Tag -->
                 <InfoBar x:Name="WallpaperDevNotice"
                          IsOpen="True"
@@ -264,7 +277,7 @@
 
                             <Button x:Name="StartEngineButton"
                                     Content="Start"
-                                    Style="{StaticResource MaterialFilledButtonStyle}"
+                                    Style="{StaticResource MaterialTonalButtonStyle}"
                                     Command="{x:Bind ViewModel.StartCommand}"
                                     IsEnabled="{x:Bind ViewModel.CanStart, Mode=OneWay}"
                                     Visibility="{x:Bind ViewModel.StartButtonVisibility, Mode=OneWay}"
@@ -315,7 +328,7 @@
             <!-- =================================================================== -->
             <!-- RIGHT COLUMN: WORKING SETTINGS PANEL                                -->
             <!-- =================================================================== -->
-            <StackPanel x:Name="SettingsPanel" Grid.Column="1" Grid.Row="0" Spacing="22">
+            <StackPanel x:Name="SettingsPanel" Grid.Column="1" Grid.Row="1" Spacing="22">
                 <!-- 1. Heading & Subtitle (Figma 7:652) -->
                 <StackPanel Spacing="10">
                     <TextBlock Text="Live wallpaper"
@@ -528,6 +541,35 @@
                             </Grid>
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="When I'm away" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <ComboBox Grid.Column="1" Width="210"
+                                          SelectedIndex="{x:Bind ViewModel.AwayModeIndex, Mode=TwoWay}"
+                                          Style="{StaticResource GlassComboBoxStyle}"
+                                          AutomationProperties.Name="When I'm away">
+                                    <ComboBoxItem Content="Follow Windows power settings" />
+                                    <ComboBoxItem Content="After 1 minute" />
+                                    <ComboBoxItem Content="After 2 minutes" />
+                                    <ComboBoxItem Content="After 5 minutes" />
+                                    <ComboBoxItem Content="After 10 minutes" />
+                                    <ComboBoxItem Content="After 15 minutes" />
+                                    <ComboBoxItem Content="Never" />
+                                </ComboBox>
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="Free resources when the screen is off or locked" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.FreeResourcesWhenScreenOffOrLocked, Mode=TwoWay}" Style="{StaticResource GlassToggleSwitchStyle}" AutomationProperties.Name="Free resources when the screen is off or locked" />
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Keep the PC awake while the wallpaper plays" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="This stops your screen from turning off and your PC from sleeping." FontSize="11" Foreground="{ThemeResource GlassTextSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.KeepPcAwakeWhilePlaying, Mode=TwoWay}" Style="{StaticResource GlassToggleSwitchStyle}" AutomationProperties.Name="Keep the PC awake while the wallpaper plays" />
+                            </Grid>
+                            <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="Lower decode quality" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
                                 <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.LowerDecodeQuality, Mode=TwoWay}" Style="{StaticResource GlassToggleSwitchStyle}" AutomationProperties.Name="Lower decode quality" />
                             </Grid>
@@ -663,5 +705,5 @@
                 </Border>
             </StackPanel>
         </Grid>
-    </ScrollViewer>
+    </custom:PageContainer>
 </Page>

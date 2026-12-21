@@ -131,6 +131,12 @@ public sealed partial class MainPage
                 }
                 _lastAppliedResult = result;
                 _lastAppliedSourcePath = sourcePath;
+                _ = RecordSuccessfulApplyToLibraryAsync(
+                    sourcePath,
+                    Flow.Source == MainFlowSource.Video ? "Video" : "Gif",
+                    _sourceFile?.Name ?? Path.GetFileName(sourcePath)
+                );
+                HealthStatusInfoBar.IsOpen = false;
                 _notificationService.Show(string.Format("AppNotificationSuccess".GetLocalized(), AppContext.BaseDirectory));
             },
             MainFlowOperation.Applying,
@@ -138,10 +144,68 @@ public sealed partial class MainPage
         );
     }
 
+    private async Task RecordSuccessfulApplyToLibraryAsync(string preparedGifPath, string sourceType, string sourceName)
+    {
+        try
+        {
+            var store = App.GetService<LockscreenGif.Features.LockscreenReliability.LockscreenLibraryStore>();
+            int? ubr = null;
+            try
+            {
+                using var ntKey = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+                if (ntKey?.GetValue("UBR") is int u)
+                {
+                    ubr = u;
+                }
+            }
+            catch { }
+
+            var rawMode = LockscreenGif.Services.Lockscreen.LockscreenSettings.InferMode();
+            var mode = rawMode switch
+            {
+                LockscreenService.LockScreenMode.PictureOrOther => LockscreenGif
+                    .Features
+                    .LockscreenReliability
+                    .SetupCheckLockScreenMode
+                    .PictureOrOther,
+                LockscreenService.LockScreenMode.Spotlight => LockscreenGif
+                    .Features
+                    .LockscreenReliability
+                    .SetupCheckLockScreenMode
+                    .Spotlight,
+                LockscreenService.LockScreenMode.Slideshow => LockscreenGif
+                    .Features
+                    .LockscreenReliability
+                    .SetupCheckLockScreenMode
+                    .Slideshow,
+                _ => LockscreenGif.Features.LockscreenReliability.SetupCheckLockScreenMode.Unknown,
+            };
+
+            var settingsSummary =
+                sourceType == "Video"
+                    ? $"{_lastAppliedResult?.SourceWidth ?? 0}x{_lastAppliedResult?.SourceHeight ?? 0} · {_startFrame}-{_endFrame}"
+                    : "Original GIF";
+
+            var record = new LockscreenGif.Features.LockscreenReliability.LockscreenApplyRecord
+            {
+                AppliedAtUtc = DateTimeOffset.UtcNow,
+                OsBuild = Environment.OSVersion.Version.Build,
+                OsUbr = ubr,
+                LockScreenMode = mode,
+            };
+            await store.RecordAppliedAsync(preparedGifPath, sourceType, sourceName, settingsSummary, record);
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to save lockscreen library entry: {ex.Message}");
+        }
+    }
+
     private void ShowApplyOutcome()
     {
         if (Flow.LastApplyOutcome == MainFlowApplyOutcome.Succeeded)
         {
+            OperationStatus.ActionButton = null;
             OperationStatus.IsOpen = false;
             return;
         }
@@ -167,6 +231,33 @@ public sealed partial class MainPage
             Flow.LastApplyOutcome == MainFlowApplyOutcome.Cancelled
                 ? (Flow.LastApplyChangedFiles ? InfoBarSeverity.Warning : InfoBarSeverity.Informational)
                 : InfoBarSeverity.Error;
+
+        if (Flow.LastApplyOutcome != MainFlowApplyOutcome.Cancelled)
+        {
+            var friendlyMsg = OperationStatus.Message;
+            var outcomeKind = Flow.LastApplyOutcome.ToString();
+            var reportBtn = new Button { Content = "Report a problem" };
+            reportBtn.Click += async (_, _) =>
+            {
+                if (XamlRoot == null)
+                {
+                    return;
+                }
+                await LockscreenGif.Features.LockscreenReliability.ReportProblemLauncher.ShowAsync(
+                    XamlRoot,
+                    App.GetService<LockscreenGif.Features.LockscreenReliability.LockscreenSetupCheckService>(),
+                    App.GetService<LockscreenGif.Features.Reporting.ProblemReportService>(),
+                    friendlyMsg,
+                    outcomeKind
+                );
+            };
+            OperationStatus.ActionButton = reportBtn;
+        }
+        else
+        {
+            OperationStatus.ActionButton = null;
+        }
+
         OperationStatus.IsOpen = true;
     }
 

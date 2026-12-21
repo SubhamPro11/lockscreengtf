@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
-using Microsoft.UI;
+using LockscreenGif.Core.Features.Theme;
+using LockscreenGif.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
@@ -7,9 +8,6 @@ using Windows.UI.ViewManagement;
 
 namespace LockscreenGif.Helpers;
 
-// Helper class to workaround custom title bar bugs.
-// DISCLAIMER: The resource key names and color values used below are subject to change. Do not depend on them.
-// https://github.com/microsoft/TemplateStudio/issues/4516
 internal class TitleBarHelper
 {
     [DllImport("dwmapi.dll")]
@@ -37,115 +35,70 @@ internal class TitleBarHelper
         catch { }
     }
 
-    public static void UpdateTitleBar(ElementTheme theme)
+    public static void UpdateTitleBar(ElementTheme theme, ThemeTokens? tokens = null)
     {
-        if (App.MainWindow.ExtendsContentIntoTitleBar)
+        if (App.MainWindow is null || !App.MainWindow.ExtendsContentIntoTitleBar)
         {
-            if (theme == ElementTheme.Default)
-            {
-                var uiSettings = new UISettings();
-                var background = uiSettings.GetColorValue(UIColorType.Background);
-
-                theme = background == Colors.White ? ElementTheme.Light : ElementTheme.Dark;
-            }
-
-            if (theme == ElementTheme.Default)
-            {
-                theme = Application.Current.RequestedTheme == ApplicationTheme.Light ? ElementTheme.Light : ElementTheme.Dark;
-            }
-
-            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
-            ApplyImmersiveDarkMode(hwnd, theme == ElementTheme.Dark);
-
-            Application.Current.Resources["WindowCaptionForeground"] = theme switch
-            {
-                ElementTheme.Dark => new SolidColorBrush(Colors.White),
-                ElementTheme.Light => new SolidColorBrush(Colors.Black),
-                _ => new SolidColorBrush(Colors.Transparent),
-            };
-
-            Application.Current.Resources["WindowCaptionForegroundDisabled"] = theme switch
-            {
-                ElementTheme.Dark => new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)),
-                ElementTheme.Light => new SolidColorBrush(Color.FromArgb(0x66, 0x00, 0x00, 0x00)),
-                _ => new SolidColorBrush(Colors.Transparent),
-            };
-
-            Application.Current.Resources["WindowCaptionButtonBackgroundPointerOver"] = theme switch
-            {
-                ElementTheme.Dark => new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
-                ElementTheme.Light => new SolidColorBrush(Color.FromArgb(0x33, 0x00, 0x00, 0x00)),
-                _ => new SolidColorBrush(Colors.Transparent),
-            };
-
-            Application.Current.Resources["WindowCaptionButtonBackgroundPressed"] = theme switch
-            {
-                ElementTheme.Dark => new SolidColorBrush(Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)),
-                ElementTheme.Light => new SolidColorBrush(Color.FromArgb(0x66, 0x00, 0x00, 0x00)),
-                _ => new SolidColorBrush(Colors.Transparent),
-            };
-
-            Application.Current.Resources["WindowCaptionButtonStrokePointerOver"] = theme switch
-            {
-                ElementTheme.Dark => new SolidColorBrush(Colors.White),
-                ElementTheme.Light => new SolidColorBrush(Colors.Black),
-                _ => new SolidColorBrush(Colors.Transparent),
-            };
-
-            Application.Current.Resources["WindowCaptionButtonStrokePressed"] = theme switch
-            {
-                ElementTheme.Dark => new SolidColorBrush(Colors.White),
-                ElementTheme.Light => new SolidColorBrush(Colors.Black),
-                _ => new SolidColorBrush(Colors.Transparent),
-            };
-
-            Application.Current.Resources["WindowCaptionBackground"] = new SolidColorBrush(Colors.Transparent);
-            Application.Current.Resources["WindowCaptionBackgroundDisabled"] = new SolidColorBrush(Colors.Transparent);
+            return;
         }
+
+        var effectiveTheme = theme;
+        if (effectiveTheme == ElementTheme.Default)
+        {
+            try
+            {
+                var bg = new UISettings().GetColorValue(UIColorType.Background);
+                effectiveTheme = bg.R > 128 && bg.G > 128 && bg.B > 128 ? ElementTheme.Light : ElementTheme.Dark;
+            }
+            catch
+            {
+                effectiveTheme = Application.Current.RequestedTheme == ApplicationTheme.Light ? ElementTheme.Light : ElementTheme.Dark;
+            }
+        }
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.MainWindow);
+        ApplyImmersiveDarkMode(hwnd, effectiveTheme == ElementTheme.Dark);
+
+        var resolved = tokens ?? (effectiveTheme == ElementTheme.Light ? ThemePaletteCatalog.PaperBase : ThemePaletteCatalog.EmberBase);
+        var fg = ThemeSelectorService.ParseColor(resolved.TextPrimary);
+        var fgDisabled = ThemeSelectorService.ParseColor(resolved.TextDisabled);
+        var hoverBg = ThemeSelectorService.ParseColor(resolved.Surface2);
+        var pressedBg = ThemeSelectorService.ParseColor(resolved.Border);
+        var transparent = Color.FromArgb(0, 0, 0, 0);
+
+        if (Application.Current?.Resources is { } res)
+        {
+            res["WindowCaptionForeground"] = new SolidColorBrush(fg);
+            res["WindowCaptionForegroundDisabled"] = new SolidColorBrush(fgDisabled);
+            res["WindowCaptionButtonBackgroundPointerOver"] = new SolidColorBrush(hoverBg);
+            res["WindowCaptionButtonBackgroundPressed"] = new SolidColorBrush(pressedBg);
+            res["WindowCaptionButtonStrokePointerOver"] = new SolidColorBrush(fg);
+            res["WindowCaptionButtonStrokePressed"] = new SolidColorBrush(fg);
+        }
+
+        try
+        {
+            var titleBar = App.MainWindow.AppWindow?.TitleBar;
+            if (titleBar is not null)
+            {
+                titleBar.ButtonBackgroundColor = transparent;
+                titleBar.ButtonInactiveBackgroundColor = transparent;
+                titleBar.ButtonForegroundColor = fg;
+                titleBar.ButtonInactiveForegroundColor = fgDisabled;
+                titleBar.ButtonHoverBackgroundColor = hoverBg;
+                titleBar.ButtonHoverForegroundColor = fg;
+                titleBar.ButtonPressedBackgroundColor = pressedBg;
+                titleBar.ButtonPressedForegroundColor = fg;
+            }
+        }
+        catch { }
     }
 
     public static void ApplySystemThemeToCaptionButtons()
     {
-        var res = Application.Current.Resources;
-        var frame = App.AppTitlebar as FrameworkElement;
-        var theme = frame?.ActualTheme ?? ElementTheme.Default;
-        if (theme == ElementTheme.Default)
+        if (App.MainWindow?.Content is FrameworkElement rootElement)
         {
-            theme = Application.Current.RequestedTheme == ApplicationTheme.Light ? ElementTheme.Light : ElementTheme.Dark;
+            UpdateTitleBar(rootElement.RequestedTheme);
         }
-
-        if (theme == ElementTheme.Dark)
-        {
-            res["WindowCaptionForeground"] = Colors.White;
-        }
-        else
-        {
-            res["WindowCaptionForeground"] = Colors.Black;
-        }
-
-        UpdateTitleBar(theme);
-
-        try
-        {
-            if (App.MainWindow?.AppWindow?.TitleBar is { } titleBar)
-            {
-                var isDark = theme == ElementTheme.Dark;
-                titleBar.ButtonBackgroundColor = Colors.Transparent;
-                titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
-                titleBar.ButtonForegroundColor = isDark ? Colors.White : Colors.Black;
-                titleBar.ButtonInactiveForegroundColor = isDark
-                    ? Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)
-                    : Color.FromArgb(0x66, 0x00, 0x00, 0x00);
-                titleBar.ButtonHoverBackgroundColor = isDark
-                    ? Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)
-                    : Color.FromArgb(0x33, 0x00, 0x00, 0x00);
-                titleBar.ButtonHoverForegroundColor = isDark ? Colors.White : Colors.Black;
-                titleBar.ButtonPressedBackgroundColor = isDark
-                    ? Color.FromArgb(0x66, 0xFF, 0xFF, 0xFF)
-                    : Color.FromArgb(0x66, 0x00, 0x00, 0x00);
-                titleBar.ButtonPressedForegroundColor = isDark ? Colors.White : Colors.Black;
-            }
-        }
-        catch { }
     }
 }

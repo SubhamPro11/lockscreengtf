@@ -130,6 +130,9 @@ public partial class App : Application
                     services.AddTransient<LockscreenGif.Features.DesktopWallpaper.ViewModels.DesktopWallpaperViewModel>();
                     services.AddTransient<LockscreenGif.Features.DesktopWallpaper.Views.DesktopWallpaperPage>();
                     services.AddSingleton<LockscreenGif.Features.Reporting.ProblemReportService>();
+                    services.AddSingleton<LockscreenGif.Features.LockscreenReliability.LockscreenSetupCheckService>();
+                    services.AddSingleton<LockscreenGif.Features.LockscreenReliability.LockscreenLibraryStore>();
+                    services.AddSingleton<LockscreenGif.Features.LockscreenReliability.LockscreenHealthService>();
 
                     // Cloud Gallery Feature (no network calls at startup)
                     services.AddSingleton<LockscreenGif.Core.Features.CloudGallery.CloudSettingsStore>();
@@ -146,6 +149,8 @@ public partial class App : Application
                     services.AddTransient<LockscreenGif.Features.CloudGallery.Views.CloudGalleryPage>();
 
                     // Views and ViewModels
+                    services.AddTransient<HomeViewModel>();
+                    services.AddTransient<HomePage>();
                     services.AddTransient<MainViewModel>();
                     services.AddTransient<MainPage>();
                     services.AddTransient<SettingsViewModel>();
@@ -343,6 +348,22 @@ public partial class App : Application
                     item.IsMuted = savedSettings.SavedIsMuted;
                     item.PlaybackSpeed = savedSettings.SavedPlaybackSpeed > 0 ? savedSettings.SavedPlaybackSpeed : 1.0;
                     item.Loop = savedSettings.SavedLoop;
+
+                    // Wait for Windows shell (Progman / WorkerW) up to 30 s (Fast Startup / autostart readiness)
+                    var shellReady = false;
+                    for (var attempt = 0; attempt < 60; attempt++)
+                    {
+                        if (LockscreenGif.Features.DesktopWallpaper.Services.Native.DesktopAttachHelper.FindDesktopHost() != null)
+                        {
+                            shellReady = true;
+                            break;
+                        }
+                        await Task.Delay(500);
+                    }
+                    LockscreenGif.Features.DesktopWallpaper.Services.Performance.WallpaperPowerTimelineLog.Write(
+                        "SHELL",
+                        $"startup_shell_ready={shellReady}"
+                    );
 
                     if (!await engineService.ApplyWallpaperAsync(item))
                     {

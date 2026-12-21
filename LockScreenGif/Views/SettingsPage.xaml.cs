@@ -31,9 +31,8 @@ public sealed partial class SettingsPage : Page
         _analytics = App.GetService<AnalyticsService>();
         RefreshPreference();
         InitializeWindowsImageFeatureSettings();
-        UpdateThemeButtons(ViewModel.ElementTheme);
+        InitializeAppearanceSettings();
         Loaded += SettingsPage_Loaded;
-        InitializeReduceMotionToggle();
         InitializeCloudSettings();
     }
 
@@ -49,21 +48,300 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private void InitializeReduceMotionToggle()
+    private void InitializeAppearanceSettings()
     {
+        var themeService = App.GetService<Contracts.Services.IThemeSelectorService>();
+        var settings = themeService.Settings;
+
         _updatingToggle = true;
-        ReduceMotionToggle.IsOn = Helpers.MotionHelper.IsReduceMotionEnabled;
-        _updatingToggle = false;
+        try
+        {
+            BuildThemeCards(settings.Theme);
+            BuildAccentSwatches(settings.AccentId);
+
+            SelectComboByTag(DensityCombo, settings.Density.ToString());
+            SelectComboByTag(ReduceTransparencyCombo, settings.ReduceTransparency.ToString());
+            SelectComboByTag(ReduceMotionCombo, settings.ReduceMotion.ToString());
+            AccentFromMediaToggle.IsOn = settings.AccentFromMedia;
+            var appData = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "LockscreenGif"
+            );
+            NotifyUnfocusedToggle.IsOn = new Core.Features.Theme.WindowStateStore(appData).Load().NotifyWhenUnfocused;
+        }
+        finally
+        {
+            _updatingToggle = false;
+        }
     }
 
-    private void ReduceMotionToggle_Toggled(object sender, RoutedEventArgs e)
+    private void BuildThemeCards(Core.Features.Theme.AppThemeId activeTheme)
+    {
+        ThemeCardsPanel.Children.Clear();
+        var items = new (Core.Features.Theme.AppThemeId Id, string Label, Core.Features.Theme.ThemeTokens Preview)[]
+        {
+            (Core.Features.Theme.AppThemeId.System, "System", Core.Features.Theme.ThemePaletteCatalog.EmberBase),
+            (Core.Features.Theme.AppThemeId.Ember, "Ember", Core.Features.Theme.ThemePaletteCatalog.EmberBase),
+            (Core.Features.Theme.AppThemeId.Paper, "Paper", Core.Features.Theme.ThemePaletteCatalog.PaperBase),
+            (Core.Features.Theme.AppThemeId.Midnight, "Midnight", Core.Features.Theme.ThemePaletteCatalog.MidnightBase),
+            (Core.Features.Theme.AppThemeId.Forest, "Forest", Core.Features.Theme.ThemePaletteCatalog.ForestBase),
+            (Core.Features.Theme.AppThemeId.Mono, "Mono", Core.Features.Theme.ThemePaletteCatalog.MonoBase),
+        };
+
+        foreach (var (id, label, preview) in items)
+        {
+            var isSelected = id == activeTheme;
+            var swatchRow = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 4,
+                HorizontalAlignment = HorizontalAlignment.Center,
+            };
+            swatchRow.Children.Add(MakePreviewDot(preview.Surface0));
+            swatchRow.Children.Add(MakePreviewDot(preview.Surface1));
+            swatchRow.Children.Add(MakePreviewDot(preview.Accent));
+
+            var stack = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
+            stack.Children.Add(swatchRow);
+            stack.Children.Add(
+                new TextBlock
+                {
+                    Text = label,
+                    FontSize = 12,
+                    FontWeight = isSelected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                }
+            );
+
+            var btn = new Button
+            {
+                Tag = id,
+                Content = stack,
+                Padding = new Thickness(12, 8, 12, 8),
+                MinWidth = 88,
+                Style = (Style)Application.Current.Resources[isSelected ? "MaterialFilledButtonStyle" : "MaterialOutlinedButtonStyle"],
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, $"{label} theme");
+            btn.Click += ThemeCard_Click;
+            ThemeCardsPanel.Children.Add(btn);
+        }
+    }
+
+    private void BuildAccentSwatches(string activeAccentId)
+    {
+        AccentSwatchesPanel.Children.Clear();
+        foreach (var swatch in Core.Features.Theme.ThemePaletteCatalog.AccentSwatches)
+        {
+            var isSelected = string.Equals(swatch.Id, activeAccentId, StringComparison.OrdinalIgnoreCase);
+            var dot = new Border
+            {
+                Width = 24,
+                Height = 24,
+                CornerRadius = new CornerRadius(12),
+                Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Services.ThemeSelectorService.ParseColor(swatch.DarkAccent)),
+                BorderThickness = new Thickness(isSelected ? 2 : 1),
+                BorderBrush = (Microsoft.UI.Xaml.Media.Brush)
+                    Application.Current.Resources[isSelected ? "TextPrimaryBrush" : "BorderBrushToken"],
+            };
+
+            var btn = new Button
+            {
+                Tag = swatch.Id,
+                Content = dot,
+                Padding = new Thickness(6),
+                MinWidth = 44,
+                MinHeight = 44,
+                Style = (Style)Application.Current.Resources["MaterialTextButtonStyle"],
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(btn, $"{swatch.DisplayName} accent");
+            ToolTipService.SetToolTip(btn, swatch.DisplayName);
+            btn.Click += AccentSwatch_Click;
+            AccentSwatchesPanel.Children.Add(btn);
+        }
+    }
+
+    private static Border MakePreviewDot(string hex) =>
+        new()
+        {
+            Width = 12,
+            Height = 12,
+            CornerRadius = new CornerRadius(6),
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Services.ThemeSelectorService.ParseColor(hex)),
+        };
+
+    private static void SelectComboByTag(ComboBox combo, string tag)
+    {
+        foreach (var item in combo.Items.OfType<ComboBoxItem>())
+        {
+            if (string.Equals(item.Tag as string, tag, StringComparison.Ordinal))
+            {
+                combo.SelectedItem = item;
+                return;
+            }
+        }
+        if (combo.Items.Count > 0)
+        {
+            combo.SelectedIndex = 0;
+        }
+    }
+
+    private async void ThemeCard_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (sender is Button btn && btn.Tag is Core.Features.Theme.AppThemeId themeId)
+            {
+                var themeService = App.GetService<Contracts.Services.IThemeSelectorService>();
+                await themeService.ApplyAppearanceAsync(themeService.Settings with { Theme = themeId });
+                InitializeAppearanceSettings();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to switch theme: {ex.Message}");
+        }
+    }
+
+    private async void AccentSwatch_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (sender is Button btn && btn.Tag is string accentId)
+            {
+                var themeService = App.GetService<Contracts.Services.IThemeSelectorService>();
+                await themeService.ApplyAppearanceAsync(
+                    themeService.Settings with
+                    {
+                        AccentId = accentId,
+                        AccentFromMedia = false,
+                        CustomAccentHex = null,
+                    }
+                );
+                InitializeAppearanceSettings();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to switch accent: {ex.Message}");
+        }
+    }
+
+    private async void AppearanceCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_updatingToggle)
         {
             return;
         }
 
-        Helpers.MotionHelper.IsReduceMotionEnabled = ReduceMotionToggle.IsOn;
+        try
+        {
+            var themeService = App.GetService<Contracts.Services.IThemeSelectorService>();
+            var density = Enum.TryParse<Core.Features.Theme.AppDensity>(
+                (DensityCombo.SelectedItem as ComboBoxItem)?.Tag as string,
+                out var d
+            )
+                ? d
+                : themeService.Settings.Density;
+            var rt = Enum.TryParse<Core.Features.Theme.AppOverrideMode>(
+                (ReduceTransparencyCombo.SelectedItem as ComboBoxItem)?.Tag as string,
+                out var rtv
+            )
+                ? rtv
+                : themeService.Settings.ReduceTransparency;
+            var rm = Enum.TryParse<Core.Features.Theme.AppOverrideMode>(
+                (ReduceMotionCombo.SelectedItem as ComboBoxItem)?.Tag as string,
+                out var rmv
+            )
+                ? rmv
+                : themeService.Settings.ReduceMotion;
+
+            await themeService.ApplyAppearanceAsync(
+                themeService.Settings with
+                {
+                    Density = density,
+                    ReduceTransparency = rt,
+                    ReduceMotion = rm,
+                }
+            );
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to update appearance options: {ex.Message}");
+        }
+    }
+
+    private async void AccentFromMediaToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_updatingToggle)
+        {
+            return;
+        }
+
+        try
+        {
+            var themeService = App.GetService<Contracts.Services.IThemeSelectorService>();
+            string? extractedHex = null;
+            if (AccentFromMediaToggle.IsOn)
+            {
+                var lockService = App.GetService<Contracts.Services.ILockscreenService>();
+                var wpService = App.GetService<Features.DesktopWallpaper.Services.IWallpaperEngineService>();
+                var candidatePath =
+                    lockService.CurrentSource?.Path ?? wpService.CurrentWallpaper?.ThumbnailPath ?? wpService.OriginalWallpaperPath;
+                extractedHex = await Helpers.MediaAccentExtractor.TryExtractDominantHexAsync(candidatePath);
+            }
+
+            await themeService.ApplyAppearanceAsync(
+                themeService.Settings with
+                {
+                    AccentFromMedia = AccentFromMediaToggle.IsOn,
+                    CustomAccentHex = extractedHex,
+                }
+            );
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to toggle media accent: {ex.Message}");
+        }
+    }
+
+    private void NotifyUnfocusedToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_updatingToggle)
+        {
+            return;
+        }
+
+        var appData = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LockscreenGif");
+        new Core.Features.Theme.WindowStateStore(appData).SetNotifyWhenUnfocused(NotifyUnfocusedToggle.IsOn);
+    }
+
+    private async void ShowWelcome_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (XamlRoot is not null)
+            {
+                await Dialogs.WelcomeDialog.ShowAsync(XamlRoot);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to open welcome dialog: {ex.Message}");
+        }
+    }
+
+    private async void ResetAppearance_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var themeService = App.GetService<Contracts.Services.IThemeSelectorService>();
+            await themeService.ApplyAppearanceAsync(new Core.Features.Theme.ThemeSettings());
+            InitializeAppearanceSettings();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to reset appearance: {ex.Message}");
+        }
     }
 
     private void InitializeCloudSettings()
@@ -119,39 +397,6 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private async void ThemeOption_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (sender is Button button && button.Tag is string tag && Enum.TryParse<ElementTheme>(tag, out var theme))
-            {
-                await ViewModel.SetThemeAsync(theme);
-                UpdateThemeButtons(theme);
-            }
-        }
-        catch (Exception ex)
-        {
-            Logger.Warn($"Failed to switch theme: {ex.Message}");
-        }
-    }
-
-    private void UpdateThemeButtons(ElementTheme currentTheme)
-    {
-        ApplyThemeButtonState(ThemeLightButton, currentTheme == ElementTheme.Light);
-        ApplyThemeButtonState(ThemeDarkButton, currentTheme == ElementTheme.Dark);
-        ApplyThemeButtonState(ThemeDefaultButton, currentTheme == ElementTheme.Default);
-    }
-
-    private static void ApplyThemeButtonState(Button? button, bool isSelected)
-    {
-        if (button == null)
-        {
-            return;
-        }
-
-        button.Style = (Style)Application.Current.Resources[isSelected ? "MaterialFilledButtonStyle" : "MaterialTextButtonStyle"];
-    }
-
     private void RefreshPreference()
     {
         _updatingToggle = true;
@@ -205,6 +450,7 @@ public sealed partial class SettingsPage : Page
     private string? _latestDownloadUrl;
     private string? _latestAssetName;
     private string? _latestAssetDigest;
+    private string? _latestSha256SumsUrl;
     private CancellationTokenSource? _downloadCts;
 
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
@@ -218,6 +464,7 @@ public sealed partial class SettingsPage : Page
         _latestDownloadUrl = null;
         _latestAssetName = null;
         _latestAssetDigest = null;
+        _latestSha256SumsUrl = null;
         try
         {
             var isBeta = ReleaseChannelComboBox.SelectedIndex == 1;
@@ -227,7 +474,20 @@ public sealed partial class SettingsPage : Page
                 ? "https://api.github.com/repos/SubhamPro11/lockscreengtf/releases?per_page=1"
                 : "https://api.github.com/repos/SubhamPro11/lockscreengtf/releases/latest";
 
-            var json = await UpdateHttpClient.GetStringAsync(endpoint);
+            using var response = await UpdateHttpClient.GetAsync(endpoint);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                Logger.Info($"Update check ({channel}): endpoint returned 404 (no published release).");
+                UpdateStatusInfoBar.Title = "No releases found";
+                UpdateStatusInfoBar.Message = isBeta
+                    ? "No Beta releases are currently published."
+                    : "No Stable releases are currently published. Try switching to Beta.";
+                UpdateStatusInfoBar.Severity = InfoBarSeverity.Informational;
+                UpdateStatusInfoBar.IsOpen = true;
+                return;
+            }
+            response.EnsureSuccessStatusCode();
+            var json = await response.Content.ReadAsStringAsync();
             using var doc = System.Text.Json.JsonDocument.Parse(json);
             System.Text.Json.JsonElement release;
             if (doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Array)
@@ -254,7 +514,8 @@ public sealed partial class SettingsPage : Page
 
             var tagName = release.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() : null;
             _latestReleaseUrl = release.TryGetProperty("html_url", out var htmlProp) ? htmlProp.GetString() : null;
-            (_latestDownloadUrl, _latestAssetName, _latestAssetDigest, var hasZipOnly) = ExtractPreferredDownloadAsset(release);
+            (_latestDownloadUrl, _latestAssetName, _latestAssetDigest, _latestSha256SumsUrl, var hasZipOnly) =
+                ExtractPreferredDownloadAsset(release);
             var releaseVersion = ExtractReleaseVersion(release, tagName);
             var currentRaw = LockscreenGif.Helpers.BuildInfo.ShortVersion.Split('-')[0];
 
@@ -319,7 +580,7 @@ public sealed partial class SettingsPage : Page
         {
             Logger.Error("Update check failed", ex);
             UpdateStatusInfoBar.Title = "Update check failed";
-            UpdateStatusInfoBar.Message = ex.Message;
+            UpdateStatusInfoBar.Message = "Could not check for updates right now. Please try again later.";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Error;
             UpdateStatusInfoBar.IsOpen = true;
         }
@@ -448,27 +709,31 @@ public sealed partial class SettingsPage : Page
                 );
             }
 
-            // Verify SHA-256 digest if GitHub release provided one ("sha256:<hex>")
+            // Verify SHA-256 digest (prefer GitHub asset digest, fall back to SHA256SUMS asset)
+            string? expectedHex = null;
             if (
                 !string.IsNullOrWhiteSpace(_latestAssetDigest)
                 && _latestAssetDigest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
             )
             {
-                var expectedHex = _latestAssetDigest["sha256:".Length..].Trim();
-                await using var verifyStream = new FileStream(
-                    partPath,
-                    FileMode.Open,
-                    FileAccess.Read,
-                    FileShare.Read,
-                    81920,
-                    useAsync: true
-                );
+                expectedHex = _latestAssetDigest["sha256:".Length..].Trim();
+            }
+            else if (!string.IsNullOrWhiteSpace(_latestSha256SumsUrl))
+            {
+                var sumsText = await UpdateHttpClient.GetStringAsync(_latestSha256SumsUrl, userCts.Token);
+                expectedHex = LockscreenGif.Core.Features.Updates.UpdateHandoffService.ParseSha256Sums(sumsText, baseName);
+            }
+
+            string actualHex;
+            await using (var verifyStream = new FileStream(partPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true))
+            {
                 var hashBytes = await System.Security.Cryptography.SHA256.HashDataAsync(verifyStream, userCts.Token);
-                var actualHex = Convert.ToHexString(hashBytes);
-                if (!string.Equals(actualHex, expectedHex, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidDataException($"Downloaded installer failed SHA-256 verification.");
-                }
+                actualHex = Convert.ToHexString(hashBytes).ToLowerInvariant();
+            }
+
+            if (!string.IsNullOrWhiteSpace(expectedHex) && !string.Equals(actualHex, expectedHex, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException("Downloaded installer failed SHA-256 verification.");
             }
 
             File.Move(partPath, finalPath, overwrite: true);
@@ -480,7 +745,7 @@ public sealed partial class SettingsPage : Page
             UpdateStatusInfoBar.Message = "Stopping LockscreenGif and launching the installer…";
             UpdateStatusInfoBar.Severity = InfoBarSeverity.Success;
 
-            LaunchInstallerAfterExit(finalPath);
+            LaunchInstallerAfterExit(finalPath, actualHex);
             Logger.Info("Update handoff scheduled; requesting full app shutdown.");
             if (Application.Current is App app)
             {
@@ -590,10 +855,36 @@ public sealed partial class SettingsPage : Page
         catch { }
     }
 
-    private static void LaunchInstallerAfterExit(string msiPath)
+    private static void LaunchInstallerAfterExit(string msiPath, string sha256Hex)
     {
         var pid = Environment.ProcessId;
         var currentExe = Environment.ProcessPath ?? string.Empty;
+
+        var updateSettings = LockscreenGif.Core.Features.Updates.UpdateHandoffService.LoadSettings();
+        var rustUpdaterPath = updateSettings.UseRustUpdater
+            ? LockscreenGif.Core.Features.Updates.UpdateHandoffService.ResolveRustUpdaterPath(AppContext.BaseDirectory)
+            : null;
+        if (!string.IsNullOrWhiteSpace(rustUpdaterPath))
+        {
+            var args = LockscreenGif.Core.Features.Updates.UpdateHandoffService.BuildRustUpdaterArguments(
+                msiPath,
+                sha256Hex,
+                pid,
+                currentExe
+            );
+            System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = rustUpdaterPath,
+                    Arguments = args,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                }
+            );
+            Logger.Info($"Rust updater helper launched: {rustUpdaterPath}");
+            return;
+        }
+
         var escapedMsi = msiPath.Replace("'", "''");
         var escapedExe = currentExe.Replace("'", "''");
 
@@ -633,11 +924,16 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private static (string? Url, string? Name, string? Digest, bool HasZipOnly) ExtractPreferredDownloadAsset(
+    private static (string? Url, string? Name, string? Digest, string? Sha256SumsUrl, bool HasZipOnly) ExtractPreferredDownloadAsset(
         System.Text.Json.JsonElement release
     )
     {
         bool hasZip = false;
+        string? msiUrl = null;
+        string? msiName = null;
+        string? msiDigest = null;
+        string? sha256SumsUrl = null;
+
         if (release.TryGetProperty("assets", out var assets) && assets.ValueKind == System.Text.Json.JsonValueKind.Array)
         {
             foreach (var asset in assets.EnumerateArray())
@@ -649,17 +945,29 @@ public sealed partial class SettingsPage : Page
                 {
                     continue;
                 }
-                if (name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
+                if (msiUrl is null && name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase))
                 {
-                    return (url, name, digest, false);
+                    msiUrl = url;
+                    msiName = name;
+                    msiDigest = digest;
                 }
-                if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                else if (
+                    sha256SumsUrl is null
+                    && (
+                        string.Equals(name, "SHA256SUMS", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(name, "SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase)
+                    )
+                )
+                {
+                    sha256SumsUrl = url;
+                }
+                else if (name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 {
                     hasZip = true;
                 }
             }
         }
-        return (null, null, null, hasZip);
+        return (msiUrl, msiName, msiDigest, sha256SumsUrl, hasZip);
     }
 
     private static string? ExtractReleaseVersion(System.Text.Json.JsonElement release, string? tagName)

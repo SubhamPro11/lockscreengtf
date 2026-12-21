@@ -41,7 +41,30 @@ public sealed partial class MainWindow : WindowEx
             GlassFallbackManager.Shutdown();
         };
         GlassFallbackManager.Initialize(this);
+        GlassFallbackManager.FallbackStateChanged += (_, _) => dispatcherQueue.TryEnqueue(RefreshBackdrop);
+        RefreshBackdrop();
         ClampWindowToWorkArea();
+    }
+
+    internal void RefreshBackdrop()
+    {
+        try
+        {
+            var shouldUseMica =
+                !GlassFallbackManager.IsFallbackActive && Microsoft.UI.Composition.SystemBackdrops.MicaController.IsSupported();
+            if (shouldUseMica)
+            {
+                if (SystemBackdrop is not MicaBackdrop)
+                {
+                    SystemBackdrop = new MicaBackdrop();
+                }
+            }
+            else if (SystemBackdrop is not null)
+            {
+                SystemBackdrop = null;
+            }
+        }
+        catch { }
     }
 
     internal void ClampWindowToWorkArea()
@@ -97,9 +120,17 @@ public sealed partial class MainWindow : WindowEx
     private void Settings_ColorValuesChanged(UISettings sender, object args)
     {
         // This calls comes off-thread, hence we will need to dispatch it to current app's thread
-        dispatcherQueue.TryEnqueue(() =>
+        dispatcherQueue.TryEnqueue(async () =>
         {
-            TitleBarHelper.ApplySystemThemeToCaptionButtons();
+            try
+            {
+                var themeService = App.GetService<Contracts.Services.IThemeSelectorService>();
+                await themeService.RefreshSystemThemeAsync();
+            }
+            catch
+            {
+                TitleBarHelper.ApplySystemThemeToCaptionButtons();
+            }
         });
     }
 

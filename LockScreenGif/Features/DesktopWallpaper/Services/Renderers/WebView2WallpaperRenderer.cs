@@ -42,6 +42,7 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
     private CoreWebView2Controller? _controller;
     private nint _hostHwnd;
     private bool _isPlaying;
+    private bool _isSuspended;
     private WallpaperItem? _currentItem;
     private bool _isDisposed;
 
@@ -387,9 +388,16 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
                 // Best effort
             }
 
-            // Keep controller visible so the paused frame stays on screen instead of exposing the blank host fill.
-            _controller.IsVisible = true;
-            DesktopAttachHelper.LogAttach("Pause: media paused, controller stays visible");
+            try
+            {
+                _controller.IsVisible = false;
+                _isSuspended = await _controller.CoreWebView2.TrySuspendAsync();
+                DesktopAttachHelper.LogAttach($"Pause: media paused, webview suspended={_isSuspended}");
+            }
+            catch
+            {
+                _isSuspended = false;
+            }
         }
     }
 
@@ -400,6 +408,11 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
             _isPlaying = true;
             try
             {
+                if (_isSuspended)
+                {
+                    _controller.CoreWebView2.Resume();
+                    _isSuspended = false;
+                }
                 _controller.IsVisible = true;
                 await _controller.CoreWebView2.ExecuteScriptAsync("if (window.playMedia) { window.playMedia(); }");
             }

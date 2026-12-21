@@ -3,141 +3,168 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:helpers="using:LockscreenGif.Helpers"
+    xmlns:custom="using:LockscreenGif.CustomControls"
     UseLayoutRounding="True">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <StackPanel MaxWidth="1040"
-                    Margin="28,20,28,80"
-                    Spacing="24"
-                    HorizontalAlignment="Stretch">
-
-            <!-- 1. Page Header -->
-            <StackPanel Spacing="6">
-                <TextBlock Text="Settings"
-                           FontFamily="{StaticResource GlassFontDisplay}"
-                           FontSize="28"
-                           FontWeight="SemiBold"
-                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                <TextBlock Text="Preferences, diagnostics, and system integration options."
-                           FontFamily="{StaticResource GlassFontUi}"
-                           FontSize="14"
-                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-            </StackPanel>
+    <custom:PageContainer
+        Title="Settings"
+        Subtitle="Preferences, diagnostics, and system integration options.">
+        <StackPanel Spacing="24">
 
             <!-- 2. Appearance & Theme Switcher -->
             <StackPanel Spacing="8">
                 <TextBlock Text="APPEARANCE"
-                           FontFamily="{StaticResource GlassFontMonospace}"
-                           FontSize="11"
-                           FontWeight="SemiBold"
-                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                           Style="{StaticResource MonoTextStyle}" />
 
-                <Border Background="{ThemeResource GlassRaisedBrush}"
-                        BorderBrush="{ThemeResource GlassHairlineBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource GlassRadiusControl}"
-                        Padding="20,12">
-                    <Grid ColumnSpacing="16" MinHeight="48">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="App theme"
-                                       FontFamily="{StaticResource GlassFontUi}"
-                                       FontSize="14"
-                                       FontWeight="Medium"
-                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                            <TextBlock Text="Select light, dark, or follow Windows system appearance."
-                                       FontFamily="{StaticResource GlassFontUi}"
-                                       FontSize="12"
-                                       Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-                        </StackPanel>
-
-                        <!-- Rounded Pill Segmented Switcher -->
-                        <Border Grid.Column="1"
-                                Background="{ThemeResource GlassSubtleBrush}"
-                                BorderBrush="{ThemeResource GlassHairlineBrush}"
-                                BorderThickness="1"
-                                CornerRadius="23"
-                                Padding="4"
-                                VerticalAlignment="Center">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <Button x:Name="ThemeLightButton"
-                                        Click="ThemeOption_Click"
-                                        Tag="Light"
-                                        CornerRadius="18"
-                                        Height="36"
-                                        Padding="14,0"
-                                        Style="{StaticResource MaterialTextButtonStyle}"
-                                        AutomationProperties.Name="Switch to Light theme">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xE706;" FontSize="13" />
-                                        <TextBlock Text="Light" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="ThemeDarkButton"
-                                        Click="ThemeOption_Click"
-                                        Tag="Dark"
-                                        CornerRadius="18"
-                                        Height="36"
-                                        Padding="14,0"
-                                        Style="{StaticResource MaterialTextButtonStyle}"
-                                        AutomationProperties.Name="Switch to Dark theme">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xE708;" FontSize="13" />
-                                        <TextBlock Text="Dark" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
-                                <Button x:Name="ThemeDefaultButton"
-                                        Click="ThemeOption_Click"
-                                        Tag="Default"
-                                        CornerRadius="18"
-                                        Height="36"
-                                        Padding="14,0"
-                                        Style="{StaticResource MaterialTextButtonStyle}"
-                                        AutomationProperties.Name="Use Windows system theme">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xE7F4;" FontSize="13" />
-                                        <TextBlock Text="System" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Button>
+                <Border Style="{StaticResource FlatRaisedCardStyle}">
+                    <StackPanel Spacing="16">
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Theme" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Pick a palette or follow your Windows light/dark setting." Style="{StaticResource SettingDescriptionStyle}" />
                             </StackPanel>
-                        </Border>
-                    </Grid>
-                </Border>
+                            <Button x:Name="ResetAppearanceButton"
+                                    Grid.Column="1"
+                                    Content="Reset appearance"
+                                    Click="ResetAppearance_Click"
+                                    Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                    AutomationProperties.Name="Reset appearance to defaults" />
+                        </Grid>
 
-                <!-- Reduce Motion Toggle -->
-                <Border Background="{ThemeResource GlassRaisedBrush}"
-                        BorderBrush="{ThemeResource GlassHairlineBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource GlassRadiusControl}"
-                        Padding="20,12">
-                    <Grid ColumnSpacing="16" MinHeight="48">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                            <TextBlock Text="Reduce motion"
-                                       FontFamily="{StaticResource GlassFontUi}"
-                                       FontSize="14"
-                                       FontWeight="Medium"
-                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                            <TextBlock Text="Minimize page transitions and slide animations. Follows Windows Animation effects by default."
-                                       FontFamily="{StaticResource GlassFontUi}"
-                                       FontSize="12"
-                                       TextWrapping="Wrap"
-                                       Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                        <!-- Theme Preview Cards (static swatches, populated in code-behind) -->
+                        <StackPanel x:Name="ThemeCardsPanel" Orientation="Horizontal" Spacing="10" />
+
+                        <!-- Accent Swatches -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Accent color" Style="{StaticResource SettingTitleStyle}" />
+                            <StackPanel x:Name="AccentSwatchesPanel" Orientation="Horizontal" Spacing="10" />
                         </StackPanel>
-                        <ToggleSwitch x:Name="ReduceMotionToggle"
+
+                        <!-- Density -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="220" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Layout density" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Adjust card padding and row spacing." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ComboBox x:Name="DensityCombo"
                                       Grid.Column="1"
+                                      HorizontalAlignment="Stretch"
                                       VerticalAlignment="Center"
-                                      OnContent="On"
-                                      OffContent="Off"
-                                      Toggled="ReduceMotionToggle_Toggled"
-                                      AutomationProperties.Name="Reduce motion" />
-                    </Grid>
+                                      SelectionChanged="AppearanceCombo_SelectionChanged"
+                                      AutomationProperties.Name="Layout density">
+                                <ComboBoxItem Content="Comfortable" Tag="Comfortable" />
+                                <ComboBoxItem Content="Compact" Tag="Compact" />
+                            </ComboBox>
+                        </Grid>
+
+                        <!-- Reduce Transparency -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="220" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Reduce transparency" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Use solid surfaces instead of Mica backdrop." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ComboBox x:Name="ReduceTransparencyCombo"
+                                      Grid.Column="1"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Center"
+                                      SelectionChanged="AppearanceCombo_SelectionChanged"
+                                      AutomationProperties.Name="Reduce transparency">
+                                <ComboBoxItem Content="Follow Windows" Tag="System" />
+                                <ComboBoxItem Content="On" Tag="Enabled" />
+                                <ComboBoxItem Content="Off" Tag="Disabled" />
+                            </ComboBox>
+                        </Grid>
+
+                        <!-- Reduce Motion -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="220" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Reduce motion" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Minimize page transitions and slide animations." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ComboBox x:Name="ReduceMotionCombo"
+                                      Grid.Column="1"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Center"
+                                      SelectionChanged="AppearanceCombo_SelectionChanged"
+                                      AutomationProperties.Name="Reduce motion">
+                                <ComboBoxItem Content="Follow Windows" Tag="System" />
+                                <ComboBoxItem Content="On" Tag="Enabled" />
+                                <ComboBoxItem Content="Off" Tag="Disabled" />
+                            </ComboBox>
+                        </Grid>
+
+                        <!-- Optional Accent from Active Media (OFF by default) -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Accent from active wallpaper or lockscreen" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Derives an accessible accent from your current media thumbnail. Surfaces stay unchanged." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="AccentFromMediaToggle"
+                                          Grid.Column="1"
+                                          VerticalAlignment="Center"
+                                          OnContent="On"
+                                          OffContent="Off"
+                                          Toggled="AccentFromMediaToggle_Toggled"
+                                          AutomationProperties.Name="Accent from active wallpaper or lockscreen" />
+                        </Grid>
+
+                        <!-- Unfocused Toast Notifications -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Background notifications" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Notify when lockscreen apply or update check completes while minimized or unfocused." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="NotifyUnfocusedToggle"
+                                          Grid.Column="1"
+                                          VerticalAlignment="Center"
+                                          OnContent="On"
+                                          OffContent="Off"
+                                          Toggled="NotifyUnfocusedToggle_Toggled"
+                                          AutomationProperties.Name="Background notifications when unfocused" />
+                        </Grid>
+
+                        <!-- Show Welcome Again -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="First-run welcome" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Re-open the 3-step introduction and quick theme setup." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <Button x:Name="ShowWelcomeButton"
+                                    Grid.Column="1"
+                                    Content="Show welcome again"
+                                    Click="ShowWelcome_Click"
+                                    Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                    AutomationProperties.Name="Show welcome guide again" />
+                        </Grid>
+                    </StackPanel>
                 </Border>
             </StackPanel>
 
@@ -455,6 +482,11 @@
                                         Click="SaveLogs_Click"
                                         Style="{StaticResource MaterialOutlinedButtonStyle}"
                                         AutomationProperties.Name="Save application logs as ZIP file" />
+                                <Button x:Name="CheckSetupSettingsButton"
+                                        Content="Check setup"
+                                        Click="CheckSetup_Click"
+                                        Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                        AutomationProperties.Name="Run lockscreen setup and compatibility check" />
                                 <Button x:Name="ReportProblemButton"
                                         Content="Report a problem"
                                         Click="ReportProblem_Click"
@@ -541,121 +573,141 @@
 
             <!-- 5. About Section -->
             <StackPanel Spacing="8">
-                <TextBlock Text="ABOUT"
-                           FontFamily="{StaticResource GlassFontMonospace}"
-                           FontSize="11"
-                           FontWeight="SemiBold"
-                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                <TextBlock Text="ABOUT" Style="{StaticResource MonoTextStyle}" />
 
-                <Border Background="{ThemeResource GlassRaisedBrush}"
-                        BorderBrush="{ThemeResource GlassHairlineBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource GlassRadiusControl}"
-                        Padding="24,20">
-                    <StackPanel Spacing="16">
-                        <!-- Identity Row -->
-                        <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                            <Image Source="ms-appx:///Assets/WindowIcon.png" Width="42" Height="42" VerticalAlignment="Center" />
-                            <StackPanel Spacing="4" VerticalAlignment="Center">
+                <Border Style="{StaticResource FlatRaisedCardStyle}" Padding="24">
+                    <StackPanel Spacing="18">
+                        <!-- Hero Identity Header -->
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0"
+                                    Width="56"
+                                    Height="56"
+                                    CornerRadius="{StaticResource RadiusCard}"
+                                    Background="{ThemeResource Surface2Brush}"
+                                    BorderBrush="{ThemeResource BorderBrushToken}"
+                                    BorderThickness="1"
+                                    VerticalAlignment="Top">
+                                <Image Source="ms-appx:///Assets/WindowIcon.png"
+                                       Width="36"
+                                       Height="36"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <TextBlock Text="LockscreenGif"
-                                               FontFamily="{StaticResource GlassFontUi}"
-                                               FontWeight="SemiBold"
-                                               FontSize="18"
-                                               Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                    <!-- Clean display version without build suffix -->
-                                    <Border Background="{ThemeResource GlassSubtleBrush}"
-                                            BorderBrush="{ThemeResource GlassHairlineBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="{StaticResource GlassRadiusSmall}"
-                                            Padding="8,2"
-                                            VerticalAlignment="Center">
-                                        <TextBlock Text="{x:Bind AppVersion, Mode=OneWay}"
-                                                   ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}"
-                                                   FontFamily="{StaticResource GlassFontMonospace}"
-                                                   FontSize="11"
+                                               Style="{StaticResource SubtitleTextStyle}"
+                                               FontFamily="{StaticResource FontDisplay}"
+                                               FontSize="22" />
+                                    <Border Style="{StaticResource StatusChipStyle}"
+                                            ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}">
+                                        <TextBlock Text="{x:Bind AppVersion, Mode=OneTime}"
+                                                   Style="{StaticResource MonoTextStyle}"
                                                    FontWeight="SemiBold"
-                                                   Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                                   Foreground="{ThemeResource OnSecondaryContainerBrush}" />
                                     </Border>
-                                    <Border Background="{ThemeResource GlassSubtleBrush}"
-                                            BorderBrush="{ThemeResource GlassHairlineBrush}"
+                                    <Border Background="{ThemeResource Surface2Brush}"
+                                            BorderBrush="{ThemeResource BorderBrushToken}"
                                             BorderThickness="1"
-                                            CornerRadius="{StaticResource GlassRadiusSmall}"
-                                            Padding="8,2"
+                                            CornerRadius="{StaticResource RadiusSmall}"
+                                            Padding="8,3"
                                             VerticalAlignment="Center">
                                         <TextBlock Text="Windows 11"
-                                                   FontFamily="{StaticResource GlassFontUi}"
-                                                   FontSize="11"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                                   Style="{StaticResource CaptionTextStyle}"
+                                                   FontWeight="SemiBold" />
                                     </Border>
                                 </StackPanel>
-                                <TextBlock Text="Developed and maintained by Subham Kumar (SubhamPro11)"
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-                                <Border Background="{ThemeResource GlassSubtleBrush}"
-                                        BorderBrush="{ThemeResource GlassHairlineBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="{StaticResource GlassRadiusSmall}"
-                                        Padding="10,6"
-                                        Margin="0,4,0,0">
-                                    <StackPanel Spacing="3">
-                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                            <TextBlock Text="BUILD"
-                                                       FontFamily="{StaticResource GlassFontMonospace}"
-                                                       FontSize="10"
-                                                       FontWeight="Bold"
-                                                       Foreground="{ThemeResource GlassTextTertiaryBrush}" />
-                                            <TextBlock Text="{x:Bind helpers:BuildInfo.ShortCommit, Mode=OneTime}"
-                                                       FontFamily="{StaticResource GlassFontMonospace}"
-                                                       FontSize="11"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                            <TextBlock Text="·" Foreground="{ThemeResource GlassTextTertiaryBrush}" />
-                                            <TextBlock Text="{x:Bind helpers:BuildInfo.GitBranch, Mode=OneTime}"
-                                                       FontFamily="{StaticResource GlassFontMonospace}"
-                                                       FontSize="11"
-                                                       Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-                                            <TextBlock Text="·" Foreground="{ThemeResource GlassTextTertiaryBrush}" />
-                                            <TextBlock Text="{x:Bind helpers:BuildInfo.BuildConfiguration, Mode=OneTime}"
-                                                       FontFamily="{StaticResource GlassFontMonospace}"
-                                                       FontSize="11"
-                                                       Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-                                        </StackPanel>
-                                        <TextBlock Text="{x:Bind helpers:BuildInfo.ExecutablePath, Mode=OneTime}"
-                                                   ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}"
-                                                   FontFamily="{StaticResource GlassFontMonospace}"
-                                                   FontSize="10"
-                                                   Foreground="{ThemeResource GlassTextTertiaryBrush}"
-                                                   TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                        </StackPanel>
 
-                        <TextBlock Text="A modern Windows 11 utility for setting animated GIFs and video loops as your lock screen."
-                                   FontFamily="{StaticResource GlassFontUi}"
-                                   Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                   FontSize="13"
-                                   TextWrapping="Wrap" />
+                                <TextBlock Text="Developed and maintained by Subham Kumar (SubhamPro11)"
+                                           Style="{StaticResource CaptionTextStyle}" />
+                                <TextBlock Text="A modern Windows 11 utility for setting animated GIFs and video loops as your lock screen."
+                                           Style="{StaticResource BodyTextStyle}"
+                                           Foreground="{ThemeResource TextSecondaryBrush}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Build Metadata Card -->
+                        <Border Background="{ThemeResource Surface2Brush}"
+                                BorderBrush="{ThemeResource BorderBrushToken}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource RadiusSmall}"
+                                Padding="14,10">
+                            <Grid RowSpacing="4" ColumnSpacing="16">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="BUILD" Style="{StaticResource MonoTextStyle}" />
+                                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind helpers:BuildInfo.ShortCommit, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                                    <TextBlock Text="·" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="{x:Bind helpers:BuildInfo.GitBranch, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="·" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="{x:Bind helpers:BuildInfo.BuildConfiguration, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="PATH" Style="{StaticResource MonoTextStyle}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1"
+                                           Text="{x:Bind helpers:BuildInfo.ExecutablePath, Mode=OneTime}"
+                                           ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}"
+                                           Style="{StaticResource MonoTextStyle}"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
+                        </Border>
 
                         <!-- Community & Project Links -->
-                        <StackPanel Orientation="Horizontal" Spacing="12">
-                            <HyperlinkButton Content="Website"
-                                             Style="{StaticResource GlassHyperlinkButtonStyle}"
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <HyperlinkButton Style="{StaticResource GlassHyperlinkButtonStyle}"
                                              NavigateUri="https://lockscreen-gtf-web.morbius.workers.dev"
-                                             AutomationProperties.Name="Visit LockscreenGif website" />
-                            <TextBlock Text="·" Foreground="{ThemeResource GlassTextTertiaryBrush}" VerticalAlignment="Center" />
-                            <HyperlinkButton Content="GitHub Repository"
-                                             Style="{StaticResource GlassHyperlinkButtonStyle}"
+                                             AutomationProperties.Name="Visit LockscreenGif website">
+                                <Border Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="12,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE774;" FontSize="13" Foreground="{ThemeResource AccentBrush}" />
+                                        <TextBlock Text="Website" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+                            </HyperlinkButton>
+                            <HyperlinkButton Style="{StaticResource GlassHyperlinkButtonStyle}"
                                              NavigateUri="https://github.com/SubhamPro11/lockscreengtf"
-                                             AutomationProperties.Name="View source code on GitHub" />
-                            <TextBlock Text="·" Foreground="{ThemeResource GlassTextTertiaryBrush}" VerticalAlignment="Center" />
-                            <HyperlinkButton Content="Report an Issue"
-                                             Style="{StaticResource GlassHyperlinkButtonStyle}"
+                                             AutomationProperties.Name="View source code on GitHub">
+                                <Border Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="12,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE943;" FontSize="13" Foreground="{ThemeResource AccentBrush}" />
+                                        <TextBlock Text="GitHub Repository" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+                            </HyperlinkButton>
+                            <HyperlinkButton Style="{StaticResource GlassHyperlinkButtonStyle}"
                                              NavigateUri="https://github.com/SubhamPro11/lockscreengtf/issues"
-                                             AutomationProperties.Name="Report an issue on GitHub" />
+                                             AutomationProperties.Name="Report an issue on GitHub">
+                                <Border Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="12,6">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE7BA;" FontSize="13" Foreground="{ThemeResource AccentBrush}" />
+                                        <TextBlock Text="Report an Issue" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Border>
+                            </HyperlinkButton>
                         </StackPanel>
 
                         <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" Margin="0,2,0,2" />
@@ -689,7 +741,7 @@
                                 <Button x:Name="CheckUpdatesButton"
                                         Content="Check for updates"
                                         Click="CheckUpdates_Click"
-                                        Style="{StaticResource MaterialFilledButtonStyle}"
+                                        Style="{StaticResource MaterialTonalButtonStyle}"
                                         AutomationProperties.Name="Check for application updates" />
                             </StackPanel>
                         </Grid>
@@ -723,5 +775,5 @@
             </StackPanel>
 
         </StackPanel>
-    </ScrollViewer>
+    </custom:PageContainer>
 </Page>

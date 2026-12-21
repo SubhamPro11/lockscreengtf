@@ -13,6 +13,15 @@ public static class WallpaperPolicyEvaluator
         CoverageSnapshot coverage,
         uint idleTimeMs,
         string? foregroundProcessName
+    ) => Evaluate(rules, power, coverage, idleTimeMs, foregroundProcessName, awayThreshold: null);
+
+    public static WallpaperPolicyDecision Evaluate(
+        WallpaperPerformanceRules rules,
+        PowerAndSessionSnapshot power,
+        CoverageSnapshot coverage,
+        uint idleTimeMs,
+        string? foregroundProcessName,
+        TimeSpan? awayThreshold
     )
     {
         string? triggerReason = null;
@@ -20,6 +29,11 @@ public static class WallpaperPolicyEvaluator
         if (power.IsRemoteSession)
         {
             triggerReason = "Remote desktop session active";
+        }
+
+        if (triggerReason == null && awayThreshold.HasValue && idleTimeMs >= awayThreshold.Value.TotalMilliseconds)
+        {
+            triggerReason = "Paused: you're away";
         }
 
         if (triggerReason == null && rules.PauseWhenIdle && rules.IdleMinutes > 0)

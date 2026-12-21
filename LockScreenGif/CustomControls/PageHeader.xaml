@@ -1,0 +1,33 @@
+<UserControl
+    x:Class="LockscreenGif.CustomControls.PageHeader"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    UseLayoutRounding="True">
+
+    <Grid ColumnSpacing="16" Margin="{StaticResource PageHeaderBottomMargin}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <StackPanel Grid.Column="0" Spacing="8" VerticalAlignment="Center">
+            <TextBlock
+                x:Name="TitleTextBlock"
+                Text="{x:Bind Title, Mode=OneWay}"
+                Style="{StaticResource TitleTextStyle}" />
+            <TextBlock
+                x:Name="SubtitleTextBlock"
+                Text="{x:Bind Subtitle, Mode=OneWay}"
+                Style="{StaticResource BodyTextStyle}"
+                TextWrapping="Wrap"
+                TextTrimming="None"
+                Foreground="{ThemeResource TextSecondaryBrush}"
+                Visibility="{x:Bind SubtitleVisibility, Mode=OneWay}" />
+        </StackPanel>
+
+        <ContentPresenter
+            Grid.Column="1"
+            Content="{x:Bind RightContent, Mode=OneWay}"
+            VerticalAlignment="Center" />
+    </Grid>
+</UserControl>

@@ -46,9 +46,12 @@
     </Page.Resources>
 
     <Grid Background="Transparent">
-        <ScrollViewer x:Name="StageScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,8,0,48">
+        <local:PageContainer
+            x:Name="StagePageContainer"
+            Title="Lockscreen"
+            Subtitle="Trim and apply animated GIFs or videos to your Windows lock screen.">
             <ContentControl x:Name="PageContent" HorizontalContentAlignment="Stretch">
-                <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Center" MaxWidth="1280" Padding="36,20,36,32" ColumnSpacing="36">
+                <Grid x:Name="LayoutRootGrid" HorizontalAlignment="Stretch" ColumnSpacing="32">
                     <VisualStateManager.VisualStateGroups>
                         <VisualStateGroup>
                             <VisualState x:Name="WideLayoutState">
@@ -61,12 +64,11 @@
                                     <AdaptiveTrigger MinWindowWidth="0" />
                                 </VisualState.StateTriggers>
                                 <VisualState.Setters>
-                                    <Setter Target="LayoutRootGrid.Padding" Value="20,16,20,32" />
                                     <Setter Target="LayoutRootGrid.ColumnSpacing" Value="0" />
                                     <Setter Target="LeftColumnDef.Width" Value="*" />
                                     <Setter Target="RightColumnDef.Width" Value="0" />
                                     <Setter Target="WorkingPanel.(Grid.Column)" Value="0" />
-                                    <Setter Target="WorkingPanel.(Grid.Row)" Value="1" />
+                                    <Setter Target="WorkingPanel.(Grid.Row)" Value="2" />
                                     <Setter Target="WorkingPanel.Margin" Value="0,24,0,0" />
                                     <Setter Target="DropTargetCard.MinHeight" Value="300" />
                                 </VisualState.Setters>
@@ -80,12 +82,13 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!-- =================================================================== -->
                     <!-- LEFT COLUMN: MAIN MEDIA STAGE                                       -->
                     <!-- =================================================================== -->
-                    <StackPanel x:Name="StageColumn" Grid.Column="0" Grid.Row="0" Spacing="16">
+                    <StackPanel x:Name="StageColumn" Grid.Column="0" Grid.Row="1" Spacing="16">
                         <StackPanel.ChildrenTransitions>
                             <TransitionCollection>
                                 <EntranceThemeTransition IsStaggeringEnabled="False" />
@@ -95,6 +98,9 @@
 
                         <!-- Global In-Flow Feedback Status (Errors, Warnings, Success) -->
                         <InfoBar x:Name="OperationStatus" Severity="Informational" IsOpen="False"
+                                 AutomationProperties.LiveSetting="Polite" />
+
+                        <InfoBar x:Name="HealthStatusInfoBar" Severity="Warning" IsOpen="False" IsClosable="False"
                                  AutomationProperties.LiveSetting="Polite" />
 
                         <InfoBar x:Name="EnvironmentStatusInfoBar" IsOpen="False" IsClosable="True" Severity="Warning"
@@ -120,7 +126,7 @@
                                                    Foreground="{ThemeResource GlassTextPrimaryBrush}" TextAlignment="Center" />
                                         <TextBlock Text="MP4 · WebM · MOV · MKV · AVI · GIF — up to 4K"
                                                    FontFamily="{StaticResource GlassFontMonospace}"
-                                                   Foreground="{ThemeResource GlassTextSecondaryBrush}" TextAlignment="Center" FontSize="12" />
+                                                   Foreground="{ThemeResource GlassTextSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" FontSize="12" />
                                         <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" Margin="0,12,0,0">
                                             <Button x:Name="BrowseVideoButton" Click="OpenVideoButton_click" Style="{StaticResource MaterialFilledButtonLargeStyle}"
                                                     AutomationProperties.Name="Choose video file to animate"
@@ -141,7 +147,8 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <Rectangle RadiusX="28" RadiusY="28"
+                                <Rectangle Margin="0.75"
+                                           RadiusX="27.25" RadiusY="27.25"
                                            Stroke="{ThemeResource ControlBorderBrush}"
                                            StrokeThickness="1.5"
                                            StrokeDashArray="6,4"
@@ -166,11 +173,39 @@
                                     <MediaPlayerElement x:Name="VideoPreview" AreTransportControlsEnabled="False" MaxHeight="430" />
                                     <Image x:Name="PreviewStill" Stretch="Uniform" Visibility="Collapsed" IsHitTestVisible="False" MaxHeight="430" />
 
-                                    <!-- Editorial Serif Lock Screen Clock Overlay (Figma 7:496) -->
-                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,42,0,0" Spacing="4" IsHitTestVisible="False">
-                                        <TextBlock Text="10:24" Style="{StaticResource HeroClockTextStyle}" FontSize="96" Foreground="#F5EDE5" HorizontalAlignment="Center" />
-                                        <TextBlock Text="Wednesday, November 18" FontSize="17" Foreground="#F5EDE5" HorizontalAlignment="Center" />
-                                    </StackPanel>
+                                    <!-- Editorial Serif Lock Screen Clock, Notification & Safe-Area Overlay -->
+                                    <Grid x:Name="LockScreenOverlayLayer" IsHitTestVisible="False">
+                                        <Border x:Name="SafeAreaGuideBorder"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Top"
+                                                Margin="0,30,0,0"
+                                                Padding="28,10,28,14"
+                                                CornerRadius="16"
+                                                BorderBrush="#80F5EDE5"
+                                                BorderThickness="1.5">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Text="SAFE AREA (CLOCK &amp; DATE)"
+                                                           FontFamily="{StaticResource GlassFontMonospace}"
+                                                           FontSize="9"
+                                                           Foreground="#B3F5EDE5"
+                                                           HorizontalAlignment="Center" />
+                                                <TextBlock Text="10:24" Style="{StaticResource HeroClockTextStyle}" FontSize="96" Foreground="#F5EDE5" HorizontalAlignment="Center" />
+                                                <TextBlock Text="Wednesday, November 18" FontSize="17" Foreground="#F5EDE5" HorizontalAlignment="Center" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border HorizontalAlignment="Center"
+                                                VerticalAlignment="Top"
+                                                Margin="0,218,0,0"
+                                                Background="#4D120D12"
+                                                BorderBrush="#40F5EDE5"
+                                                BorderThickness="1"
+                                                CornerRadius="14"
+                                                Padding="14,6">
+                                            <TextBlock Text="Notifications · Lock screen preview"
+                                                       FontSize="11"
+                                                       Foreground="#E6F5EDE5" />
+                                        </Border>
+                                    </Grid>
 
                                     <!-- Floating Glass Playback Tray at Bottom of Preview (Figma 7:498) -->
                                     <Border VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,22"
@@ -215,6 +250,24 @@
                                     </Border>
                                 </Grid>
                             </Border>
+
+                            <!-- Preview Overlay & Safe-Area Controls -->
+                            <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Left">
+                                <ToggleSwitch x:Name="ShowLockOverlayToggle"
+                                              OnContent="Show lock screen overlay"
+                                              OffContent="Show lock screen overlay"
+                                              IsOn="True"
+                                              Style="{StaticResource GlassToggleSwitchStyle}"
+                                              Toggled="ShowLockOverlayToggle_Toggled"
+                                              AutomationProperties.Name="Show lock screen overlay" />
+                                <CheckBox x:Name="ShowSafeAreaCheck"
+                                          Content="Safe area guide"
+                                          IsChecked="True"
+                                          Checked="ShowSafeAreaCheck_Changed"
+                                          Unchecked="ShowSafeAreaCheck_Changed"
+                                          VerticalAlignment="Center"
+                                          AutomationProperties.Name="Show lock screen safe area guide" />
+                            </StackPanel>
 
                             <!-- Trim Controls & Boundary Cards -->
                             <ContentControl x:Name="TrimEditorHost" HorizontalContentAlignment="Stretch">
@@ -361,6 +414,20 @@
 
                                             <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
 
+                                            <!-- Quality Presets -->
+                                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                <TextBlock Text="Preset" Style="{StaticResource SettingTitleStyle}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <Button x:Name="PresetSmallButton" Content="Small" Tag="Small" Click="QualityPreset_Click"
+                                                        Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                                        AutomationProperties.Name="Small quality preset" />
+                                                <Button x:Name="PresetBalancedButton" Content="Balanced" Tag="Balanced" Click="QualityPreset_Click"
+                                                        Style="{StaticResource MaterialTonalButtonStyle}"
+                                                        AutomationProperties.Name="Balanced quality preset (default)" />
+                                                <Button x:Name="PresetBestButton" Content="Best" Tag="Best" Click="QualityPreset_Click"
+                                                        Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                                        AutomationProperties.Name="Best quality preset" />
+                                            </StackPanel>
+
                                             <!-- Controls -->
                                             <Grid ColumnSpacing="16" x:Name="ComboSettingsStack" Visibility="Visible">
                                                 <Grid.ColumnDefinitions>
@@ -406,7 +473,7 @@
                             <!-- Hero Prepared Animation Preview Surface (Radius 28) -->
                             <Border MinHeight="380" MaxHeight="437" HorizontalAlignment="Stretch" Padding="4"
                                     BorderBrush="{ThemeResource GlassOutlineVariantBrush}" BorderThickness="1"
-                                    CornerRadius="28" Background="#0A0908">
+                                    CornerRadius="28" Background="{ThemeResource Surface0Brush}">
                                 <Image x:Name="currentImage" Stretch="Uniform" MaxHeight="420"
                                        AutomationProperties.Name="Prepared lock-screen animation" />
                             </Border>
@@ -456,7 +523,7 @@
 
                                         <Border Grid.Column="1" Style="{StaticResource FlatRaisedCardStyle}" Padding="16,14">
                                             <StackPanel Spacing="8">
-                                                <Button Click="RunLiveTest_Click" Style="{StaticResource MaterialFilledButtonStyle}"
+                                                <Button Click="RunLiveTest_Click" Style="{StaticResource MaterialTonalButtonStyle}"
                                                         AutomationProperties.Name="Start 5-second countdown lock test">
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                                         <FontIcon Glyph="&#xE768;" FontSize="13" />
@@ -509,7 +576,7 @@
                     <!-- =================================================================== -->
                     <!-- RIGHT COLUMN: WORKING PANEL (Heading, Progress, Actions, Recent)    -->
                     <!-- =================================================================== -->
-                    <StackPanel x:Name="WorkingPanel" Grid.Column="1" Grid.Row="0" Spacing="24">
+                    <StackPanel x:Name="WorkingPanel" Grid.Column="1" Grid.Row="1" Spacing="24">
 
                         <!-- 1. Fraunces Heading & Subtitle -->
                         <StackPanel Spacing="10">
@@ -692,9 +759,10 @@
                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
                                                 <TextBlock Text="{Binding DisplayName}"
-                                                           FontFamily="{StaticResource GlassFontMonospace}"
-                                                           FontSize="10" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                                           ToolTipService.ToolTip="{Binding FileName}"
+                                                           Style="{StaticResource CaptionTextStyle}"
+                                                           MaxLines="1"
+                                                           TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </Button>
                                     </DataTemplate>
@@ -763,6 +831,16 @@
                                                 AutomationProperties.Name="Disable Windows lock-screen image feature"
                                                 Click="DisableWindowsImageFeature_Click" VerticalAlignment="Center" IsEnabled="False" />
                                     </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button x:Name="CheckSetupButton" Content="Check setup"
+                                                Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                                AutomationProperties.Name="Run setup and compatibility check"
+                                                Click="OpenSetupCheck_Click" />
+                                        <Button x:Name="MyLockscreensButton" Content="My Lockscreens"
+                                                Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                                AutomationProperties.Name="Open My Lockscreens library"
+                                                Click="MyLockscreens_Click" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Expander>
                         </Border>
@@ -780,7 +858,7 @@
                     </StackPanel>
                 </Grid>
             </ContentControl>
-        </ScrollViewer>
+        </local:PageContainer>
 
         <!-- Outside ScrollView: Dimmed Modal Material 3 Card Overlay for Video Loading (Screen 6) -->
         <Grid x:Name="VideoLoadPanel" Visibility="Collapsed" Background="#B3000000"
