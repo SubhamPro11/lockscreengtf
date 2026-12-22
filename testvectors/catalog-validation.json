@@ -1,0 +1,36 @@
+{
+  "itemIds": [
+    { "id": "ocean-waves-4k", "expected": true },
+    { "id": "a", "expected": true },
+    { "id": "OceanWaves", "expected": false },
+    { "id": "bad_id", "expected": false },
+    { "id": "", "expected": false }
+  ],
+  "sha256": [
+    { "value": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "expected": true },
+    { "value": "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF", "expected": true },
+    { "value": "012345", "expected": false },
+    { "value": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", "expected": false }
+  ],
+  "formats": [
+    { "format": ".MP4", "expectedAllowed": true, "expectedNormalized": "mp4" },
+    { "format": "gif", "expectedAllowed": true, "expectedNormalized": "gif" },
+    { "format": "webm", "expectedAllowed": true, "expectedNormalized": "webm" },
+    { "format": "mkv", "expectedAllowed": true, "expectedNormalized": "mkv" },
+    { "format": "exe", "expectedAllowed": false, "expectedNormalized": "exe" }
+  ],
+  "urls": [
+    { "url": "https://cdn.example.com/videos/ocean.mp4", "allowedHost": "cdn.example.com", "expected": true },
+    { "url": "http://cdn.example.com/videos/ocean.mp4", "allowedHost": "cdn.example.com", "expected": false },
+    { "url": "https://evil.example.com/videos/ocean.mp4", "allowedHost": "cdn.example.com", "expected": false },
+    { "url": "not a url", "allowedHost": "cdn.example.com", "expected": false }
+  ],
+  "sanitizedFileNames": [
+    {
+      "itemId": "ocean-waves",
+      "sha256": "ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+      "extension": ".MP4",
+      "expected": "ocean-waves-abcdef01.mp4"
+    }
+  ]
+}

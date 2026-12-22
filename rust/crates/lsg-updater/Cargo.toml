@@ -8,3 +8,6 @@ description = "Unelevated MSI update handoff helper for LockscreenGif"
 [[bin]]
 name = "lsg-updater"
 path = "src/main.rs"
+
+[lints]
+workspace = true

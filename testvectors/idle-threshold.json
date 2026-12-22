@@ -1,0 +1,53 @@
+{
+  "cases": [
+    {
+      "mode": "Never",
+      "customMinutes": 5,
+      "displayTimeoutSeconds": 300,
+      "sleepTimeoutSeconds": 600,
+      "expectedSeconds": null
+    },
+    {
+      "mode": "AfterMinutes",
+      "customMinutes": 0,
+      "displayTimeoutSeconds": 300,
+      "sleepTimeoutSeconds": 600,
+      "expectedSeconds": 60
+    },
+    {
+      "mode": "AfterMinutes",
+      "customMinutes": 25,
+      "displayTimeoutSeconds": 300,
+      "sleepTimeoutSeconds": 600,
+      "expectedSeconds": 900
+    },
+    {
+      "mode": "FollowWindowsPowerSettings",
+      "customMinutes": 5,
+      "displayTimeoutSeconds": 0,
+      "sleepTimeoutSeconds": 0,
+      "expectedSeconds": 600
+    },
+    {
+      "mode": "FollowWindowsPowerSettings",
+      "customMinutes": 5,
+      "displayTimeoutSeconds": 300,
+      "sleepTimeoutSeconds": 120,
+      "expectedSeconds": 100
+    },
+    {
+      "mode": "FollowWindowsPowerSettings",
+      "customMinutes": 5,
+      "displayTimeoutSeconds": 20,
+      "sleepTimeoutSeconds": 0,
+      "expectedSeconds": 30
+    },
+    {
+      "mode": "FollowWindowsPowerSettings",
+      "customMinutes": 5,
+      "displayTimeoutSeconds": 1200,
+      "sleepTimeoutSeconds": 900,
+      "expectedSeconds": 600
+    }
+  ]
+}
