@@ -49,6 +49,11 @@ jobs:
       - name: Check formatting
         run: cargo fmt --check
 
+      - name: Check shared test vector parity
+        working-directory: .
+        shell: pwsh
+        run: ./scripts/check-vector-parity.ps1
+
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
