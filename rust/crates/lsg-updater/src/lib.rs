@@ -406,8 +406,20 @@ mod tests {
         fs::write(&msi, OLE2_MAGIC).unwrap();
         let hex = file_sha256_hex(&msi).unwrap();
 
-        let fake_msiexec = root.join("fake-msiexec.cmd");
-        fs::write(&fake_msiexec, "@echo off\r\nexit /b 0\r\n").unwrap();
+        #[cfg(windows)]
+        let fake_msiexec = {
+            let p = root.join("fake-msiexec.cmd");
+            fs::write(&p, "@echo off\r\nexit /b 0\r\n").unwrap();
+            p
+        };
+        #[cfg(not(windows))]
+        let fake_msiexec = {
+            use std::os::unix::fs::PermissionsExt;
+            let p = root.join("fake-msiexec.sh");
+            fs::write(&p, "#!/bin/sh\nexit 0\n").unwrap();
+            fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
+            p
+        };
 
         let args = UpdaterArgs {
             msi_path: msi.clone(),
