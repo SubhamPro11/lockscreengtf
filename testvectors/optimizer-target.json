@@ -1,0 +1,58 @@
+{
+  "cases": [
+    {
+      "name": "4k-to-1080p-fill-balanced",
+      "sourceWidth": 3840,
+      "sourceHeight": 2160,
+      "fpsNumerator": 60,
+      "fpsDenominator": 1,
+      "sourceBitrateBps": 20000000,
+      "monitorWidth": 1920,
+      "monitorHeight": 1080,
+      "monitorRefreshHz": 60.0,
+      "preset": "balanced",
+      "fitMode": "Fill",
+      "expectedWidth": 1920,
+      "expectedHeight": 1080,
+      "expectedFpsNum": 60,
+      "expectedFpsDen": 1,
+      "expectedBitrateBps": 12441600
+    },
+    {
+      "name": "4k-120fps-to-1080p-efficient",
+      "sourceWidth": 3840,
+      "sourceHeight": 2160,
+      "fpsNumerator": 120,
+      "fpsDenominator": 1,
+      "sourceBitrateBps": 30000000,
+      "monitorWidth": 1920,
+      "monitorHeight": 1080,
+      "monitorRefreshHz": 60.0,
+      "preset": "efficient",
+      "fitMode": "Fit",
+      "expectedWidth": 1920,
+      "expectedHeight": 1080,
+      "expectedFpsNum": 120,
+      "expectedFpsDen": 4,
+      "expectedBitrateBps": 4354560
+    },
+    {
+      "name": "1080p-quality-no-downscale",
+      "sourceWidth": 1920,
+      "sourceHeight": 1080,
+      "fpsNumerator": 30,
+      "fpsDenominator": 1,
+      "sourceBitrateBps": 5000000,
+      "monitorWidth": 1280,
+      "monitorHeight": 720,
+      "monitorRefreshHz": 60.0,
+      "preset": "quality",
+      "fitMode": "Fill",
+      "expectedWidth": 1920,
+      "expectedHeight": 1080,
+      "expectedFpsNum": 30,
+      "expectedFpsDen": 1,
+      "expectedBitrateBps": 5000000
+    }
+  ]
+}

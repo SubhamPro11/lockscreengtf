@@ -1,0 +1,16 @@
+[package]
+name = "lsg-cli"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "CLI tool for LockscreenGif catalog, hashing, and release packaging checks"
+
+[[bin]]
+name = "lsg"
+path = "src/main.rs"
+
+[dependencies]
+lsg-core = { path = "../lsg-core", version = "0.1.0" }
+
+[lints]
+workspace = true

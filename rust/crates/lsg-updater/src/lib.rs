@@ -1,4 +1,3 @@
-pub mod sha256;
 pub mod win32;
 
 use std::fs::{self, File};
@@ -6,6 +5,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
+
+use lsg_core::sha256::Sha256;
 
 const OLE2_MAGIC: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 
@@ -136,9 +137,27 @@ pub fn verify_msi_header(path: &Path) -> Result<(), String> {
     Ok(())
 }
 
+fn file_sha256_hex(path: &Path) -> std::io::Result<String> {
+    let mut file = File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 65536];
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(64);
+    for byte in digest {
+        hex.push_str(&format!("{byte:02x}"));
+    }
+    Ok(hex)
+}
+
 pub fn verify_sha256(path: &Path, expected_hex: &str) -> Result<(), String> {
-    let actual =
-        sha256::file_sha256_hex(path).map_err(|e| format!("Failed to compute SHA-256: {e}"))?;
+    let actual = file_sha256_hex(path).map_err(|e| format!("Failed to compute SHA-256: {e}"))?;
     if !actual.eq_ignore_ascii_case(expected_hex) {
         return Err("Installer SHA-256 checksum mismatch.".to_string());
     }
@@ -361,7 +380,7 @@ mod tests {
         fs::write(&msi, &content).unwrap();
 
         verify_msi_header(&msi).unwrap();
-        let hex = sha256::file_sha256_hex(&msi).unwrap();
+        let hex = file_sha256_hex(&msi).unwrap();
         verify_sha256(&msi, &hex).unwrap();
         assert!(verify_sha256(&msi, &"0".repeat(64)).is_err());
         let _ = fs::remove_dir_all(&root);
@@ -385,10 +404,22 @@ mod tests {
 
         let msi = updates.join("LockscreenGif-1.0.0-x64.msi");
         fs::write(&msi, OLE2_MAGIC).unwrap();
-        let hex = sha256::file_sha256_hex(&msi).unwrap();
+        let hex = file_sha256_hex(&msi).unwrap();
 
-        let fake_msiexec = root.join("fake-msiexec.cmd");
-        fs::write(&fake_msiexec, "@echo off\r\nexit /b 0\r\n").unwrap();
+        #[cfg(windows)]
+        let fake_msiexec = {
+            let p = root.join("fake-msiexec.cmd");
+            fs::write(&p, "@echo off\r\nexit /b 0\r\n").unwrap();
+            p
+        };
+        #[cfg(not(windows))]
+        let fake_msiexec = {
+            use std::os::unix::fs::PermissionsExt;
+            let p = root.join("fake-msiexec.sh");
+            fs::write(&p, "#!/bin/sh\nexit 0\n").unwrap();
+            fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
+            p
+        };
 
         let args = UpdaterArgs {
             msi_path: msi.clone(),

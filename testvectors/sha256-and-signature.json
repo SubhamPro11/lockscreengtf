@@ -1,0 +1,30 @@
+{
+  "sha256": [
+    {
+      "name": "empty",
+      "dataHex": "",
+      "expectedSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "abc",
+      "dataHex": "616263",
+      "expectedSha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    }
+  ],
+  "mediaSignatures": [
+    { "format": "gif", "headerHex": "474946383961000000000000", "expected": true },
+    { "format": "gif", "headerHex": "474946383761000000000000", "expected": true },
+    { "format": "mp4", "headerHex": "00000018667479706d703432", "expected": true },
+    { "format": "webm", "headerHex": "1a45dfa39f4286810142f781", "expected": true },
+    { "format": "mkv", "headerHex": "1a45dfa39f4286810142f781", "expected": true },
+    { "format": "mp4", "headerHex": "474946383961000000000000", "expected": false },
+    { "format": "gif", "headerHex": "000102", "expected": false }
+  ],
+  "thumbnailSignatures": [
+    { "name": "jpeg", "headerHex": "ffd8ffe000104a4649460001", "expected": true },
+    { "name": "png", "headerHex": "89504e470d0a1a0a0000000d", "expected": true },
+    { "name": "webp", "headerHex": "524946462400000057454250", "expected": true },
+    { "name": "gif", "headerHex": "474946383961010001000000", "expected": true },
+    { "name": "text", "headerHex": "7b2268656c6c6f223a317d0a", "expected": false }
+  ]
+}

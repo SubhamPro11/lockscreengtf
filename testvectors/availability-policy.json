@@ -1,0 +1,84 @@
+{
+  "cases": [
+    {
+      "name": "available-with-variants",
+      "status": "available",
+      "availableFrom": null,
+      "hasVariants": true,
+      "isNotFoundOnServer": false,
+      "nowUtc": "2026-12-20T12:00:00Z",
+      "expectedState": "Available",
+      "expectedReason": "None"
+    },
+    {
+      "name": "hidden-always-hidden",
+      "status": "hidden",
+      "availableFrom": null,
+      "hasVariants": true,
+      "isNotFoundOnServer": false,
+      "nowUtc": "2026-12-20T12:00:00Z",
+      "expectedState": "Hidden",
+      "expectedReason": "None"
+    },
+    {
+      "name": "flagged-coming-soon",
+      "status": "coming_soon",
+      "availableFrom": null,
+      "hasVariants": false,
+      "isNotFoundOnServer": false,
+      "nowUtc": "2026-12-20T12:00:00Z",
+      "expectedState": "ComingSoon",
+      "expectedReason": "Flagged"
+    },
+    {
+      "name": "future-date",
+      "status": "available",
+      "availableFrom": "2027-01-01T00:00:00Z",
+      "hasVariants": true,
+      "isNotFoundOnServer": false,
+      "nowUtc": "2026-12-20T12:00:00Z",
+      "expectedState": "ComingSoon",
+      "expectedReason": "DateNotReached"
+    },
+    {
+      "name": "past-date-with-variants",
+      "status": "available",
+      "availableFrom": "2026-12-01T00:00:00Z",
+      "hasVariants": true,
+      "isNotFoundOnServer": false,
+      "nowUtc": "2026-12-20T12:00:00Z",
+      "expectedState": "Available",
+      "expectedReason": "None"
+    },
+    {
+      "name": "invalid-date-ignored",
+      "status": "available",
+      "availableFrom": "not-a-date",
+      "hasVariants": true,
+      "isNotFoundOnServer": false,
+      "nowUtc": "2026-12-20T12:00:00Z",
+      "expectedState": "Available",
+      "expectedReason": "None"
+    },
+    {
+      "name": "available-no-variants",
+      "status": "available",
+      "availableFrom": null,
+      "hasVariants": false,
+      "isNotFoundOnServer": false,
+      "nowUtc": "2026-12-20T12:00:00Z",
+      "expectedState": "ComingSoon",
+      "expectedReason": "NoFiles"
+    },
+    {
+      "name": "not-found-on-server",
+      "status": "available",
+      "availableFrom": null,
+      "hasVariants": true,
+      "isNotFoundOnServer": true,
+      "nowUtc": "2026-12-20T12:00:00Z",
+      "expectedState": "ComingSoon",
+      "expectedReason": "NotFoundOnServer"
+    }
+  ]
+}

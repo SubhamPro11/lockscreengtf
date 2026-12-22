@@ -1,6 +1,11 @@
 #requires -Version 7.0
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
+$lsgExe = Join-Path $repo 'rust\target\release\lsg.exe'
+if (Test-Path -LiteralPath $lsgExe) {
+    & $lsgExe release-check --repo $repo
+    if ($LASTEXITCODE -ne 0) { throw "lsg release-check failed with exit code $LASTEXITCODE" }
+}
 $appRoot = Join-Path $repo 'artifacts/app'
 [xml]$installer = Get-Content -LiteralPath "$repo/Installer/LockscreenGif.aip" -Raw
 $files = $installer.SelectNodes("//COMPONENT[@cid='caphyon.advinst.msicomp.MsiFilesComponent']/ROW")

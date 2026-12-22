@@ -2,20 +2,26 @@ name: Rust Components
 
 on:
   push:
-    branches: [master, main, update-and-rust]
+    branches: [master, main, update-and-rust, rust-migration]
     paths:
       - 'rust/**'
+      - 'testvectors/**'
       - '.github/workflows/rust.yml'
   pull_request:
-    branches: [master, main, update-and-rust]
+    branches: [master, main, update-and-rust, rust-migration]
     paths:
       - 'rust/**'
+      - 'testvectors/**'
       - '.github/workflows/rust.yml'
   workflow_dispatch:
 
 jobs:
   rust-check:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
       run:
@@ -27,7 +33,6 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.100.0
-          targets: x86_64-pc-windows-msvc
           components: rustfmt, clippy
 
       - name: Cache Cargo artifacts
@@ -44,14 +49,19 @@ jobs:
       - name: Check formatting
         run: cargo fmt --check
 
+      - name: Check shared test vector parity
+        working-directory: .
+        shell: pwsh
+        run: ./scripts/check-vector-parity.ps1
+
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: Run unit tests
-        run: cargo test
+      - name: Run unit and vector tests
+        run: cargo test --workspace
 
-      - name: Build release binary
-        run: cargo build --release
+      - name: Build release binaries
+        run: cargo build --workspace --release
 
       - name: Install cargo-deny and cargo-audit
         run: |
