@@ -32,6 +32,34 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
+Write-Warning "Deprecated: 'tools/build-catalog.ps1' will be replaced by 'lsg catalog build' after one full release."
+
+$repoRoot = Split-Path -Parent $PSScriptRoot
+$lsgExe = $null
+$candidateBin = Join-Path $repoRoot 'rust\target\release\lsg.exe'
+if (Test-Path -LiteralPath $candidateBin) {
+    $lsgExe = $candidateBin
+} else {
+    $cmd = Get-Command lsg -ErrorAction SilentlyContinue
+    if ($cmd) { $lsgExe = $cmd.Source }
+}
+
+if ($lsgExe) {
+    $cliArgs = @(
+        'catalog', 'build',
+        '--source', $SourceDir,
+        '--base-url', $BaseUrl,
+        '--output', $OutputPath,
+        '--min-app-version', $MinAppVersion,
+        '--feature-enabled', ($FeatureEnabled.ToString().ToLowerInvariant()),
+        '--report-url', $ReportUrl
+    )
+    if ($Verify) { $cliArgs += '--verify' }
+    & $lsgExe @cliArgs
+    if ($LASTEXITCODE -ne 0) { throw "lsg catalog build failed with exit code $LASTEXITCODE" }
+    return
+}
+
 $cleanBase = $BaseUrl.Trim().TrimEnd('/')
 if (-not $cleanBase.StartsWith("https://", [System.StringComparison]::OrdinalIgnoreCase)) {
     throw "BaseUrl must start with https:// (got '$BaseUrl')."
