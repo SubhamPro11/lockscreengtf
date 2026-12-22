@@ -10,7 +10,7 @@ name = "lsg"
 path = "src/main.rs"
 
 [dependencies]
-lsg-core = { path = "../lsg-core" }
+lsg-core = { path = "../lsg-core", version = "0.1.0" }
 
 [lints]
 workspace = true
