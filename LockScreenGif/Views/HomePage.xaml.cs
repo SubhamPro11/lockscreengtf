@@ -174,4 +174,13 @@ public sealed partial class HomePage : Page
         };
         await dialog.ShowAsync();
     }
+
+    private async void RestoreSafetyButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is not null)
+        {
+            await Dialogs.RestoreLockscreenDialog.ShowAsync(XamlRoot);
+            await ViewModel.OnLoadedAsync(DispatcherQueue);
+        }
+    }
 }

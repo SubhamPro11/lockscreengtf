@@ -399,6 +399,36 @@
                     </Border>
                 </StackPanel>
             </StackPanel>
+
+            <!-- Safety / Restore -->
+            <StackPanel Spacing="12">
+                <TextBlock Text="SAFETY" Style="{StaticResource CaptionTextStyle}" FontWeight="SemiBold" />
+                <Border Style="{StaticResource FlatRaisedCardStyle}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock
+                                Text="Restore Windows lock screen"
+                                Style="{StaticResource BodyTextStyle}"
+                                FontWeight="SemiBold" />
+                            <TextBlock
+                                Text="Stop the live wallpaper or revert to the standard Windows lock screen without deleting your files."
+                                Style="{StaticResource CaptionTextStyle}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button
+                            Grid.Column="1"
+                            Content="Restore Windows lock screen"
+                            Click="RestoreSafetyButton_Click"
+                            Style="{StaticResource MaterialOutlinedButtonStyle}"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Restore Windows lock screen" />
+                    </Grid>
+                </Border>
+            </StackPanel>
         </StackPanel>
     </custom:PageContainer>
 </Page>

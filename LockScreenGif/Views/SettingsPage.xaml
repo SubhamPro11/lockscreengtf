@@ -319,14 +319,19 @@
                                                Foreground="{ThemeResource GlassTextSecondaryBrush}"
                                                TextWrapping="Wrap" />
                                 </StackPanel>
-                                <Button x:Name="RemoveLockscreenButton"
-                                        Grid.Column="1"
-                                        Content="Restore"
-                                        Click="RemoveLockscreen_Click"
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Button
+                                        Content="Restore Windows lock screen"
+                                        Click="RestoreWizard_Click"
                                         Style="{StaticResource MaterialOutlinedButtonStyle}"
-                                        Foreground="{ThemeResource GlassStatusAlertBrush}"
-                                        VerticalAlignment="Center"
-                                        AutomationProperties.Name="Remove animated lock screen from Windows" />
+                                        AutomationProperties.Name="Open restore lock screen and wallpaper dialog" />
+                                    <Button x:Name="RemoveLockscreenButton"
+                                            Content="Restore"
+                                            Click="RemoveLockscreen_Click"
+                                            Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                            Foreground="{ThemeResource GlassStatusAlertBrush}"
+                                            AutomationProperties.Name="Remove animated lock screen from Windows" />
+                                </StackPanel>
                             </Grid>
                             <InfoBar x:Name="RemovalStatus" IsOpen="False" IsClosable="True" />
                         </StackPanel>

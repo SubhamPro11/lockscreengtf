@@ -157,4 +157,12 @@ public sealed partial class SettingsPage
         var result = await dialog.ShowAsync();
         return result == ContentDialogResult.Primary;
     }
+
+    private async void RestoreWizard_Click(object sender, RoutedEventArgs args)
+    {
+        if (XamlRoot is not null)
+        {
+            await Dialogs.RestoreLockscreenDialog.ShowAsync(XamlRoot);
+        }
+    }
 }
