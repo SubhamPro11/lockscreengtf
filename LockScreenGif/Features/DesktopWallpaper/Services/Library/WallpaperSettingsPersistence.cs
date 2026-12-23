@@ -24,6 +24,15 @@ internal static class WallpaperSettingsPersistence
         }
 
         var json = JsonSerializer.Serialize(settings, WriteOptions);
+        try
+        {
+            if (File.Exists(settingsPath) && string.Equals(await File.ReadAllTextAsync(settingsPath), json, StringComparison.Ordinal))
+            {
+                return;
+            }
+        }
+        catch { }
+
         var tempFile = settingsPath + ".tmp";
         var backupFile = settingsPath + ".bak";
 

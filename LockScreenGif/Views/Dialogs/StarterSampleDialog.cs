@@ -160,7 +160,12 @@ public static class StarterSampleDialog
             var path = await source.GetThumbnailPathAsync(item);
             if (!string.IsNullOrEmpty(path) && File.Exists(path))
             {
-                target.Source = new BitmapImage(new Uri(path));
+                target.Source = new BitmapImage
+                {
+                    DecodePixelWidth = 192,
+                    CreateOptions = BitmapCreateOptions.IgnoreImageCache,
+                    UriSource = new Uri(path),
+                };
             }
         }
         catch { }

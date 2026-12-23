@@ -232,6 +232,13 @@ public sealed partial class HomeViewModel : ObservableObject
             _wallpaperEngine.StatusChanged -= WallpaperEngine_StatusChanged;
             _subscribed = false;
         }
+
+        LockscreenThumbnail = null;
+        WallpaperThumbnail = null;
+        foreach (var item in RecentFiles)
+        {
+            item.Thumbnail = null;
+        }
     }
 
     private async Task LoadThumbnailsAsync(string? lockPath, string? wpPath, CancellationToken ct)
