@@ -92,6 +92,7 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
         var cappedFps = Math.Clamp(maxFps > 0 ? maxFps : 30, 15, 30);
 
         args.Add("--no-config"); // ignore any user mpv.conf
+        args.Add("--profile=fast"); // low-overhead GPU output profile
         args.Add($"--wid={hostHwnd.ToInt64()}"); // render inside our wallpaper window
         args.Add(@"--input-ipc-server=\\.\pipe\" + pipeName);
         args.Add(loop ? "--loop-file=inf" : "--loop-file=no");
