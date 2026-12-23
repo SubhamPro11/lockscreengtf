@@ -38,6 +38,9 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
         "WallpaperWebView2Data"
     );
 
+    private static CoreWebView2Environment? _sharedEnvironment;
+    private static readonly global::System.Threading.SemaphoreSlim _envLock = new(1, 1);
+
     private CoreWebView2Environment? _environment;
     private CoreWebView2Controller? _controller;
     private nint _hostHwnd;
@@ -83,13 +86,24 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
 
         Directory.CreateDirectory(UserDataFolder);
 
-        var options = new CoreWebView2EnvironmentOptions
+        await _envLock.WaitAsync();
+        try
         {
-            AdditionalBrowserArguments =
-                "--autoplay-policy=no-user-gesture-required --enable-features=VaapiVideoDecoder,D3D11VideoDecoder --disable-features=UseChromeOSDirectVideoDecoder --ignore-gpu-blocklist --disable-background-timer-throttling",
-        };
-
-        _environment = await CoreWebView2Environment.CreateWithOptionsAsync(null, UserDataFolder, options);
+            if (_sharedEnvironment is null)
+            {
+                var options = new CoreWebView2EnvironmentOptions
+                {
+                    AdditionalBrowserArguments =
+                        "--autoplay-policy=no-user-gesture-required --enable-features=VaapiVideoDecoder,D3D11VideoDecoder --disable-features=UseChromeOSDirectVideoDecoder --ignore-gpu-blocklist",
+                };
+                _sharedEnvironment = await CoreWebView2Environment.CreateWithOptionsAsync(null, UserDataFolder, options);
+            }
+            _environment = _sharedEnvironment;
+        }
+        finally
+        {
+            _envLock.Release();
+        }
 
         // Bind WebView2 directly to the plain Win32 HWND (avoids DesktopWindowTarget composition black screen on 24H2/26H2)
         EnsureWindowsDispatcherQueue();
@@ -390,6 +404,7 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
 
             try
             {
+                _controller.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Low;
                 _controller.IsVisible = false;
                 _isSuspended = await _controller.CoreWebView2.TrySuspendAsync();
                 DesktopAttachHelper.LogAttach($"Pause: media paused, webview suspended={_isSuspended}");
@@ -408,6 +423,7 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
             _isPlaying = true;
             try
             {
+                _controller.CoreWebView2.MemoryUsageTargetLevel = CoreWebView2MemoryUsageTargetLevel.Normal;
                 if (_isSuspended)
                 {
                     _controller.CoreWebView2.Resume();

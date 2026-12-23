@@ -93,7 +93,11 @@ public sealed partial class MainPage : Page
 
     private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
     {
-        if (args.WindowActivationState != WindowActivationState.Deactivated)
+        if (args.WindowActivationState == WindowActivationState.Deactivated)
+        {
+            PausePreview();
+        }
+        else
         {
             RefreshPendingDecisionBanner();
         }
