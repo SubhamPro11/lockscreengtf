@@ -160,6 +160,13 @@
 
                                 <StackPanel Grid.Column="1" Grid.Row="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
                                     <Button
+                                        x:Name="TrySampleButton"
+                                        Content="No video? Try a sample"
+                                        Click="TrySampleButton_Click"
+                                        Visibility="Collapsed"
+                                        Style="{StaticResource MaterialTextButtonStyle}"
+                                        AutomationProperties.Name="No video? Try a sample lock screen" />
+                                    <Button
                                         Content="{x:Bind ViewModel.LockscreenActionLabel, Mode=OneWay}"
                                         Command="{x:Bind ViewModel.OpenLockscreenCommand}"
                                         Style="{StaticResource MaterialTonalButtonStyle}"

@@ -26,8 +26,44 @@ public sealed partial class HomePage : Page
         try
         {
             await ViewModel.OnLoadedAsync(DispatcherQueue);
+            RefreshTrySampleVisibility();
         }
         catch { }
+    }
+
+    private void RefreshTrySampleVisibility()
+    {
+        try
+        {
+            var catalog = App.GetService<Core.Features.CloudGallery.ICloudCatalogSource>();
+            var show =
+                !ViewModel.IsLockscreenSet
+                && Core.Features.CloudGallery.CloudStarterSelector.ShouldShowStarterButton(
+                    catalog.TryLoadCachedManifest(),
+                    DateTimeOffset.UtcNow,
+                    System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()
+                );
+            TrySampleButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch
+        {
+            TrySampleButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private async void TrySampleButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is null)
+        {
+            return;
+        }
+
+        var path = await Dialogs.StarterSampleDialog.PickAndDownloadAsync(XamlRoot);
+        if (!string.IsNullOrEmpty(path))
+        {
+            App.GetService<Contracts.Services.INavigationService>()
+                .NavigateTo(typeof(MainViewModel).FullName!, path, clearNavigation: true);
+        }
     }
 
     private void HomePage_Unloaded(object sender, RoutedEventArgs e)

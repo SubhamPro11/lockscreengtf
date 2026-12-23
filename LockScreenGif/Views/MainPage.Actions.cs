@@ -274,6 +274,38 @@ public sealed partial class MainPage
         OperationStatus.IsOpen = true;
     }
 
+    public void RefreshTrySampleVisibility()
+    {
+        try
+        {
+            var catalog = App.GetService<Core.Features.CloudGallery.ICloudCatalogSource>();
+            var show = Core.Features.CloudGallery.CloudStarterSelector.ShouldShowStarterButton(
+                catalog.TryLoadCachedManifest(),
+                DateTimeOffset.UtcNow,
+                System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()
+            );
+            TrySampleButton.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch
+        {
+            TrySampleButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private async void TrySampleButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is null)
+        {
+            return;
+        }
+
+        var path = await Dialogs.StarterSampleDialog.PickAndDownloadAsync(XamlRoot);
+        if (!string.IsNullOrEmpty(path))
+        {
+            TryHandleCloudGalleryFileParameter(path);
+        }
+    }
+
     public void RefreshPendingDecisionBanner()
     {
         PendingDecisionInfoBar.IsOpen = LockscreenGif.Core.Features.Lockscreen.PendingLockscreenDecisionStore.TryLoadActive() is not null;

@@ -167,6 +167,12 @@
                                                     <TextBlock Text="Browse GIFs…" FontWeight="SemiBold" FontSize="15" />
                                                 </StackPanel>
                                             </Button>
+                                            <Button x:Name="TrySampleButton" Click="TrySampleButton_Click"
+                                                    Visibility="Collapsed"
+                                                    Style="{StaticResource MaterialTextButtonStyle}"
+                                                    AutomationProperties.Name="No video? Try a sample lock screen">
+                                                <TextBlock Text="No video? Try a sample" FontWeight="SemiBold" FontSize="14" />
+                                            </Button>
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>

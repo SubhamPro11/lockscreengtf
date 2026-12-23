@@ -83,6 +83,7 @@ public sealed partial class MainPage : Page
             LoadRecentFiles();
             RefreshFlowUi();
             RefreshPendingDecisionBanner();
+            RefreshTrySampleVisibility();
             FocusStage();
         };
 
