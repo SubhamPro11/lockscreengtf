@@ -7,6 +7,7 @@ using LockscreenGif.Helpers;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
@@ -274,6 +275,107 @@ public sealed partial class DesktopWallpaperPage : Page
         else if (!toggle.IsOn && ViewModel.AllowAdvancedExecutables)
         {
             ViewModel.AllowAdvancedExecutables = false;
+        }
+    }
+
+    private bool _draggingFocus;
+
+    private void AppearanceSlider_PointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        _ = ViewModel.PersistAppearanceAsync();
+    }
+
+    private void ResetDim_Click(object sender, RoutedEventArgs e) => ViewModel.ResetDim();
+
+    private void ResetSaturation_Click(object sender, RoutedEventArgs e) => ViewModel.ResetSaturation();
+
+    private void ResetSpeed_Click(object sender, RoutedEventArgs e) => ViewModel.ResetSpeed();
+
+    private void ResetFocus_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.ResetFocus();
+        UpdateFocusDotPosition();
+    }
+
+    private void ResetAllAppearance_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.ResetAllAppearance();
+        UpdateFocusDotPosition();
+    }
+
+    private void FocusPointPad_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is UIElement pad)
+        {
+            _draggingFocus = true;
+            pad.CapturePointer(e.Pointer);
+            UpdateFocusFromPointer(pad, e);
+        }
+    }
+
+    private void FocusPointPad_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (_draggingFocus && sender is UIElement pad)
+        {
+            UpdateFocusFromPointer(pad, e);
+        }
+    }
+
+    private void FocusPointPad_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (_draggingFocus && sender is UIElement pad)
+        {
+            _draggingFocus = false;
+            pad.ReleasePointerCapture(e.Pointer);
+            UpdateFocusFromPointer(pad, e);
+            _ = ViewModel.PersistAppearanceAsync();
+        }
+    }
+
+    private void FocusPointPad_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        const double step = 0.05;
+        switch (e.Key)
+        {
+            case Windows.System.VirtualKey.Left:
+                ViewModel.AppearanceFocusX -= step;
+                e.Handled = true;
+                break;
+            case Windows.System.VirtualKey.Right:
+                ViewModel.AppearanceFocusX += step;
+                e.Handled = true;
+                break;
+            case Windows.System.VirtualKey.Up:
+                ViewModel.AppearanceFocusY -= step;
+                e.Handled = true;
+                break;
+            case Windows.System.VirtualKey.Down:
+                ViewModel.AppearanceFocusY += step;
+                e.Handled = true;
+                break;
+            default:
+                return;
+        }
+        UpdateFocusDotPosition();
+        _ = ViewModel.PersistAppearanceAsync();
+    }
+
+    private void UpdateFocusFromPointer(UIElement pad, PointerRoutedEventArgs e)
+    {
+        var pt = e.GetCurrentPoint(pad).Position;
+        var w = Math.Max(1.0, ((FrameworkElement)pad).ActualWidth);
+        var h = Math.Max(1.0, ((FrameworkElement)pad).ActualHeight);
+        ViewModel.AppearanceFocusX = Math.Clamp(pt.X / w, 0.0, 1.0);
+        ViewModel.AppearanceFocusY = Math.Clamp(pt.Y / h, 0.0, 1.0);
+        UpdateFocusDotPosition();
+    }
+
+    private void UpdateFocusDotPosition()
+    {
+        if (FocusPointDot is not null)
+        {
+            Canvas.SetLeft(FocusPointDot, Math.Clamp(ViewModel.AppearanceFocusX, 0.0, 1.0) * 160.0 - 7.0);
+            Canvas.SetTop(FocusPointDot, Math.Clamp(ViewModel.AppearanceFocusY, 0.0, 1.0) * 90.0 - 7.0);
         }
     }
 }

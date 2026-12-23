@@ -603,6 +603,112 @@
                     </Expander>
                 </Border>
 
+                <!-- 4b. Appearance (Collapsible) -->
+                <Border Background="{ThemeResource GlassRaisedBrush}"
+                        BorderBrush="{ThemeResource GlassOutlineVariantBrush}"
+                        BorderThickness="1"
+                        CornerRadius="18"
+                        Padding="14,8">
+                    <Expander IsExpanded="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                              Background="Transparent" AutomationProperties.Name="Wallpaper appearance">
+                        <Expander.Resources>
+                            <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
+                        </Expander.Resources>
+                        <Expander.Header>
+                            <TextBlock Text="Appearance" FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                        </Expander.Header>
+                        <StackPanel Spacing="12" Margin="0,10,0,4">
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                <TextBlock Text="Changes apply instantly." FontSize="11" Foreground="{ThemeResource GlassTextSecondaryBrush}" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Content="Reset all" Click="ResetAllAppearance_Click" Style="{StaticResource MaterialTextButtonStyle}" AutomationProperties.Name="Reset all appearance settings" />
+                            </Grid>
+
+                            <!-- Dim -->
+                            <StackPanel Spacing="4">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Dim" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.AppearanceDimText, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource GlassTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Button Grid.Column="2" Content="Reset" Click="ResetDim_Click" Style="{StaticResource MaterialTextButtonStyle}" AutomationProperties.Name="Reset dim" />
+                                </Grid>
+                                <Slider Minimum="0" Maximum="70" StepFrequency="1" SmallChange="1" LargeChange="10"
+                                        Value="{x:Bind ViewModel.AppearanceDimPercent, Mode=TwoWay}"
+                                        PointerCaptureLost="AppearanceSlider_PointerCaptureLost"
+                                        AutomationProperties.Name="Dim wallpaper percentage" />
+                            </StackPanel>
+
+                            <!-- Saturation -->
+                            <StackPanel Spacing="4">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Saturation" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.AppearanceSaturationText, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource GlassTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Button Grid.Column="2" Content="Reset" Click="ResetSaturation_Click" Style="{StaticResource MaterialTextButtonStyle}" AutomationProperties.Name="Reset saturation" />
+                                </Grid>
+                                <Slider Minimum="0" Maximum="200" StepFrequency="5" SmallChange="5" LargeChange="25"
+                                        Value="{x:Bind ViewModel.AppearanceSaturationPercent, Mode=TwoWay}"
+                                        PointerCaptureLost="AppearanceSlider_PointerCaptureLost"
+                                        AutomationProperties.Name="Wallpaper saturation percentage" />
+                            </StackPanel>
+
+                            <!-- Speed -->
+                            <StackPanel Spacing="4">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Speed" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.AppearanceSpeedText, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource GlassTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Button Grid.Column="2" Content="Reset" Click="ResetSpeed_Click" Style="{StaticResource MaterialTextButtonStyle}" AutomationProperties.Name="Reset playback speed" />
+                                </Grid>
+                                <Slider Minimum="0.25" Maximum="2.0" StepFrequency="0.05" SmallChange="0.05" LargeChange="0.25"
+                                        Value="{x:Bind ViewModel.AppearanceSpeed, Mode=TwoWay}"
+                                        PointerCaptureLost="AppearanceSlider_PointerCaptureLost"
+                                        AutomationProperties.Name="Wallpaper playback speed" />
+                            </StackPanel>
+
+                            <!-- Focus Point -->
+                            <StackPanel Spacing="6">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                    <TextBlock Text="Focus point" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.AppearanceFocusText, Mode=OneWay}" FontSize="12" Foreground="{ThemeResource GlassTextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <Button Grid.Column="2" Content="Reset" Click="ResetFocus_Click" Style="{StaticResource MaterialTextButtonStyle}" AutomationProperties.Name="Reset focus point" />
+                                </Grid>
+                                <Border x:Name="FocusPointPad"
+                                        Width="160" Height="90"
+                                        HorizontalAlignment="Left"
+                                        Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        IsTabStop="True"
+                                        PointerPressed="FocusPointPad_PointerPressed"
+                                        PointerMoved="FocusPointPad_PointerMoved"
+                                        PointerReleased="FocusPointPad_PointerReleased"
+                                        KeyDown="FocusPointPad_KeyDown"
+                                        AutomationProperties.Name="Wallpaper focus point pad. Use arrow keys or drag to adjust."
+                                        AutomationProperties.HelpText="Moves the visible crop focus point.">
+                                    <Canvas Width="160" Height="90">
+                                        <Ellipse x:Name="FocusPointDot"
+                                                 Width="14" Height="14"
+                                                 Fill="{ThemeResource AccentBrush}"
+                                                 Stroke="{ThemeResource OnAccentBrush}"
+                                                 StrokeThickness="2"
+                                                 Canvas.Left="73" Canvas.Top="38" />
+                                    </Canvas>
+                                </Border>
+                            </StackPanel>
+
+                            <TextBlock Text="Non-neutral color filters may use more battery."
+                                       FontSize="11"
+                                       Foreground="{ThemeResource GlassTextSecondaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Visibility="{x:Bind ViewModel.AppearanceBatteryHintVisibility, Mode=OneWay}" />
+                        </StackPanel>
+                    </Expander>
+                </Border>
+
                 <!-- 5. Displays & Layout (Collapsible) -->
                 <Border Background="{ThemeResource GlassRaisedBrush}"
                         BorderBrush="{ThemeResource GlassOutlineVariantBrush}"

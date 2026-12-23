@@ -369,6 +369,174 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _loop, value);
     }
 
+    private CancellationTokenSource? _appearanceDebounceCts;
+    private double _appearanceDimPercent;
+    public double AppearanceDimPercent
+    {
+        get => _appearanceDimPercent;
+        set
+        {
+            var clamped = Math.Clamp(value, WallpaperAppearance.MinDimPercent, WallpaperAppearance.MaxDimPercent);
+            if (SetProperty(ref _appearanceDimPercent, clamped))
+            {
+                OnPropertyChanged(nameof(AppearanceDimText));
+                OnPropertyChanged(nameof(AppearanceBatteryHintVisibility));
+                ScheduleAppearanceApply();
+            }
+        }
+    }
+
+    private double _appearanceSaturationPercent = 100.0;
+    public double AppearanceSaturationPercent
+    {
+        get => _appearanceSaturationPercent;
+        set
+        {
+            var clamped = Math.Clamp(value, WallpaperAppearance.MinSaturationPercent, WallpaperAppearance.MaxSaturationPercent);
+            if (SetProperty(ref _appearanceSaturationPercent, clamped))
+            {
+                OnPropertyChanged(nameof(AppearanceSaturationText));
+                OnPropertyChanged(nameof(AppearanceBatteryHintVisibility));
+                ScheduleAppearanceApply();
+            }
+        }
+    }
+
+    private double _appearanceSpeed = 1.0;
+    public double AppearanceSpeed
+    {
+        get => _appearanceSpeed;
+        set
+        {
+            var clamped = Math.Clamp(value, WallpaperAppearance.MinSpeed, WallpaperAppearance.MaxSpeed);
+            if (SetProperty(ref _appearanceSpeed, clamped))
+            {
+                OnPropertyChanged(nameof(AppearanceSpeedText));
+                ScheduleAppearanceApply();
+            }
+        }
+    }
+
+    private double _appearanceFocusX = 0.5;
+    public double AppearanceFocusX
+    {
+        get => _appearanceFocusX;
+        set
+        {
+            var clamped = Math.Clamp(value, 0.0, 1.0);
+            if (SetProperty(ref _appearanceFocusX, clamped))
+            {
+                OnPropertyChanged(nameof(AppearanceFocusText));
+                ScheduleAppearanceApply();
+            }
+        }
+    }
+
+    private double _appearanceFocusY = 0.5;
+    public double AppearanceFocusY
+    {
+        get => _appearanceFocusY;
+        set
+        {
+            var clamped = Math.Clamp(value, 0.0, 1.0);
+            if (SetProperty(ref _appearanceFocusY, clamped))
+            {
+                OnPropertyChanged(nameof(AppearanceFocusText));
+                ScheduleAppearanceApply();
+            }
+        }
+    }
+
+    public WallpaperAppearance CurrentAppearance =>
+        new WallpaperAppearance(
+            AppearanceDimPercent,
+            AppearanceSaturationPercent,
+            AppearanceSpeed,
+            AppearanceFocusX,
+            AppearanceFocusY
+        ).Clamped();
+
+    public string AppearanceDimText => $"{Math.Round(AppearanceDimPercent):0}%";
+    public string AppearanceSaturationText => $"{Math.Round(AppearanceSaturationPercent):0}%";
+    public string AppearanceSpeedText => $"{AppearanceSpeed:0.00}×";
+    public string AppearanceFocusText =>
+        Math.Abs(AppearanceFocusX - 0.5) < 0.02 && Math.Abs(AppearanceFocusY - 0.5) < 0.02
+            ? "Center"
+            : $"{Math.Round(AppearanceFocusX * 100):0}%, {Math.Round(AppearanceFocusY * 100):0}%";
+
+    public Microsoft.UI.Xaml.Visibility AppearanceBatteryHintVisibility =>
+        CurrentAppearance.UsesColorFilter ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+
+    private void ScheduleAppearanceApply()
+    {
+        _appearanceDebounceCts?.Cancel();
+        _appearanceDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _appearanceDebounceCts = cts;
+        var target = CurrentAppearance;
+        _ = Task.Run(
+            async () =>
+            {
+                try
+                {
+                    await Task.Delay(150, cts.Token);
+                    if (!cts.IsCancellationRequested)
+                    {
+                        await _engineService.SetAppearanceAsync(target);
+                    }
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    Logger.Warn($"Live appearance update failed: {ex.Message}");
+                }
+            },
+            cts.Token
+        );
+    }
+
+    public async Task PersistAppearanceAsync()
+    {
+        _libraryService.Settings.SavedAppearance = CurrentAppearance;
+        _libraryService.Settings.SavedPlaybackSpeed = AppearanceSpeed;
+        await _libraryService.SaveSettingsAsync();
+    }
+
+    public void ResetDim()
+    {
+        AppearanceDimPercent = 0.0;
+        _ = PersistAppearanceAsync();
+    }
+
+    public void ResetSaturation()
+    {
+        AppearanceSaturationPercent = 100.0;
+        _ = PersistAppearanceAsync();
+    }
+
+    public void ResetSpeed()
+    {
+        AppearanceSpeed = 1.0;
+        _ = PersistAppearanceAsync();
+    }
+
+    public void ResetFocus()
+    {
+        AppearanceFocusX = 0.5;
+        AppearanceFocusY = 0.5;
+        _ = PersistAppearanceAsync();
+    }
+
+    public void ResetAllAppearance()
+    {
+        AppearanceDimPercent = 0.0;
+        AppearanceSaturationPercent = 100.0;
+        AppearanceSpeed = 1.0;
+        AppearanceFocusX = 0.5;
+        AppearanceFocusY = 0.5;
+        _ = PersistAppearanceAsync();
+    }
+
     private bool _forwardInput;
     public bool ForwardInput
     {
@@ -1124,12 +1292,28 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
             _volume = Math.Clamp(settings.SavedVolume * 100.0, 0.0, 100.0);
             _isMuted = settings.SavedIsMuted;
             _loop = settings.SavedLoop;
+            var savedApp = (settings.SavedAppearance ?? WallpaperAppearance.Default).Clamped();
+            _appearanceDimPercent = savedApp.DimPercent;
+            _appearanceSaturationPercent = savedApp.SaturationPercent;
+            _appearanceSpeed = savedApp.Speed;
+            _appearanceFocusX = savedApp.FocusX;
+            _appearanceFocusY = savedApp.FocusY;
             OnPropertyChanged(nameof(FitModeIndex));
             OnPropertyChanged(nameof(Volume));
             OnPropertyChanged(nameof(VolumeText));
             OnPropertyChanged(nameof(IsMuted));
             OnPropertyChanged(nameof(IsVolumeSliderEnabled));
             OnPropertyChanged(nameof(Loop));
+            OnPropertyChanged(nameof(AppearanceDimPercent));
+            OnPropertyChanged(nameof(AppearanceSaturationPercent));
+            OnPropertyChanged(nameof(AppearanceSpeed));
+            OnPropertyChanged(nameof(AppearanceFocusX));
+            OnPropertyChanged(nameof(AppearanceFocusY));
+            OnPropertyChanged(nameof(AppearanceDimText));
+            OnPropertyChanged(nameof(AppearanceSaturationText));
+            OnPropertyChanged(nameof(AppearanceSpeedText));
+            OnPropertyChanged(nameof(AppearanceFocusText));
+            OnPropertyChanged(nameof(AppearanceBatteryHintVisibility));
 
             RefreshLibraryView();
             if (missingSavedFile)
@@ -1447,10 +1631,11 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
                 FitMode = fitMode,
                 Volume = Volume / 100.0,
                 IsMuted = IsMuted,
-                PlaybackSpeed = speed,
+                PlaybackSpeed = CurrentAppearance.Speed,
                 Loop = Loop,
                 ForwardInput = ForwardInput,
                 IsAdvancedExecutable = type == WallpaperType.Application,
+                Appearance = CurrentAppearance,
             };
 
             var success = await _engineService.ApplyWallpaperAsync(item, token);
