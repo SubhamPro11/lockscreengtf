@@ -186,6 +186,20 @@ foreach ($dir in $itemDirs) {
         [DateTimeOffset]::UtcNow.ToString("o")
     }
 
+    $starter = $false
+    if ($meta.PSObject.Properties["starter"] -and $null -ne $meta.starter) {
+        $starter = [bool]$meta.starter
+    }
+    if ($starter) {
+        if ($status -ne "available") {
+            throw "Starter item '$id' must have status 'available'."
+        }
+        $hasSmallVariant = @($variants | Where-Object { $_.sizeBytes -le 5MB }).Count -gt 0
+        if (-not $hasSmallVariant) {
+            throw "Starter item '$id' must have at least one variant <= 5 MB."
+        }
+    }
+
     $itemObj = [ordered]@{
         id              = $id
         title           = [string]$meta.title
@@ -203,6 +217,7 @@ foreach ($dir in $itemDirs) {
         status          = $status
         availableFrom   = $availableFrom
         comingSoonNote  = $comingSoonNote
+        starter         = $starter
         thumbnail       = $thumbObj
         variants        = @($variants.ToArray())
     }

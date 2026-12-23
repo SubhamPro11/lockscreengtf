@@ -113,6 +113,7 @@ struct ItemOut {
     status: String,
     available_from: Option<String>,
     coming_soon_note: Option<String>,
+    starter: bool,
     thumbnail: Option<ThumbOut>,
     variants: Vec<VariantOut>,
 }
@@ -343,6 +344,21 @@ pub fn build_catalog(opts: &BuildOptions) -> Result<(), String> {
             })
             .unwrap_or_default();
 
+        let starter = meta
+            .get("starter")
+            .and_then(JsonValue::as_bool)
+            .unwrap_or(false);
+        if starter {
+            if status != "available" {
+                return Err(format!("Starter item '{id}' must have status 'available'."));
+            }
+            if !variants.iter().any(|v| v.size_bytes <= 5 * 1024 * 1024) {
+                return Err(format!(
+                    "Starter item '{id}' must have at least one variant <= 5 MB."
+                ));
+            }
+        }
+
         if status == "coming_soon" {
             coming_soon_count += 1;
         } else if status == "available" {
@@ -388,6 +404,7 @@ pub fn build_catalog(opts: &BuildOptions) -> Result<(), String> {
                 .filter(|s| !s.is_empty())
                 .map(ToString::to_string),
             coming_soon_note,
+            starter,
             thumbnail,
             variants,
         });
@@ -485,6 +502,7 @@ fn render_manifest_json(opts: &BuildOptions, generated_at: &str, items: &[ItemOu
                 "      \"comingSoonNote\": {},\n",
                 json_opt_str(it.coming_soon_note.as_deref())
             ));
+            out.push_str(&format!("      \"starter\": {},\n", it.starter));
             if let Some(th) = &it.thumbnail {
                 out.push_str("      \"thumbnail\": {\n");
                 out.push_str(&format!("        \"url\": {},\n", json_str(&th.url)));

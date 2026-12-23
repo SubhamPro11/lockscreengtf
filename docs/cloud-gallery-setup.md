@@ -103,7 +103,12 @@ You can list an upcoming lockscreen in the gallery before its video file is uplo
 - `tools/build-catalog.ps1` automatically emits `"status": "coming_soon"` when `variants` is omitted (only `id`, `title`, and `category` are required).
 - Once you upload the video file(s), add `author`, `license`, and `variants` to `item.json`, remove `"status": "coming_soon"` (or set `"status": "available"`), re-run `tools/build-catalog.ps1 -Verify`, and upload the updated `catalog.json`. Users who click **Refresh** see the card flip to **Available** in place.
 
-## 5. Emergency Kill Switch & Schema Rollouts
+## 5. Starter Samples ("Try a sample")
+
+- Add `"starter": true` to an `item.json` entry to offer it in the **"No video? Try a sample"** picker (up to 4 items shown on Home and in the empty Lockscreen drop zone).
+- Starter items must be `available`, include `author` and `license`, and have at least one variant **≤ 5 MB** (`5242880` bytes). Items exceeding 5 MB are ignored by the starter picker.
+
+## 6. Emergency Kill Switch & Schema Rollouts
 
 - Set `"featureEnabled": false` in `catalog.json` to disable the Cloud Gallery immediately in all clients.
 - Increment `"schemaVersion"` only when introducing breaking manifest changes; older clients will display `"Update the app to see new content."` instead of failing.
