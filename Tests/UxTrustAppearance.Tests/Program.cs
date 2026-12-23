@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Text.Json;
 using LockscreenGif.Core.Features.Lockscreen;
+using LockscreenGif.Features.DesktopWallpaper.Models;
 
 static void Assert(bool condition, string message)
 {
@@ -82,7 +84,26 @@ try
     gate.SetResult();
     await firstTask;
 
-    Console.WriteLine("PASS: UxTrustAppearance.Tests (5 checks passed)");
+    // 6. WallpaperAppearance clamping, mapping, and old JSON backward compatibility
+    var clamped = new WallpaperAppearance(DimPercent: 95, SaturationPercent: 250, Speed: 0.1, FocusX: -1, FocusY: 2).Clamped();
+    Assert(clamped.DimPercent == 70 && clamped.SaturationPercent == 200 && clamped.Speed == 0.25, "Appearance should clamp.");
+    Assert(clamped.FocusX == 0 && clamped.FocusY == 1, "Focus should clamp to 0..1.");
+    Assert(clamped.ToMpvBrightness() == -70 && clamped.ToMpvSaturation() == 100, "mpv property mapping.");
+    Assert(WallpaperAppearance.Default.IsNeutral && WallpaperAppearance.Default.ToWebViewFilterCss() == "none", "Neutral defaults.");
+    Assert(clamped.ToWebViewFilterCss() == "brightness(0.30) saturate(2.00)", "WebView2 CSS filter mapping.");
+    Assert(clamped.ToWebViewObjectPositionCss() == "0.0% 100.0%", "WebView2 object-position mapping.");
+
+    var oldJson = """{"library":[{"id":"1","title":"Old","sourcePathOrUrl":"C:\\v.mp4"}],"savedPlaybackSpeed":1.0}""";
+    var loadedOld = JsonSerializer.Deserialize<WallpaperPersistentSettings>(
+        oldJson,
+        new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+    );
+    Assert(
+        loadedOld is not null && loadedOld.SavedAppearance.IsNeutral && loadedOld.Library[0].Appearance.IsNeutral,
+        "Old JSON should default Appearance to neutral."
+    );
+
+    Console.WriteLine("PASS: UxTrustAppearance.Tests (6 checks passed)");
 }
 finally
 {

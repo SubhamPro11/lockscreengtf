@@ -20,6 +20,7 @@ public sealed class WallpaperItem
     public bool ForwardInput { get; set; }
     public string? ThumbnailPath { get; set; }
     public bool IsAdvancedExecutable { get; set; }
+    public WallpaperAppearance Appearance { get; set; } = WallpaperAppearance.Default;
 
     public static string NormalizePathOrUrl(string pathOrUrl)
     {

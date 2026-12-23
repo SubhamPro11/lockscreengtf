@@ -23,6 +23,7 @@ public sealed class WallpaperLibraryEntry
     public bool IsFavorite { get; set; }
     public DateTimeOffset DateAdded { get; set; } = DateTimeOffset.UtcNow;
     public Dictionary<string, string> CustomProperties { get; set; } = [];
+    public WallpaperAppearance Appearance { get; set; } = WallpaperAppearance.Default;
 
     public string FavoriteGlyph => IsFavorite ? "\uE735" : "\uE734";
     public string TypeGlyph =>
@@ -49,5 +50,6 @@ public sealed class WallpaperLibraryEntry
             ForwardInput = ForwardInput,
             ThumbnailPath = ThumbnailPath,
             IsAdvancedExecutable = Type == WallpaperType.Application,
+            Appearance = (Appearance ?? WallpaperAppearance.Default).Clamped(),
         };
 }

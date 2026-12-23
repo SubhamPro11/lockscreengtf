@@ -20,4 +20,5 @@ public sealed class WallpaperPersistentSettings
     public bool SavedIsMuted { get; set; } = true;
     public double SavedPlaybackSpeed { get; set; } = 1.0;
     public bool SavedLoop { get; set; } = true;
+    public WallpaperAppearance SavedAppearance { get; set; } = WallpaperAppearance.Default;
 }
