@@ -7,6 +7,7 @@ namespace LockscreenGif.Core.Features.CloudGallery;
 public interface ICloudCatalogSource
 {
     string BaseUrl { get; }
+    CloudCatalogManifest? TryLoadCachedManifest();
     Task<CloudCatalogLoadResult> GetCatalogAsync(bool forceRefresh = false, CancellationToken cancellationToken = default);
     Task<string?> GetThumbnailPathAsync(CloudCatalogItem item, CancellationToken cancellationToken = default);
     Task<string> DownloadVariantAsync(

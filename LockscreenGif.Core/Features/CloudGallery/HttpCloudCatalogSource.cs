@@ -83,6 +83,27 @@ public sealed class HttpCloudCatalogSource : ICloudCatalogSource, IDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd($"LockscreenGif/{SanitizeVersion(appVersion)}");
     }
 
+    public CloudCatalogManifest? TryLoadCachedManifest()
+    {
+        try
+        {
+            if (!File.Exists(_manifestCachePath))
+            {
+                return null;
+            }
+
+            var json = File.ReadAllText(_manifestCachePath);
+            return System.Text.Json.JsonSerializer.Deserialize<CloudCatalogManifest>(
+                json,
+                new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+            );
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static string SanitizeVersion(string version)
     {
         var clean = new string(version.Where(c => char.IsLetterOrDigit(c) || c is '.' or '-').ToArray());

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using LockscreenGif.Core.Features.CloudGallery;
 using LockscreenGif.Core.Features.Lockscreen;
 using LockscreenGif.Features.DesktopWallpaper.Models;
 
@@ -103,7 +104,55 @@ try
         "Old JSON should default Appearance to neutral."
     );
 
-    Console.WriteLine("PASS: UxTrustAppearance.Tests (6 checks passed)");
+    // 7. Starter sample filtering, 5 MB cap, author/license, offline hiding, max 4
+    var now = new DateTimeOffset(2026, 12, 23, 0, 0, 0, TimeSpan.Zero);
+    CloudCatalogItem MakeItem(string id, bool starter, long sizeBytes, string author = "A", string license = "CC0") =>
+        new()
+        {
+            Id = id,
+            Title = id,
+            Author = author,
+            License = license,
+            Category = "Nature",
+            Starter = starter,
+            Variants =
+            [
+                new CloudVariant
+                {
+                    Label = "720p",
+                    Format = "mp4",
+                    SizeBytes = sizeBytes,
+                    Sha256 = new string('a', 64),
+                    Url = $"https://cdn.example.com/{id}.mp4",
+                },
+            ],
+        };
+
+    var manifest = new CloudCatalogManifest
+    {
+        Items =
+        [
+            MakeItem("ok-1", true, 2_000_000),
+            MakeItem("too-big", true, CloudStarterSelector.MaxStarterBytes + 1),
+            MakeItem("no-author", true, 1_000_000, author: ""),
+            MakeItem("no-license", true, 1_000_000, license: ""),
+            MakeItem("not-starter", false, 1_000_000),
+            MakeItem("ok-2", true, 3_000_000),
+            MakeItem("ok-3", true, 4_000_000),
+            MakeItem("ok-4", true, 4_500_000),
+            MakeItem("ok-5", true, 4_900_000),
+        ],
+    };
+    var starters = CloudStarterSelector.SelectStarterItems(manifest, now);
+    Assert(
+        starters.Count == 4 && starters.All(s => s.Variant.SizeBytes <= CloudStarterSelector.MaxStarterBytes),
+        "Should cap at 4 valid <=5MB starter items."
+    );
+    Assert(!CloudStarterSelector.ShouldShowStarterButton(manifest, now, isOnline: false), "Hidden when offline.");
+    Assert(!CloudStarterSelector.ShouldShowStarterButton(new CloudCatalogManifest(), now, isOnline: true), "Hidden when empty.");
+    Assert(CloudStarterSelector.ShouldShowStarterButton(manifest, now, isOnline: true), "Visible when online with valid starters.");
+
+    Console.WriteLine("PASS: UxTrustAppearance.Tests (7 checks passed)");
 }
 finally
 {

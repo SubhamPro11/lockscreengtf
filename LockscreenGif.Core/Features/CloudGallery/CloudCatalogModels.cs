@@ -78,6 +78,9 @@ public sealed class CloudCatalogItem
     [JsonPropertyName("comingSoonNote")]
     public string? ComingSoonNote { get; set; }
 
+    [JsonPropertyName("starter")]
+    public bool Starter { get; set; }
+
     [JsonPropertyName("variants")]
     public List<CloudVariant> Variants { get; set; } = [];
 }
