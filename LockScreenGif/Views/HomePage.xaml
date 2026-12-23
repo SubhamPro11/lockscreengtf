@@ -23,6 +23,32 @@
 
         <StackPanel Spacing="32">
 
+            <InfoBar
+                x:Name="PendingDecisionInfoBar"
+                IsOpen="False"
+                IsClosable="True"
+                Severity="Informational"
+                Title="Did your new lock screen look right?"
+                Message="Keep it, or undo to restore your standard Windows lock screen."
+                CloseButtonClick="PendingDecisionInfoBar_CloseButtonClick"
+                AutomationProperties.LiveSetting="Polite">
+                <InfoBar.ActionButton>
+                    <Button
+                        Content="Keep"
+                        Click="KeepPendingDecision_Click"
+                        Style="{StaticResource MaterialTonalButtonStyle}"
+                        AutomationProperties.Name="Keep new lock screen" />
+                </InfoBar.ActionButton>
+                <InfoBar.Content>
+                    <Button
+                        Content="Undo"
+                        Click="UndoPendingDecision_Click"
+                        Style="{StaticResource MaterialOutlinedButtonStyle}"
+                        Margin="0,0,0,12"
+                        AutomationProperties.Name="Undo and restore Windows lock screen" />
+                </InfoBar.Content>
+            </InfoBar>
+
             <!-- Skeleton Loading State (no spinners, no idle animation) -->
             <Grid
                 ColumnSpacing="16"

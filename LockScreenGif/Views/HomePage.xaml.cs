@@ -21,6 +21,8 @@ public sealed partial class HomePage : Page
 
     private async void HomePage_Loaded(object sender, RoutedEventArgs e)
     {
+        App.MainWindow.Activated += MainWindow_Activated;
+        RefreshPendingDecisionBanner();
         try
         {
             await ViewModel.OnLoadedAsync(DispatcherQueue);
@@ -30,7 +32,77 @@ public sealed partial class HomePage : Page
 
     private void HomePage_Unloaded(object sender, RoutedEventArgs e)
     {
+        App.MainWindow.Activated -= MainWindow_Activated;
         ViewModel.OnUnloaded();
+    }
+
+    private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState != WindowActivationState.Deactivated)
+        {
+            RefreshPendingDecisionBanner();
+        }
+    }
+
+    private void RefreshPendingDecisionBanner()
+    {
+        PendingDecisionInfoBar.IsOpen = LockscreenGif.Core.Features.Lockscreen.PendingLockscreenDecisionStore.TryLoadActive() is not null;
+    }
+
+    private void KeepPendingDecision_Click(object sender, RoutedEventArgs e)
+    {
+        LockscreenGif.Core.Features.Lockscreen.PendingLockscreenDecisionStore.Clear();
+        PendingDecisionInfoBar.IsOpen = false;
+    }
+
+    private void PendingDecisionInfoBar_CloseButtonClick(InfoBar sender, object args)
+    {
+        LockscreenGif.Core.Features.Lockscreen.PendingLockscreenDecisionStore.Clear();
+    }
+
+    private async void UndoPendingDecision_Click(object sender, RoutedEventArgs e)
+    {
+        if (XamlRoot is null)
+        {
+            return;
+        }
+
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            RequestedTheme = (XamlRoot.Content as FrameworkElement)?.RequestedTheme ?? ElementTheme.Default,
+            Title = "Restore Default Lock Screen?",
+            Content = new TextBlock
+            {
+                Text =
+                    "This will remove the animated loop from the Windows lock-screen cache and revert your lock screen to standard Windows static imagery.",
+                TextWrapping = TextWrapping.Wrap,
+            },
+            PrimaryButtonText = "Restore Defaults",
+            CloseButtonText = "Keep Animation",
+            DefaultButton = ContentDialogButton.Close,
+        };
+
+        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        try
+        {
+            var lockscreen = App.GetService<Contracts.Services.ILockscreenService>();
+            var removed = await lockscreen.RemoveAppliedGif();
+            if (removed is not null && removed.FailedDeletions == 0)
+            {
+                LockscreenGif.Core.Features.Lockscreen.PendingLockscreenDecisionStore.Clear();
+                PendingDecisionInfoBar.IsOpen = false;
+                await ViewModel.OnLoadedAsync(DispatcherQueue);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Undo lockscreen failed from HomePage", ex);
+        }
     }
 
     private void RecentFile_Click(object sender, RoutedEventArgs e)

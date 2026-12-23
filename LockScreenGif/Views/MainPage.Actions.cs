@@ -131,6 +131,8 @@ public sealed partial class MainPage
                 }
                 _lastAppliedResult = result;
                 _lastAppliedSourcePath = sourcePath;
+                LockscreenGif.Core.Features.Lockscreen.PendingLockscreenDecisionStore.Save(BuildInfo.ShortVersion);
+                RefreshPendingDecisionBanner();
                 _ = RecordSuccessfulApplyToLibraryAsync(
                     sourcePath,
                     Flow.Source == MainFlowSource.Video ? "Video" : "Gif",
@@ -205,8 +207,19 @@ public sealed partial class MainPage
     {
         if (Flow.LastApplyOutcome == MainFlowApplyOutcome.Succeeded)
         {
-            OperationStatus.ActionButton = null;
-            OperationStatus.IsOpen = false;
+            var seeItNowBtn = new Button
+            {
+                Content = "See it now",
+                Style = (Style)Application.Current.Resources["MaterialTonalButtonStyle"],
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(seeItNowBtn, "See it now with a 5-second lock screen test");
+            seeItNowBtn.Click += async (_, _) => await RunLiveTestCountdownAsync();
+
+            OperationStatus.Title = "Lock screen updated";
+            OperationStatus.Message = "Your new animation is ready. Test it live for 5 seconds or press Win+L anytime.";
+            OperationStatus.Severity = InfoBarSeverity.Success;
+            OperationStatus.ActionButton = seeItNowBtn;
+            OperationStatus.IsOpen = true;
             return;
         }
         OperationStatus.Title = Flow.LastApplyOutcome switch
@@ -259,6 +272,31 @@ public sealed partial class MainPage
         }
 
         OperationStatus.IsOpen = true;
+    }
+
+    public void RefreshPendingDecisionBanner()
+    {
+        PendingDecisionInfoBar.IsOpen = LockscreenGif.Core.Features.Lockscreen.PendingLockscreenDecisionStore.TryLoadActive() is not null;
+    }
+
+    private void KeepPendingDecision_Click(object sender, RoutedEventArgs e)
+    {
+        LockscreenGif.Core.Features.Lockscreen.PendingLockscreenDecisionStore.Clear();
+        PendingDecisionInfoBar.IsOpen = false;
+    }
+
+    private void PendingDecisionInfoBar_CloseButtonClick(InfoBar sender, object args)
+    {
+        LockscreenGif.Core.Features.Lockscreen.PendingLockscreenDecisionStore.Clear();
+    }
+
+    private async void UndoPendingDecision_Click(object sender, RoutedEventArgs e)
+    {
+        await RestoreDefaultLockscreenAsync();
+        if (Flow.LastApplyOutcome != MainFlowApplyOutcome.Succeeded)
+        {
+            RefreshPendingDecisionBanner();
+        }
     }
 
     public async Task RestoreDefaultLockscreenAsync()

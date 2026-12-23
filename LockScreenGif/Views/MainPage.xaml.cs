@@ -77,14 +77,25 @@ public sealed partial class MainPage : Page
         NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Required;
         Loaded += (_, _) =>
         {
+            App.MainWindow.Activated -= MainWindow_Activated;
+            App.MainWindow.Activated += MainWindow_Activated;
             StartLockscreenModePolling();
             LoadRecentFiles();
             RefreshFlowUi();
+            RefreshPendingDecisionBanner();
             FocusStage();
         };
 
         Unloaded += MainPage_Unloaded;
         App.MainWindow.Closed += MainWindow_Closed;
+    }
+
+    private void MainWindow_Activated(object sender, WindowActivatedEventArgs args)
+    {
+        if (args.WindowActivationState != WindowActivationState.Deactivated)
+        {
+            RefreshPendingDecisionBanner();
+        }
     }
 
     private void ValidateEnvironment()
