@@ -1,0 +1,96 @@
+stages:
+  - build
+
+variables:
+  ADVINST_VERSION: "23.3"
+
+windows_msi:
+  stage: build
+  tags:
+    - saas-windows-medium-amd64
+  cache:
+    key: "advinst-${ADVINST_VERSION}"
+    paths:
+      - .cache/advinst/
+  script:
+    - |
+      $ErrorActionPreference = 'Stop'
+
+      # 1. Compute version
+      $runNum = if ($env:CI_PIPELINE_IID) { $env:CI_PIPELINE_IID } else { "1" }
+      $sha = if ($env:CI_COMMIT_SHA) { $env:CI_COMMIT_SHA } else { "0000000" }
+      $envFile = Join-Path $PWD "build.env"
+      pwsh -NoProfile -File .\scripts\Get-BuildVersion.ps1 -RunNumber $runNum -RunAttempt "1" -Commit $sha -OutputPath $envFile
+      $verMap = @{}
+      Get-Content $envFile | ForEach-Object {
+        if ($_ -match '^([^=]+)=(.*)$') { $verMap[$Matches[1]] = $Matches[2] }
+      }
+      $buildVersion = $verMap['version']
+      $buildIdentity = $verMap['informational_version']
+
+      # 2. Run regression tests
+      Get-ChildItem Tests -Recurse -Filter *.csproj | ForEach-Object {
+        dotnet run --project $_.FullName -c Release
+        if ($LASTEXITCODE -ne 0) { throw "Tests failed: $($_.Name)" }
+      }
+
+      # 3. Publish WinUI app
+      Push-Location LockScreenGif
+      dotnet publish -c Release -p:PublishProfile=FolderProfile.pubxml `
+        "-p:Version=$buildVersion" `
+        "-p:AssemblyVersion=$buildVersion.0" `
+        "-p:FileVersion=$buildVersion.0" `
+        "-p:InformationalVersion=$buildIdentity" `
+        -p:IncludeSourceRevisionInInformationalVersion=false
+      if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
+      Pop-Location
+
+      # 4. Build and stage Rust updater helper
+      Push-Location rust
+      cargo build --release -p lsg-updater
+      if ($LASTEXITCODE -ne 0) { throw 'Rust updater build failed' }
+      Copy-Item 'target/release/lsg-updater.exe' '../artifacts/app/lsg-updater.exe' -Force
+      Pop-Location
+
+      # 5. Packaging checks
+      pwsh -NoProfile -File .\scripts\Test-PrivilegedPackaging.ps1
+      pwsh -NoProfile -File .\Tests\ReleasePackaging.Tests.ps1
+
+      # 6. Ensure Advanced Installer 23.3 CLI is available
+      $advInstDir = Join-Path $PWD ".cache\advinst"
+      $advCom = Get-ChildItem -Path $advInstDir -Recurse -Filter "AdvancedInstaller.com" -ErrorAction SilentlyContinue | Select-Object -First 1
+      if (-not $advCom) {
+        New-Item -ItemType Directory -Force $advInstDir | Out-Null
+        $aiMsi = Join-Path $env:TEMP "advinst-$($env:ADVINST_VERSION).msi"
+        Invoke-WebRequest -Uri "https://www.advancedinstaller.com/downloads/$($env:ADVINST_VERSION)/advinst.msi" -OutFile $aiMsi
+        Start-Process -FilePath "msiexec.exe" -ArgumentList "/a", "`"$aiMsi`"", "TARGETDIR=`"$advInstDir`"", "/qn" -Wait
+        Remove-Item $aiMsi -Force -ErrorAction SilentlyContinue
+        $advCom = Get-ChildItem -Path $advInstDir -Recurse -Filter "AdvancedInstaller.com" | Select-Object -First 1
+      }
+      if (-not $advCom) { throw "AdvancedInstaller.com not found after extraction." }
+      & $advCom.FullName /REGSERVER
+
+      # 7. Build MSI from Installer\LockscreenGif.aip
+      $setupDir = Join-Path $PWD "setup"
+      New-Item -ItemType Directory -Force $setupDir | Out-Null
+      $aicPath = Join-Path $env:TEMP "build.aic"
+      @(
+        ";aic",
+        "SetVersion $buildVersion",
+        "SetOutputLocation -buildname DefaultBuild -path `"$setupDir`"",
+        "SetPackageName installLockscreenGif.msi -buildname DefaultBuild",
+        "Build -buildslist DefaultBuild"
+      ) | Set-Content -Path $aicPath -Encoding ASCII
+      & $advCom.FullName /execute (Join-Path $PWD "Installer\LockscreenGif.aip") $aicPath
+      if ($LASTEXITCODE -ne 0) { throw "Advanced Installer build failed" }
+
+      # 8. Stage release assets
+      New-Item -ItemType Directory -Force release-assets | Out-Null
+      Copy-Item (Join-Path $setupDir "installLockscreenGif.msi") "release-assets/LockscreenGif-$buildVersion-x64.msi" -Force
+      Compress-Archive -Path 'artifacts/app/*' -DestinationPath "release-assets/LockscreenGif-$buildVersion-win-x64.zip" -Force
+  artifacts:
+    when: on_success
+    expire_in: 14 days
+    paths:
+      - release-assets/*.msi
+      - release-assets/*.zip
