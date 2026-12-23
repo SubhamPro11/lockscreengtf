@@ -69,6 +69,10 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
             maxFps: 30
         );
         await SetPlaybackRateAsync(item.PlaybackSpeed);
+        if (!item.Appearance.IsNeutral)
+        {
+            await SetAppearanceAsync(item.Appearance);
+        }
     }
 
     public Task SetBoundsAsync(int left, int top, int width, int height) => Task.CompletedTask;
@@ -237,6 +241,20 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
 
     public Task SetFitModeAsync(WallpaperFitMode fitMode) =>
         SendAsync($"{{\"command\":[\"set_property\",\"panscan\",{(fitMode == WallpaperFitMode.Fill ? "1.0" : "0.0")}]}}");
+
+    public async Task SetAppearanceAsync(WallpaperAppearance appearance)
+    {
+        var a = (appearance ?? WallpaperAppearance.Default).Clamped();
+        await SendAsync(
+            $"{{\"command\":[\"set_property\",\"brightness\",{a.ToMpvBrightness().ToString("F1", CultureInfo.InvariantCulture)}]}}"
+        );
+        await SendAsync(
+            $"{{\"command\":[\"set_property\",\"saturation\",{a.ToMpvSaturation().ToString("F1", CultureInfo.InvariantCulture)}]}}"
+        );
+        await SendAsync($"{{\"command\":[\"set_property\",\"speed\",{a.Speed.ToString("F2", CultureInfo.InvariantCulture)}]}}");
+        await SendAsync($"{{\"command\":[\"set_property\",\"video-pan-x\",{a.ToMpvPanX().ToString("F3", CultureInfo.InvariantCulture)}]}}");
+        await SendAsync($"{{\"command\":[\"set_property\",\"video-pan-y\",{a.ToMpvPanY().ToString("F3", CultureInfo.InvariantCulture)}]}}");
+    }
 
     public Task PostWebMessageAsJsonAsync(string json) => Task.CompletedTask;
 

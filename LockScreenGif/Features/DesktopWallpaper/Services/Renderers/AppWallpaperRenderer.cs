@@ -152,6 +152,8 @@ public sealed class AppWallpaperRenderer : IWallpaperRenderer
 
     public Task SetFitModeAsync(WallpaperFitMode fitMode) => Task.CompletedTask;
 
+    public Task SetAppearanceAsync(WallpaperAppearance appearance) => Task.CompletedTask;
+
     public Task PostWebMessageAsJsonAsync(string json) => Task.CompletedTask;
 
     public Task CloseAsync()

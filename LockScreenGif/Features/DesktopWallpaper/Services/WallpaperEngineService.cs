@@ -304,6 +304,10 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
                         3000,
                         cancellationToken
                     );
+                    if (!item.Appearance.IsNeutral)
+                    {
+                        await SendAppearanceCommandAsync(item.Appearance, cancellationToken);
+                    }
 
                     Status = WallpaperEngineStatus.Running;
                     WallpaperPowerTimelineLog.Write("PLAYER", $"reloaded_existing type={item.Type}");
@@ -732,6 +736,32 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
         }
         await SendCommandAsync($"FIT {fitMode}");
     }
+
+    public async Task SetAppearanceAsync(WallpaperAppearance appearance)
+    {
+        var a = (appearance ?? WallpaperAppearance.Default).Clamped();
+        if (_currentWallpaper != null)
+        {
+            _currentWallpaper.Appearance = a;
+            _currentWallpaper.PlaybackSpeed = a.Speed;
+        }
+        await SendAppearanceCommandAsync(a, CancellationToken.None);
+    }
+
+    private Task SendAppearanceCommandAsync(WallpaperAppearance a, CancellationToken ct) =>
+        SendCommandAsync(
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "APPEARANCE {0:F1} {1:F1} {2:F2} {3:F3} {4:F3}",
+                a.DimPercent,
+                a.SaturationPercent,
+                a.Speed,
+                a.FocusX,
+                a.FocusY
+            ),
+            3000,
+            ct
+        );
 
     public Task SetForwardInputAsync(bool forwardInput)
     {

@@ -40,6 +40,7 @@ public static class WallpaperPlayerProcess
     private static bool _isMuted = true;
     private static bool _loop = true;
     private static double _playbackSpeed = 1.0;
+    private static WallpaperAppearance _appearance = WallpaperAppearance.Default;
 
     private static bool _isPlaying;
     private static bool _isPaused;
@@ -540,6 +541,7 @@ public static class WallpaperPlayerProcess
                 IsMuted = _isMuted,
                 Loop = _loop,
                 PlaybackSpeed = _playbackSpeed,
+                Appearance = _appearance,
             };
 
             for (var i = 0; i < _hostWindows.Count; i++)
@@ -622,6 +624,10 @@ public static class WallpaperPlayerProcess
                         await webRenderer.SetVolumeAsync(_volume);
                         await webRenderer.SetMutedAsync(_isMuted);
                         await webRenderer.SetPlaybackRateAsync(_playbackSpeed);
+                        if (!_appearance.IsNeutral)
+                        {
+                            await webRenderer.SetAppearanceAsync(_appearance);
+                        }
                         DesktopNativeMethods.GetClientRect(hostWin.Hwnd, out var fallbackRc);
                         await webRenderer.SetBoundsAsync(0, 0, fallbackRc.Right - fallbackRc.Left, fallbackRc.Bottom - fallbackRc.Top);
                         DesktopAttachHelper.LogAttach("Renderer selected: WebView2 (fallback from mpv)");
@@ -641,6 +647,10 @@ public static class WallpaperPlayerProcess
                         await webRenderer.SetVolumeAsync(_volume);
                         await webRenderer.SetMutedAsync(_isMuted);
                         await webRenderer.SetPlaybackRateAsync(_playbackSpeed);
+                        if (!_appearance.IsNeutral)
+                        {
+                            await webRenderer.SetAppearanceAsync(_appearance);
+                        }
                         DesktopAttachHelper.LogAttach("WebView2 init completed before attach");
 
                         if (!await AttachHostWindowWithRetryAsync())
@@ -829,6 +839,33 @@ public static class WallpaperPlayerProcess
                         await r.SetPlaybackRateAsync(_playbackSpeed);
                     }
                     await responseWriter.WriteLineAsync("OK SPEED");
+                }
+                break;
+
+            case "APPEARANCE":
+                {
+                    var appearanceArgs = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                    if (
+                        appearanceArgs.Length == 5
+                        && double.TryParse(appearanceArgs[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var dim)
+                        && double.TryParse(appearanceArgs[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var sat)
+                        && double.TryParse(appearanceArgs[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var spd)
+                        && double.TryParse(appearanceArgs[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var fx)
+                        && double.TryParse(appearanceArgs[4], NumberStyles.Float, CultureInfo.InvariantCulture, out var fy)
+                    )
+                    {
+                        _appearance = new WallpaperAppearance(dim, sat, spd, fx, fy).Clamped();
+                        _playbackSpeed = _appearance.Speed;
+                        foreach (var r in _renderers)
+                        {
+                            await r.SetAppearanceAsync(_appearance);
+                        }
+                        await responseWriter.WriteLineAsync("OK APPEARANCE");
+                    }
+                    else
+                    {
+                        await responseWriter.WriteLineAsync("ERROR Invalid APPEARANCE args");
+                    }
                 }
                 break;
 

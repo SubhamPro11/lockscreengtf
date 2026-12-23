@@ -37,6 +37,7 @@ public interface IWallpaperEngineService
     Task SetMutedAsync(bool muted);
     Task SetPlaybackRateAsync(double rate);
     Task SetFitModeAsync(WallpaperFitMode fitMode);
+    Task SetAppearanceAsync(WallpaperAppearance appearance);
     Task SetForwardInputAsync(bool forwardInput);
     void RefreshMonitors();
 

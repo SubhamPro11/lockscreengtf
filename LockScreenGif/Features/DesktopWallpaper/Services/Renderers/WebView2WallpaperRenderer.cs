@@ -489,6 +489,30 @@ public sealed class WebView2WallpaperRenderer : IWallpaperRenderer
         }
     }
 
+    public async Task SetAppearanceAsync(WallpaperAppearance appearance)
+    {
+        if (_controller == null)
+        {
+            return;
+        }
+
+        var a = (appearance ?? WallpaperAppearance.Default).Clamped();
+        var filterCss = a.ToWebViewFilterCss();
+        var objPosCss = a.ToWebViewObjectPositionCss();
+        var speedStr = a.Speed.ToString("F2", CultureInfo.InvariantCulture);
+
+        try
+        {
+            var script =
+                $"(function(){{var el=document.querySelector('video,img');if(el){{el.style.filter='{filterCss}';el.style.objectPosition='{objPosCss}';if(typeof el.playbackRate==='number'){{el.playbackRate={speedStr};}}}}}})();";
+            await _controller.CoreWebView2.ExecuteScriptAsync(script);
+        }
+        catch
+        {
+            // Best effort
+        }
+    }
+
     public async Task<(double CurrentTime, bool Paused)?> GetVideoHeartbeatStateAsync()
     {
         if (_controller?.CoreWebView2 == null)
