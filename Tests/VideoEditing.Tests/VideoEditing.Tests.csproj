@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../LockscreenGif.Core/LockscreenGif.Core.csproj" />
     <PackageReference Include="Gifski.Net" Version="1.2.0" />
     <Compile Include="../../LockScreenGif/Models/VideoFrameIndex.cs" Link="Production/VideoFrameIndex.cs" />
     <Compile Include="../../LockScreenGif/Services/VideoFrameService.cs" Link="Production/VideoFrameService.cs" />

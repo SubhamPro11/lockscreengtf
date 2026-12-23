@@ -352,6 +352,7 @@ public sealed partial class SettingsPage : Page
         ShowCloudSectionToggle.IsOn = settings.ShowCloudSection;
         _updatingToggle = false;
         UpdateCloudCacheSummary();
+        UpdateVideoCacheSummary();
     }
 
     private void UpdateCloudCacheSummary()
@@ -359,6 +360,31 @@ public sealed partial class SettingsPage : Page
         var bytes = App.GetService<LockscreenGif.Core.Features.CloudGallery.ICloudCatalogSource>().GetCacheSizeBytes();
         var mb = bytes / (1024.0 * 1024.0);
         CloudCacheSummaryText.Text = $"Browse and download curated animated lockscreens. Cached downloads: {mb:0.#} MB.";
+    }
+
+    private void UpdateVideoCacheSummary()
+    {
+        var bytes = new LockscreenGif.Core.Services.Encoding.VideoResultCache().GetTotalSizeBytes();
+        var mb = bytes / (1024.0 * 1024.0);
+        VideoCacheSummaryText.Text = $"Reuses preprocessed video results (up to 2 GB). Currently cached: {mb:0.#} MB.";
+    }
+
+    private void ClearVideoCache_Click(object sender, RoutedEventArgs e)
+    {
+        ClearVideoCacheButton.IsEnabled = false;
+        try
+        {
+            new LockscreenGif.Core.Services.Encoding.VideoResultCache().Clear();
+            UpdateVideoCacheSummary();
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn($"Failed to clear video processing cache: {ex.Message}");
+        }
+        finally
+        {
+            ClearVideoCacheButton.IsEnabled = true;
+        }
     }
 
     private void ShowCloudSectionToggle_Toggled(object sender, RoutedEventArgs e)
