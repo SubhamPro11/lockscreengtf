@@ -20,6 +20,10 @@ internal sealed class ProcessTreeMonitor : IDisposable
     private nint _pdhQuery;
     private bool _pdhFailed;
     private bool _disposed;
+    private readonly List<nint> _cachedCounters = [];
+    private HashSet<int> _cachedPids = [];
+    private DateTime _lastExpandUtc = DateTime.MinValue;
+    private bool _hasPrimedQuery;
 
     public ProcessTreeMonitor(int rootPid = 0)
     {
@@ -118,85 +122,92 @@ internal sealed class ProcessTreeMonitor : IDisposable
                 return null;
             }
 
-            // Expand all GPU Engine utilization counters for matching pid_<pid>_ instances
-            uint bufLen = 0;
-            var status = PdhExpandWildCardPathW(null, @"\GPU Engine(*)\Utilization Percentage", null, ref bufLen, 0);
-            if (
-                bufLen == 0
-                || (
-                    status != 0 && unchecked((uint)status) != 0x800007D2 /* PDH_MORE_DATA */
+            var pidsChanged = !_cachedPids.SetEquals(pids);
+            var stale = (DateTime.UtcNow - _lastExpandUtc).TotalSeconds >= 30.0;
+            if (pidsChanged || stale)
+            {
+                ClearCachedCounters();
+                _cachedPids = [.. pids];
+                _lastExpandUtc = DateTime.UtcNow;
+                _hasPrimedQuery = false;
+
+                uint bufLen = 0;
+                var status = PdhExpandWildCardPathW(null, @"\GPU Engine(*)\Utilization Percentage", null, ref bufLen, 0);
+                if (
+                    bufLen > 0
+                    && (
+                        status == 0 || unchecked((uint)status) == 0x800007D2 /* PDH_MORE_DATA */
+                    )
                 )
-            )
-            {
-                return null;
-            }
-
-            var buf = new char[bufLen];
-            status = PdhExpandWildCardPathW(null, @"\GPU Engine(*)\Utilization Percentage", buf, ref bufLen, 0);
-            if (status != 0)
-            {
-                return null;
-            }
-
-            var paths = new string(buf, 0, (int)bufLen).Split('\0', StringSplitOptions.RemoveEmptyEntries);
-            var matchedCounters = new List<nint>();
-
-            foreach (var counterPath in paths)
-            {
-                bool matchesTree = false;
-                foreach (var pid in pids)
                 {
-                    if (counterPath.Contains($"pid_{pid}_", StringComparison.OrdinalIgnoreCase))
+                    var buf = new char[bufLen];
+                    if (PdhExpandWildCardPathW(null, @"\GPU Engine(*)\Utilization Percentage", buf, ref bufLen, 0) == 0)
                     {
-                        matchesTree = true;
-                        break;
+                        var paths = new string(buf, 0, (int)bufLen).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+                        foreach (var counterPath in paths)
+                        {
+                            bool matchesTree = false;
+                            foreach (var pid in pids)
+                            {
+                                if (counterPath.Contains($"pid_{pid}_", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    matchesTree = true;
+                                    break;
+                                }
+                            }
+
+                            if (matchesTree && PdhAddEnglishCounterW(_pdhQuery, counterPath, 0, out var hCounter) == 0)
+                            {
+                                _cachedCounters.Add(hCounter);
+                            }
+                        }
                     }
                 }
-
-                if (matchesTree && PdhAddEnglishCounterW(_pdhQuery, counterPath, 0, out var hCounter) == 0)
-                {
-                    matchedCounters.Add(hCounter);
-                }
             }
 
-            if (matchedCounters.Count == 0)
+            if (_cachedCounters.Count == 0)
             {
                 return null;
             }
 
-            try
+            if (PdhCollectQueryData(_pdhQuery) != 0)
             {
-                if (PdhCollectQueryData(_pdhQuery) != 0)
-                {
-                    return null;
-                }
-
-                double sum = 0;
-                int valid = 0;
-                foreach (var hCounter in matchedCounters)
-                {
-                    if (PdhGetFormattedCounterValue(hCounter, PDH_FMT_DOUBLE, out _, out var val) == 0 && val.CStatus == 0)
-                    {
-                        sum += val.doubleValue;
-                        valid++;
-                    }
-                }
-
-                return valid > 0 ? Math.Round(Math.Clamp(sum, 0.0, 100.0), 1) : null;
+                return null;
             }
-            finally
+
+            if (!_hasPrimedQuery)
             {
-                foreach (var hCounter in matchedCounters)
+                _hasPrimedQuery = true;
+                return null;
+            }
+
+            double sum = 0;
+            int valid = 0;
+            foreach (var hCounter in _cachedCounters)
+            {
+                if (PdhGetFormattedCounterValue(hCounter, PDH_FMT_DOUBLE, out _, out var val) == 0 && val.CStatus == 0)
                 {
-                    PdhRemoveCounter(hCounter);
+                    sum += val.doubleValue;
+                    valid++;
                 }
             }
+
+            return valid > 0 ? Math.Round(Math.Clamp(sum, 0.0, 100.0), 1) : null;
         }
         catch
         {
             _pdhFailed = true;
             return null;
         }
+    }
+
+    private void ClearCachedCounters()
+    {
+        foreach (var hCounter in _cachedCounters)
+        {
+            PdhRemoveCounter(hCounter);
+        }
+        _cachedCounters.Clear();
     }
 
     private static HashSet<int> GetProcessTreePids(int rootPid)
@@ -265,6 +276,7 @@ internal sealed class ProcessTreeMonitor : IDisposable
                 return;
             }
             _disposed = true;
+            ClearCachedCounters();
             if (_pdhQuery != 0)
             {
                 PdhCloseQuery(_pdhQuery);
