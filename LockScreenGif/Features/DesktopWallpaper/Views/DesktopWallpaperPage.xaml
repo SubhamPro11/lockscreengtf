@@ -600,7 +600,7 @@
                                     </ComboBox>
                                     <Button Content="Next"
                                             Command="{x:Bind ViewModel.RotateNextCommand}"
-                                            Style="{StaticResource GlassSecondaryButtonStyle}"
+                                            Style="{StaticResource GlassButtonStyle}"
                                             AutomationProperties.Name="Rotate to next wallpaper" />
                                 </StackPanel>
                             </Grid>
