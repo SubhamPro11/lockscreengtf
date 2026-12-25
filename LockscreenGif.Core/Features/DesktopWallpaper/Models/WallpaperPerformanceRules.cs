@@ -47,6 +47,7 @@ public sealed class WallpaperPerformanceRules
 
         return baseFps;
     }
+
     public bool LowerDecodeQuality { get; set; }
     public bool PreferMpvForVideos { get; set; } = true;
     public bool OptimizeHighSpecVideosOnImport { get; set; }

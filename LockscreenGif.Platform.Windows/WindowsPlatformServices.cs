@@ -310,11 +310,7 @@ public sealed class WindowsPowerAndSessionProvider : IPowerAndSessionProvider, I
 
     private void StartSessionListener()
     {
-        _listenerThread = new Thread(SessionListenerLoop)
-        {
-            IsBackground = true,
-            Name = "LockscreenGif.SessionLockListener",
-        };
+        _listenerThread = new Thread(SessionListenerLoop) { IsBackground = true, Name = "LockscreenGif.SessionLockListener" };
         _listenerThread.Start();
     }
 
@@ -338,7 +334,12 @@ public sealed class WindowsPowerAndSessionProvider : IPowerAndSessionProvider, I
         }
 
         _wndProcDelegate = ListenerWndProc;
-        SetWindowLongPtr(hwnd, -4 /* GWLP_WNDPROC */, Marshal.GetFunctionPointerForDelegate(_wndProcDelegate));
+        SetWindowLongPtr(
+            hwnd,
+            -4 /* GWLP_WNDPROC */
+            ,
+            Marshal.GetFunctionPointerForDelegate(_wndProcDelegate)
+        );
         _messageHwnd = hwnd;
 
         var registered = WTSRegisterSessionNotification(hwnd, NotifyForThisSession);

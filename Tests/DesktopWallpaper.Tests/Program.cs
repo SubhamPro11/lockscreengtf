@@ -923,8 +923,17 @@ RunTest(
         Assert(saver.EffectiveTargetFps == 30, $"Expected 30 FPS cap in Energy Saver, got {saver.EffectiveTargetFps}");
 
         rules.AllowHighFrameRateOnBattery = true;
-        var overrideBattery = WallpaperPolicyEvaluator.Evaluate(rules, new PowerAndSessionSnapshot(true, true, false, false), coverage, 0, null);
-        Assert(overrideBattery.EffectiveTargetFps == 144, $"Expected 144 FPS when AllowHighFrameRateOnBattery=true, got {overrideBattery.EffectiveTargetFps}");
+        var overrideBattery = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(true, true, false, false),
+            coverage,
+            0,
+            null
+        );
+        Assert(
+            overrideBattery.EffectiveTargetFps == 144,
+            $"Expected 144 FPS when AllowHighFrameRateOnBattery=true, got {overrideBattery.EffectiveTargetFps}"
+        );
     }
 );
 
