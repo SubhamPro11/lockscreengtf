@@ -873,6 +873,61 @@ RunTest(
     }
 );
 
+RunTest(
+    "WallpaperPolicyEvaluator pauses when IsWorkstationLocked is true and resumes when false",
+    () =>
+    {
+        var rules = new WallpaperPerformanceRules { PauseWhenLockedOrDisplayOff = true };
+        var coverage = new CoverageSnapshot(false, false);
+
+        var lockedDecision = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(false, false, IsWorkstationLocked: true, false),
+            coverage,
+            0,
+            null
+        );
+        Assert(lockedDecision.PauseReason == "Paused: screen locked", "Expected Paused: screen locked when locked");
+
+        var unlockedDecision = WallpaperPolicyEvaluator.Evaluate(
+            rules,
+            new PowerAndSessionSnapshot(false, false, IsWorkstationLocked: false, false),
+            coverage,
+            0,
+            null
+        );
+        Assert(unlockedDecision.PauseReason == null, "Expected no pause reason when unlocked");
+    }
+);
+
+RunTest(
+    "Adaptive frame pacing caps FPS at 30 on battery or Energy Saver unless AllowHighFrameRateOnBattery is enabled",
+    () =>
+    {
+        var rules = new WallpaperPerformanceRules
+        {
+            TargetFps = 144,
+            PauseOnBattery = false,
+            PauseInBatterySaver = false,
+        };
+        Assert(!rules.AllowHighFrameRateOnBattery, "AllowHighFrameRateOnBattery should default to false");
+
+        var coverage = new CoverageSnapshot(false, false);
+        var ac = WallpaperPolicyEvaluator.Evaluate(rules, new PowerAndSessionSnapshot(false, false, false, false), coverage, 0, null);
+        Assert(ac.EffectiveTargetFps == 144, $"Expected 144 FPS on AC, got {ac.EffectiveTargetFps}");
+
+        var battery = WallpaperPolicyEvaluator.Evaluate(rules, new PowerAndSessionSnapshot(true, false, false, false), coverage, 0, null);
+        Assert(battery.EffectiveTargetFps == 30, $"Expected 30 FPS cap on battery, got {battery.EffectiveTargetFps}");
+
+        var saver = WallpaperPolicyEvaluator.Evaluate(rules, new PowerAndSessionSnapshot(false, true, false, false), coverage, 0, null);
+        Assert(saver.EffectiveTargetFps == 30, $"Expected 30 FPS cap in Energy Saver, got {saver.EffectiveTargetFps}");
+
+        rules.AllowHighFrameRateOnBattery = true;
+        var overrideBattery = WallpaperPolicyEvaluator.Evaluate(rules, new PowerAndSessionSnapshot(true, true, false, false), coverage, 0, null);
+        Assert(overrideBattery.EffectiveTargetFps == 144, $"Expected 144 FPS when AllowHighFrameRateOnBattery=true, got {overrideBattery.EffectiveTargetFps}");
+    }
+);
+
 Console.WriteLine($"All {testsRun} desktop wallpaper tests passed.");
 
 file sealed class FakeSingletonHost

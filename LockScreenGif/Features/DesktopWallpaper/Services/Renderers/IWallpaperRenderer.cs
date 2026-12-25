@@ -20,6 +20,7 @@ public interface IWallpaperRenderer : IAsyncDisposable
     Task SetVolumeAsync(double volume);
     Task SetMutedAsync(bool muted);
     Task SetPlaybackRateAsync(double rate);
+    Task SetMaxFpsAsync(int maxFps) => Task.CompletedTask;
     Task SetFitModeAsync(WallpaperFitMode fitMode);
     Task SetAppearanceAsync(WallpaperAppearance appearance);
     Task PostWebMessageAsJsonAsync(string json);

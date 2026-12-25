@@ -842,6 +842,18 @@ public static class WallpaperPlayerProcess
                 }
                 break;
 
+            case "FPS":
+                if (int.TryParse(arg, NumberStyles.Integer, CultureInfo.InvariantCulture, out var maxFps))
+                {
+                    var clampedFps = Math.Clamp(maxFps, 15, 144);
+                    foreach (var r in _renderers)
+                    {
+                        await r.SetMaxFpsAsync(clampedFps);
+                    }
+                    await responseWriter.WriteLineAsync("OK FPS");
+                }
+                break;
+
             case "APPEARANCE":
                 {
                     var appearanceArgs = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);

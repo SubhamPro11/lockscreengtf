@@ -61,6 +61,7 @@ internal static class Program
         ActivityTimingTests.Run();
         await ShutdownProgressTests.RunAsync();
         await ProtocolTests.RunAsync();
+        GrantAllowlistTests.Run();
         await PermissionScopeTests.RunAsync();
         await ProtectedMetadataTests.RunAsync();
         Console.WriteLine("All isolated tracing checks passed. No elevation or native tracing was requested.");

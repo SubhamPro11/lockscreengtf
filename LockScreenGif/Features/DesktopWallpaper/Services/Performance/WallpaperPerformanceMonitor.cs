@@ -37,7 +37,10 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
     private string? _currentAutoMuteReason;
 
     public Func<global::System.Threading.Tasks.Task<string?>>? HwdecQueryCallback { get; set; }
+    public Func<int, global::System.Threading.Tasks.Task>? EffectiveFpsChangedCallback { get; set; }
     public WallpaperPowerMode EffectivePowerMode { get; private set; } = WallpaperPowerMode.Balanced;
+    public int EffectiveTargetFps { get; private set; } = 60;
+    private int _lastAppliedTargetFps = -1;
 
     private Thread? _hookThread;
     private uint _hookThreadId;
@@ -442,6 +445,15 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             awayThreshold
         );
         EffectivePowerMode = decision.EffectivePowerMode;
+        EffectiveTargetFps = decision.EffectiveTargetFps;
+        if (_lastAppliedTargetFps != decision.EffectiveTargetFps)
+        {
+            _lastAppliedTargetFps = decision.EffectiveTargetFps;
+            if (EffectiveFpsChangedCallback != null)
+            {
+                _ = EffectiveFpsChangedCallback(decision.EffectiveTargetFps);
+            }
+        }
         var triggerReason = decision.PauseReason;
         WallpaperKeepAwakeHelper.SetKeepAwake(Rules.KeepPcAwakeWhilePlaying && triggerReason == null);
         UpdateAwayTimerState(isAwayPaused: string.Equals(triggerReason, "Paused: you're away", StringComparison.Ordinal));

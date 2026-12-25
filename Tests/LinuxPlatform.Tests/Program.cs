@@ -224,9 +224,20 @@ RunTest(
             );
             Assert(customStore.LogDirectory == Path.Combine(customState, "lockscreengif", "logs"), "XDG_STATE_HOME mismatch");
 
-            customStore.SaveSettings(new WallpaperPersistentSettings { LastActiveWallpaperId = "wp-linux" });
-            var loaded = customStore.LoadSettings();
+            customStore.SaveSettingsAsync(new WallpaperPersistentSettings { LastActiveWallpaperId = "wp-linux" }).GetAwaiter().GetResult();
+            var loaded = customStore.LoadSettingsAsync().GetAwaiter().GetResult();
             Assert(loaded.LastActiveWallpaperId == "wp-linux", "Settings round-trip failed");
+            Assert(!File.Exists(customStore.SettingsFilePath + ".tmp"), "Atomic save should not leave .tmp file behind");
+
+            // Simulate interrupted mid-write .tmp file: original settings must remain intact
+            File.WriteAllText(customStore.SettingsFilePath + ".tmp", "{truncated");
+            var stillIntact = customStore.LoadSettingsAsync().GetAwaiter().GetResult();
+            Assert(stillIntact.LastActiveWallpaperId == "wp-linux", "Original settings must remain intact if .tmp is incomplete");
+
+            // Corrupt settings file: LoadSettingsAsync must return defaults without throwing
+            File.WriteAllText(customStore.SettingsFilePath, "{corrupt json!!!");
+            var corruptFallback = customStore.LoadSettingsAsync().GetAwaiter().GetResult();
+            Assert(corruptFallback.LastActiveWallpaperId == null, "Corrupt settings should fall back to defaults");
 
             Directory.CreateDirectory(customStore.WallpaperCacheDirectory);
             var oldJobDir = Path.Combine(customStore.WallpaperCacheDirectory, "job-old");

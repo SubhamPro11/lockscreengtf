@@ -52,7 +52,7 @@ public partial class MainWindow : Window
         _coverageDetector = new LinuxCoverageDetector(_env, _detector);
         _optimizer = new LinuxMediaOptimizerService(_env, _paths);
         _statsProvider = new LinuxProcessStatsProvider(_procFs);
-        _settings = _paths.LoadSettings();
+        _settings = _paths.LoadSettingsAsync().GetAwaiter().GetResult();
 
         CleanupOnStartup();
         LoadInitialState();
@@ -347,7 +347,7 @@ public partial class MainWindow : Window
         rules.PauseInBatterySaver = PauseSaverCheck.IsChecked == true;
         rules.PauseWhenLockedOrDisplayOff = PauseLockedCheck.IsChecked == true;
         rules.PauseWhenDesktopCovered = PauseCoveredCheck.IsChecked == true;
-        _paths.SaveSettings(_settings);
+        await _paths.SaveSettingsAsync(_settings);
 
         await EvaluatePolicyAsync();
     }

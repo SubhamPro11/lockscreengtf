@@ -240,6 +240,9 @@ public sealed class MpvWallpaperPlayer : IWallpaperRenderer
             $"{{\"command\":[\"set_property\",\"speed\",{Math.Clamp(rate, 0.25, 4.0).ToString("F2", CultureInfo.InvariantCulture)}]}}"
         );
 
+    public Task SetMaxFpsAsync(int maxFps) =>
+        SendAsync($"{{\"command\":[\"set_property\",\"override-display-fps\",{Math.Clamp(maxFps, 15, 144)}]}}");
+
     public Task SetFitModeAsync(WallpaperFitMode fitMode) =>
         SendAsync($"{{\"command\":[\"set_property\",\"panscan\",{(fitMode == WallpaperFitMode.Fill ? "1.0" : "0.0")}]}}");
 

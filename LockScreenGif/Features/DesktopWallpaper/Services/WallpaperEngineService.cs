@@ -130,6 +130,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
     {
         _performanceMonitor = new WallpaperPerformanceMonitor(this);
         _performanceMonitor.HwdecQueryCallback = () => SendCommandAsync("GET_HWDEC", timeoutMs: 1000);
+        _performanceMonitor.EffectiveFpsChangedCallback = fps => SendCommandAsync($"FPS {fps}", timeoutMs: 1000);
         _audioCaptureService.SpectrumReady += OnAudioSpectrumReady;
         _performanceMonitor.AutoMuteStateChanged += OnAutoMuteStateChanged;
         _performanceMonitor.AutoPauseStateChanged += OnAutoPauseStateChangedForAudio;

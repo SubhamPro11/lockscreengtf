@@ -322,6 +322,7 @@ public sealed class WallpaperLibraryService : IWallpaperLibraryService, IDisposa
         try
         {
             await SaveSettingsInternalAsync();
+            UpdatePlaylistTimer();
         }
         finally
         {

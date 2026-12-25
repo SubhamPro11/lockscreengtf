@@ -649,6 +649,20 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
         }
     }
 
+    public bool AllowHighFrameRateOnBattery
+    {
+        get => _engineService.PerformanceMonitor.Rules.AllowHighFrameRateOnBattery;
+        set
+        {
+            if (_engineService.PerformanceMonitor.Rules.AllowHighFrameRateOnBattery != value)
+            {
+                _engineService.PerformanceMonitor.Rules.AllowHighFrameRateOnBattery = value;
+                OnPropertyChanged();
+                _ = _libraryService.SaveSettingsAsync();
+            }
+        }
+    }
+
     public bool PauseWhenLockedOrDisplayOff
     {
         get => _engineService.PerformanceMonitor.Rules.PauseWhenLockedOrDisplayOff;

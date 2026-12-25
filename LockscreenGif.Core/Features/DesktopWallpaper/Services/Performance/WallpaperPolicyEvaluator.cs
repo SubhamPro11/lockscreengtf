@@ -3,7 +3,11 @@ using LockscreenGif.Features.DesktopWallpaper.Models;
 
 namespace LockscreenGif.Features.DesktopWallpaper.Services.Performance;
 
-public readonly record struct WallpaperPolicyDecision(WallpaperPowerMode EffectivePowerMode, string? PauseReason);
+public readonly record struct WallpaperPolicyDecision(
+    WallpaperPowerMode EffectivePowerMode,
+    string? PauseReason,
+    int EffectiveTargetFps = 60
+);
 
 public static class WallpaperPolicyEvaluator
 {
@@ -79,6 +83,7 @@ public static class WallpaperPolicyEvaluator
             triggerReason = "Paused: covered by a window";
         }
 
-        return new WallpaperPolicyDecision(effectivePowerMode, triggerReason);
+        var effectiveTargetFps = rules.GetEffectiveTargetFps(power.IsOnBattery, power.IsBatterySaverOn);
+        return new WallpaperPolicyDecision(effectivePowerMode, triggerReason, effectiveTargetFps);
     }
 }

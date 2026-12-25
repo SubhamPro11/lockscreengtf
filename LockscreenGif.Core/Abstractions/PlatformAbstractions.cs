@@ -45,6 +45,11 @@ public readonly record struct PowerAndSessionSnapshot(
 public interface IPowerAndSessionProvider
 {
     PowerAndSessionSnapshot GetSnapshot();
+    event EventHandler<bool>? SessionLockStateChanged
+    {
+        add { }
+        remove { }
+    }
 }
 
 public readonly record struct CoverageSnapshot(bool IsFullscreenActive, bool IsDesktopCovered);
@@ -64,8 +69,8 @@ public interface IAppPathsAndSettingsStore
     string LogDirectory { get; }
     string WallpaperCacheDirectory { get; }
     string SettingsFilePath { get; }
-    WallpaperPersistentSettings LoadSettings();
-    void SaveSettings(WallpaperPersistentSettings settings);
+    Task<WallpaperPersistentSettings> LoadSettingsAsync();
+    Task SaveSettingsAsync(WallpaperPersistentSettings settings);
 }
 
 public sealed record UpdateReleaseInfo(string TagName, string ReleaseUrl, string? Notes, string? AssetDownloadUrl);

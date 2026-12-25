@@ -25,6 +25,7 @@ public sealed class WallpaperPerformanceRules
     public bool PauseWhenDesktopCovered { get; set; } = true;
     public bool PauseOnBattery { get; set; } = true;
     public bool PauseInBatterySaver { get; set; } = true;
+    public bool AllowHighFrameRateOnBattery { get; set; } = false;
     public bool PauseWhenLockedOrDisplayOff { get; set; } = true;
     public int TargetFps { get; set; } = 60;
     public bool IsAdaptiveFps => TargetFps == -1;
@@ -35,6 +36,17 @@ public sealed class WallpaperPerformanceRules
             <= 0 => 60,
             _ => TargetFps,
         };
+
+    public int GetEffectiveTargetFps(bool isOnBattery, bool isBatterySaverOn)
+    {
+        var baseFps = EffectiveFps;
+        if ((isOnBattery || isBatterySaverOn) && !AllowHighFrameRateOnBattery)
+        {
+            return Math.Min(baseFps, 30);
+        }
+
+        return baseFps;
+    }
     public bool LowerDecodeQuality { get; set; }
     public bool PreferMpvForVideos { get; set; } = true;
     public bool OptimizeHighSpecVideosOnImport { get; set; }

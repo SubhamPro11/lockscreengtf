@@ -63,12 +63,8 @@ internal static class Program
                             );
                             break;
                         case "Grant":
-                            if (request.Path is null || request.Path.Length > 4096)
-                            {
-                                throw new InvalidDataException("Invalid path.");
-                            }
-
-                            reply = new(1, request.Id, await repair.GrantAsync(request.Path, request.Write));
+                            var validatedPath = HelperPathAllowlist.ValidateGrantPath(request.Path, [repair.Root]);
+                            reply = new(1, request.Id, await repair.GrantAsync(validatedPath, request.Write));
                             break;
                         case "StartTrace":
                             if (

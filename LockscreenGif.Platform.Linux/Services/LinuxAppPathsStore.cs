@@ -35,18 +35,26 @@ public sealed class LinuxAppPathsStore : IAppPathsAndSettingsStore
         return !string.IsNullOrWhiteSpace(value) ? value.Trim() : fallback;
     }
 
-    public WallpaperPersistentSettings LoadSettings()
+    public async Task<WallpaperPersistentSettings> LoadSettingsAsync()
     {
         if (!File.Exists(SettingsFilePath))
         {
             return new WallpaperPersistentSettings();
         }
 
-        var json = File.ReadAllText(SettingsFilePath);
-        return JsonSerializer.Deserialize<WallpaperPersistentSettings>(json) ?? new WallpaperPersistentSettings();
+        try
+        {
+            var json = await File.ReadAllTextAsync(SettingsFilePath).ConfigureAwait(false);
+            return JsonSerializer.Deserialize<WallpaperPersistentSettings>(json) ?? new WallpaperPersistentSettings();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceWarning($"Failed to load settings from {SettingsFilePath}; returning defaults. {ex.Message}");
+            return new WallpaperPersistentSettings();
+        }
     }
 
-    public void SaveSettings(WallpaperPersistentSettings settings)
+    public async Task SaveSettingsAsync(WallpaperPersistentSettings settings)
     {
         var dir = Path.GetDirectoryName(SettingsFilePath);
         if (!string.IsNullOrEmpty(dir))
@@ -55,7 +63,27 @@ public sealed class LinuxAppPathsStore : IAppPathsAndSettingsStore
         }
 
         var json = JsonSerializer.Serialize(settings);
-        File.WriteAllText(SettingsFilePath, json);
+        var tmpPath = SettingsFilePath + ".tmp";
+        try
+        {
+            await File.WriteAllTextAsync(tmpPath, json).ConfigureAwait(false);
+            File.Move(tmpPath, SettingsFilePath, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tmpPath))
+                {
+                    File.Delete(tmpPath);
+                }
+            }
+            catch
+            {
+                // Ignore cleanup failure.
+            }
+            throw;
+        }
     }
 
     public void CleanupStaleCache(TimeSpan maxAge, long maxTotalBytes = 256L * 1024 * 1024)
