@@ -23,6 +23,8 @@ public sealed class WallpaperPerformanceRules
     public bool ResumeWallpaperOnStartup { get; set; } = false;
     public bool PauseWhenFullscreenAppActive { get; set; } = true;
     public bool PauseWhenDesktopCovered { get; set; } = true;
+    public Services.Performance.CoverageSensitivity CoverageSensitivity { get; set; } = Services.Performance.CoverageSensitivity.Balanced;
+    public System.Collections.Generic.List<string> IgnoreCoverageProcessNames { get; } = [];
     public bool PauseOnBattery { get; set; } = true;
     public bool PauseInBatterySaver { get; set; } = true;
     public bool AllowHighFrameRateOnBattery { get; set; } = false;

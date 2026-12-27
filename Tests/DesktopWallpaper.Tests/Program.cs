@@ -937,6 +937,165 @@ RunTest(
     }
 );
 
+RunTest(
+    "PureDesktopCoverageEvaluator handles all Phase 1 coverage scenarios and runs 50 windows under 1 ms",
+    () =>
+    {
+        var mon1 = new CoverageMonitorInfo("mon1", new CoverageRect(0, 0, 1920, 1080), new CoverageRect(0, 0, 1920, 1032));
+        var mon2 = new CoverageMonitorInfo("mon2", new CoverageRect(-1920, 0, 0, 1080), new CoverageRect(-1920, 0, 0, 1032));
+        var monMixedDpi = new CoverageMonitorInfo("mon3", new CoverageRect(1920, 0, 5760, 2160), new CoverageRect(1920, 0, 5760, 2088));
+
+        static CoverageWindowInfo Win(
+            string proc,
+            CoverageRect bounds,
+            int z = 0,
+            bool visible = true,
+            bool minimized = false,
+            bool cloaked = false,
+            bool currentVd = true,
+            long exStyle = 0,
+            int alpha = 255,
+            bool colorKey = false,
+            bool mainWin = false,
+            bool wpWin = false,
+            bool shell = false
+        ) =>
+            new(
+                z + 100,
+                proc,
+                "TestClass",
+                bounds,
+                z,
+                visible,
+                minimized,
+                cloaked,
+                currentVd,
+                exStyle,
+                alpha,
+                colorKey,
+                mainWin,
+                wpWin,
+                shell
+            );
+
+        // Zero windows
+        var rZero = PureDesktopCoverageEvaluator.Evaluate([], [mon1]);
+        Assert(!rZero.AllMonitorsCovered && rZero.Monitors[0].CoveredFraction == 0.0, "Zero windows should be uncovered");
+
+        // Single maximized
+        var rMax = PureDesktopCoverageEvaluator.Evaluate([Win("notepad", mon1.WorkArea)], [mon1]);
+        Assert(rMax.AllMonitorsCovered && rMax.Monitors[0].CoveredFraction == 1.0, "Single maximized should cover 100%");
+
+        // Two snapped halves with 4px Windows snap gap (1920 - 4 = 1916 => 99.79% >= 95%)
+        var leftHalf = Win("code", new CoverageRect(0, 0, 958, 1032), z: 0);
+        var rightHalf = Win("chrome", new CoverageRect(962, 0, 1920, 1032), z: 1);
+        var rSnapped = PureDesktopCoverageEvaluator.Evaluate([leftHalf, rightHalf], [mon1]);
+        Assert(rSnapped.AllMonitorsCovered && rSnapped.Monitors[0].CoveredFraction > 0.99, "Two snapped halves should cover >99%");
+
+        // Three tiles
+        var tile1 = Win("code", new CoverageRect(0, 0, 958, 1032), z: 0);
+        var tile2 = Win("chrome", new CoverageRect(962, 0, 1920, 514), z: 1);
+        var tile3 = Win("wt", new CoverageRect(962, 518, 1920, 1032), z: 2);
+        var rTiles = PureDesktopCoverageEvaluator.Evaluate([tile1, tile2, tile3], [mon1]);
+        Assert(rTiles.AllMonitorsCovered && rTiles.Monitors[0].CoveredFraction > 0.99, "Three tiles should cover");
+
+        // 90% window vs 95% vs 98% thresholds
+        var win90 = Win("app", new CoverageRect(0, 0, 1728, 1032)); // 1728/1920 = 90.0%
+        var win95 = Win("app", new CoverageRect(0, 0, 1824, 1032)); // 1824/1920 = 95.0%
+        Assert(
+            !PureDesktopCoverageEvaluator.Evaluate([win90], [mon1], new CoverageSettings(CoverageSensitivity.Balanced)).AllMonitorsCovered,
+            "90% should NOT cover at Balanced (95%)"
+        );
+        Assert(
+            PureDesktopCoverageEvaluator.Evaluate([win90], [mon1], new CoverageSettings(CoverageSensitivity.Early)).AllMonitorsCovered,
+            "90% SHOULD cover at Early (90%)"
+        );
+        Assert(
+            PureDesktopCoverageEvaluator.Evaluate([win95], [mon1], new CoverageSettings(CoverageSensitivity.Balanced)).AllMonitorsCovered,
+            "95% exact SHOULD cover at Balanced (95%)"
+        );
+        Assert(
+            !PureDesktopCoverageEvaluator.Evaluate([win95], [mon1], new CoverageSettings(CoverageSensitivity.Strict)).AllMonitorsCovered,
+            "95% should NOT cover at Strict (98%)"
+        );
+
+        // Covering window on another monitor only
+        var rOtherMon = PureDesktopCoverageEvaluator.Evaluate([Win("notepad", mon2.WorkArea)], [mon1, mon2]);
+        Assert(
+            !rOtherMon.Monitors[0].Covered && rOtherMon.Monitors[1].Covered && !rOtherMon.AllMonitorsCovered && rOtherMon.AnyMonitorCovered,
+            "Only mon2 covered"
+        );
+
+        // Excluded states: minimized, cloaked, other VD, transparent overlay, click-through, tool window, wallpaper host/player
+        var ignoredWindows = new[]
+        {
+            Win("notepad", mon1.WorkArea, minimized: true),
+            Win("settings", mon1.WorkArea, cloaked: true),
+            Win("chrome", mon1.WorkArea, currentVd: false),
+            Win("overlay", mon1.WorkArea, exStyle: PureDesktopCoverageEvaluator.WsExLayered, alpha: 180),
+            Win("clickthru", mon1.WorkArea, exStyle: PureDesktopCoverageEvaluator.WsExTransparent),
+            Win("tool", mon1.WorkArea, exStyle: PureDesktopCoverageEvaluator.WsExToolWindow),
+            Win("LockscreenGif", mon1.WorkArea, wpWin: true),
+            Win("explorer", mon1.Bounds, shell: true),
+        };
+        var rIgnored = PureDesktopCoverageEvaluator.Evaluate(ignoredWindows, [mon1]);
+        Assert(!rIgnored.AllMonitorsCovered && rIgnored.Monitors[0].CoveredFraction == 0.0, "All ignored windows must contribute 0%");
+
+        // Our own main window maximized MUST count
+        var rOurMain = PureDesktopCoverageEvaluator.Evaluate([Win("LockscreenGif", mon1.WorkArea, mainWin: true)], [mon1]);
+        Assert(rOurMain.AllMonitorsCovered, "Our own main window maximized MUST count");
+
+        // Small always-on-top window
+        var rSmall = PureDesktopCoverageEvaluator.Evaluate([Win("calc", new CoverageRect(100, 100, 420, 600))], [mon1]);
+        Assert(!rSmall.AllMonitorsCovered && rSmall.Monitors[0].CoveredFraction < 0.1, "Small window must not cover");
+
+        // Negative monitor coordinates + mixed DPI
+        var rNegMixed = PureDesktopCoverageEvaluator.Evaluate(
+            [Win("a", mon2.WorkArea), Win("b", monMixedDpi.WorkArea)],
+            [mon2, monMixedDpi]
+        );
+        Assert(rNegMixed.AllMonitorsCovered, "Negative coordinates and mixed DPI monitors should both be covered");
+
+        // Work area fallback to bounds when work area is empty
+        var emptyWorkMon = new CoverageMonitorInfo("monEmptyWork", new CoverageRect(0, 0, 1920, 1080), default);
+        Assert(
+            PureDesktopCoverageEvaluator.Evaluate([Win("app", new CoverageRect(0, 0, 1920, 1080))], [emptyWorkMon]).AllMonitorsCovered,
+            "Empty work area should fall back to monitor bounds"
+        );
+
+        // Zero-size and inverted rectangles
+        var rBadRects = PureDesktopCoverageEvaluator.Evaluate(
+            [Win("a", new CoverageRect(100, 100, 100, 500)), Win("b", new CoverageRect(500, 500, 100, 100))],
+            [mon1]
+        );
+        Assert(!rBadRects.AllMonitorsCovered && rBadRects.Monitors[0].CoveredFraction == 0.0, "Zero/inverted rects should be ignored");
+
+        // Ignore list
+        var rIgnoreProc = PureDesktopCoverageEvaluator.Evaluate(
+            [Win("rainmeter.exe", mon1.WorkArea)],
+            [mon1],
+            new CoverageSettings(CoverageSensitivity.Balanced, ["rainmeter"])
+        );
+        Assert(!rIgnoreProc.AllMonitorsCovered, "Ignored process should not count");
+
+        // Performance: 50 windows < 1 ms average
+        var fifty = new List<CoverageWindowInfo>(50);
+        for (int i = 0; i < 50; i++)
+        {
+            fifty.Add(Win($"app{i}", new CoverageRect(i * 15, i * 10, i * 15 + 400, i * 10 + 300), z: i));
+        }
+        PureDesktopCoverageEvaluator.Evaluate(fifty, [mon1]); // JIT warmup
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 100; i++)
+        {
+            PureDesktopCoverageEvaluator.Evaluate(fifty, [mon1]);
+        }
+        sw.Stop();
+        var avgMs = sw.Elapsed.TotalMilliseconds / 100.0;
+        Assert(avgMs < 1.0, $"Expected 50-window evaluation < 1 ms, got {avgMs:F3} ms");
+    }
+);
+
 Console.WriteLine($"All {testsRun} desktop wallpaper tests passed.");
 
 file sealed class FakeSingletonHost
