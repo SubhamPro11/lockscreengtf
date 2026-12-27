@@ -53,6 +53,8 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
     private bool _disposed;
     private bool? _lastLoggedLockState;
     private readonly ThreadQosController _monitorQos = new("PerformanceMonitor");
+    private readonly CoverageHysteresis _coverageHysteresis = new();
+    private DateTimeOffset _lastCoalesceEvalUtc = DateTimeOffset.MinValue;
 
     public WallpaperPerformanceRules Rules { get; } = new();
     public WallpaperResourceUsage LastResourceUsage { get; private set; }
@@ -114,12 +116,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             UpdateMetricsTimerState();
         }
 
-        if (Rules.UseEventDrivenCoverage)
-        {
-            StartWinEventHookThread();
-            _fallbackTimer.Change(5000, 5000);
-        }
-
+        SyncCoverageMonitoringState();
         UpdateAwayTimerState();
         EvaluateRules();
     }
@@ -141,6 +138,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             _isAutoMuted = false;
             _currentAutoMuteReason = null;
             _coverageCertificateExpiresUtc = DateTime.MinValue;
+            _coverageHysteresis.Reset();
 
             if (_isAutoPaused)
             {
@@ -362,7 +360,27 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         }
     }
 
-    public void EvaluateNow() => EvaluateRules();
+    public void SyncCoverageMonitoringState()
+    {
+        var shouldRunCoverage = _isMonitoring && !_disposed && Rules.UseEventDrivenCoverage && Rules.PauseWhenDesktopCovered;
+        if (shouldRunCoverage)
+        {
+            StartWinEventHookThread();
+            _fallbackTimer.Change(5000, 5000);
+        }
+        else
+        {
+            StopWinEventHookThread();
+            _fallbackTimer.Change(Timeout.Infinite, Timeout.Infinite);
+            _coverageHysteresis.Reset();
+        }
+    }
+
+    public void EvaluateNow()
+    {
+        SyncCoverageMonitoringState();
+        EvaluateRules();
+    }
 
     private void EvaluateRules()
     {
@@ -408,39 +426,36 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         var isCovered = false;
         if (Rules.PauseWhenDesktopCovered && !isExcludedFromOcclusion && !isFullscreen)
         {
-            if (IsForegroundCoveringWorkArea95())
+            var covSettings = new CoverageSettings(Rules.CoverageSensitivity, Rules.IgnoreCoverageProcessNames, SpanAllMonitors: true);
+            var playerPid = ReadPlayerRootPid();
+            var eval = DesktopCoverageEvaluator.Evaluate(Environment.ProcessId, IsShellOrDesktopWindow, covSettings, playerPid);
+            if (_lastLoggedCoverageState != eval.OverallState)
             {
-                isCovered = true;
-            }
-            else if (Rules.UseEventDrivenCoverage)
-            {
-                var eval = DesktopCoverageEvaluator.Evaluate(Environment.ProcessId, IsShellOrDesktopWindow);
-                if (_lastLoggedCoverageState != eval.OverallState)
-                {
-                    _lastLoggedCoverageState = eval.OverallState;
-                    DesktopAttachHelper.LogAttach(
-                        $"Coverage state: {eval.OverallState} (monitors={eval.MonitorCount}, opaqueRects={eval.OpaqueWindowCount}, lastHook=0x{_lastHookEventType:X4})"
-                    );
-                }
-
-                if (eval.AllMonitorsCovered)
-                {
-                    _coverageCertificateExpiresUtc = DateTime.UtcNow.AddMilliseconds(DesktopCoverageEvaluator.CertificateAgeMs);
-                    isCovered = true;
-                }
-                else
-                {
-                    _coverageCertificateExpiresUtc = DateTime.MinValue;
-                }
-
-                WallpaperCoverageTimelineLog.Write(
-                    $"trigger=0x{_lastHookEventType:X4} fg95={isCovered} overall={eval.OverallState} {eval.DiagnosticSummary}"
+                _lastLoggedCoverageState = eval.OverallState;
+                DesktopAttachHelper.LogAttach(
+                    $"Coverage state: {eval.OverallState} (monitors={eval.MonitorCount}, opaqueRects={eval.OpaqueWindowCount}, lastHook=0x{_lastHookEventType:X4})"
                 );
             }
-            else if (IsForegroundAppMaximized())
+
+            var nowUtc = DateTimeOffset.UtcNow;
+            isCovered = _coverageHysteresis.Update(eval.AllMonitorsCovered, Rules.PauseWhenDesktopCovered, nowUtc);
+            var pendingDelay = _coverageHysteresis.GetRemainingDelayMs(nowUtc);
+            if (pendingDelay.HasValue)
             {
-                isCovered = true;
+                try
+                {
+                    _coalesceTimer.Change(pendingDelay.Value, Timeout.Infinite);
+                }
+                catch { }
             }
+
+            WallpaperCoverageTimelineLog.Write(
+                $"trigger=0x{_lastHookEventType:X4} rawCovered={eval.AllMonitorsCovered} debouncedCovered={isCovered} pendingMs={pendingDelay?.ToString() ?? "none"} overall={eval.OverallState} {eval.DiagnosticSummary}"
+            );
+        }
+        else
+        {
+            _coverageHysteresis.Update(false, Rules.PauseWhenDesktopCovered, DateTimeOffset.UtcNow);
         }
 
         var decision = WallpaperPolicyEvaluator.Evaluate(
@@ -872,10 +887,10 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             }
 
             AddHook(DesktopNativeMethods.EVENT_SYSTEM_FOREGROUND, DesktopNativeMethods.EVENT_SYSTEM_FOREGROUND);
-            AddHook(DesktopNativeMethods.EVENT_SYSTEM_MOVESIZESTART, DesktopNativeMethods.EVENT_SYSTEM_MOVESIZEEND);
+            AddHook(DesktopNativeMethods.EVENT_SYSTEM_MOVESIZEEND, DesktopNativeMethods.EVENT_SYSTEM_MOVESIZEEND);
             AddHook(DesktopNativeMethods.EVENT_SYSTEM_MINIMIZESTART, DesktopNativeMethods.EVENT_SYSTEM_MINIMIZEEND);
-            AddHook(DesktopNativeMethods.EVENT_OBJECT_CREATE, DesktopNativeMethods.EVENT_OBJECT_REORDER);
-            AddHook(DesktopNativeMethods.EVENT_OBJECT_STATECHANGE, DesktopNativeMethods.EVENT_OBJECT_LOCATIONCHANGE);
+            AddHook(DesktopNativeMethods.EVENT_OBJECT_DESTROY, DesktopNativeMethods.EVENT_OBJECT_HIDE);
+            AddHook(DesktopNativeMethods.EVENT_OBJECT_LOCATIONCHANGE, DesktopNativeMethods.EVENT_OBJECT_LOCATIONCHANGE);
             AddHook(DesktopNativeMethods.EVENT_OBJECT_CLOAKED, DesktopNativeMethods.EVENT_OBJECT_UNCLOAKED);
 
             DesktopAttachHelper.LogAttach($"WinEvent hooks installed on dedicated thread (tid={_hookThreadId}, count={hooks.Count})");
@@ -914,16 +929,24 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         uint dwmsEventTime
     )
     {
-        // Minimal callback work: ignore child-object noise and coalesce onto background timer.
-        if (idObject != 0 || !_isMonitoring || _disposed)
+        // Minimal callback work: top-level window events only (OBJID_WINDOW == 0, CHILDID_SELF == 0).
+        if (idObject != 0 || idChild != 0 || hwnd == 0 || !_isMonitoring || !Rules.PauseWhenDesktopCovered || _disposed)
         {
             return;
         }
 
         _lastHookEventType = eventType;
+        var now = DateTimeOffset.UtcNow;
+        var elapsedMs = (now - _lastCoalesceEvalUtc).TotalMilliseconds;
+        var delayMs = elapsedMs >= 100 ? 0 : Math.Max(10, (int)Math.Ceiling(100 - elapsedMs));
+        if (delayMs == 0)
+        {
+            _lastCoalesceEvalUtc = now;
+        }
+
         try
         {
-            _coalesceTimer.Change(60, Timeout.Infinite);
+            _coalesceTimer.Change(delayMs, Timeout.Infinite);
         }
         catch { }
     }

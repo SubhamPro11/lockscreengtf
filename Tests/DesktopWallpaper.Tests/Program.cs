@@ -1096,6 +1096,29 @@ RunTest(
     }
 );
 
+RunTest(
+    "CoverageHysteresis enforces 250ms cover, 400ms uncover, and immediate reset when disabled",
+    () =>
+    {
+        var h = new CoverageHysteresis();
+        var t0 = new DateTimeOffset(2026, 12, 27, 8, 0, 0, TimeSpan.Zero);
+
+        Assert(!h.Update(true, true, t0), "Should not pause immediately at 0 ms");
+        Assert(!h.Update(true, true, t0.AddMilliseconds(200)), "Should not pause at 200 ms");
+        Assert(h.Update(true, true, t0.AddMilliseconds(250)), "Should pause at 250 ms");
+
+        // Brief uncover (Alt+Tab / drag) < 400 ms must NOT resume
+        Assert(h.Update(false, true, t0.AddMilliseconds(300)), "Should stay paused at uncover 0 ms");
+        Assert(h.Update(false, true, t0.AddMilliseconds(600)), "Should stay paused at uncover 300 ms");
+        Assert(!h.Update(false, true, t0.AddMilliseconds(700)), "Should resume at uncover 400 ms");
+
+        // Toggle off while paused resumes immediately
+        Assert(!h.Update(true, true, t0.AddMilliseconds(800)), "Pending cover");
+        Assert(h.Update(true, true, t0.AddMilliseconds(1050)), "Paused");
+        Assert(!h.Update(true, false, t0.AddMilliseconds(1060)), "Toggle OFF must resume immediately");
+    }
+);
+
 Console.WriteLine($"All {testsRun} desktop wallpaper tests passed.");
 
 file sealed class FakeSingletonHost
