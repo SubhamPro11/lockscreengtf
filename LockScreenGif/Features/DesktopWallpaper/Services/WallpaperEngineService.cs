@@ -32,6 +32,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
     private readonly DesktopInputForwarder _inputForwarder = new();
 
     private Process? _playerProcess;
+    private string _activePipeName = WallpaperPlayerProcess.NamedPipeName;
 
     private readonly string _pidFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -332,8 +333,10 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
                 return false;
             }
 
+            _activePipeName = $"LockscreenGif_WallpaperPlayer_Pipe_{Guid.NewGuid():N}";
             var args =
                 $"--wallpaper-player --path \"{effectiveSource}\" "
+                + $"--pipe {_activePipeName} "
                 + $"--volume {item.Volume.ToString("F2", CultureInfo.InvariantCulture)} "
                 + $"--muted {(item.IsMuted ? "true" : "false")} "
                 + $"--loop {(item.Loop ? "true" : "false")} "
@@ -493,12 +496,7 @@ public sealed class WallpaperEngineService : IWallpaperEngineService, IDisposabl
             await _ipcGate.WaitAsync(linkedCts.Token);
             gateAcquired = true;
 
-            await using var pipe = new NamedPipeClientStream(
-                ".",
-                WallpaperPlayerProcess.NamedPipeName,
-                PipeDirection.InOut,
-                PipeOptions.Asynchronous
-            );
+            await using var pipe = new NamedPipeClientStream(".", _activePipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
 
             await pipe.ConnectAsync(linkedCts.Token);
 

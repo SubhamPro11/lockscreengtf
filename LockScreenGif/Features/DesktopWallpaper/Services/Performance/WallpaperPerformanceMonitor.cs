@@ -292,7 +292,8 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
 
             var snap = _processTreeMonitor.Sample();
 
-            if (HwdecQueryCallback != null && (DateTime.UtcNow - _lastHwdecQueryUtc).TotalSeconds >= 4)
+            var hwdecIntervalSec = string.IsNullOrWhiteSpace(_cachedHwdec) || _cachedHwdec == "unknown" ? 4 : 30;
+            if (!_isAutoPaused && HwdecQueryCallback != null && (DateTime.UtcNow - _lastHwdecQueryUtc).TotalSeconds >= hwdecIntervalSec)
             {
                 _lastHwdecQueryUtc = DateTime.UtcNow;
                 _ = global::System.Threading.Tasks.Task.Run(async () =>
@@ -360,6 +361,8 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             return null;
         }
     }
+
+    public void EvaluateNow() => EvaluateRules();
 
     private void EvaluateRules()
     {

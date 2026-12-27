@@ -91,6 +91,7 @@ public static class WallpaperPlayerProcess
     private static readonly DesktopNativeMethods.WinEventDelegate _workerWDestroyDelegate = OnWorkerWDestroyed;
 
     public const string NamedPipeName = "LockscreenGif_WallpaperPlayer_Pipe";
+    private static string _pipeName = NamedPipeName;
     private static readonly string PidFilePath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "LockscreenGif",
@@ -327,6 +328,10 @@ public static class WallpaperPlayerProcess
                 if (string.Equals(arg, "--path", StringComparison.OrdinalIgnoreCase))
                 {
                     _mediaPath = args[++i];
+                }
+                else if (string.Equals(arg, "--pipe", StringComparison.OrdinalIgnoreCase))
+                {
+                    _pipeName = args[++i];
                 }
                 else if (string.Equals(arg, "--layout", StringComparison.OrdinalIgnoreCase))
                 {
@@ -970,7 +975,7 @@ public static class WallpaperPlayerProcess
             try
             {
                 using var pipe = new NamedPipeServerStream(
-                    NamedPipeName,
+                    _pipeName,
                     PipeDirection.InOut,
                     NamedPipeServerStream.MaxAllowedServerInstances,
                     PipeTransmissionMode.Byte,
@@ -991,16 +996,21 @@ public static class WallpaperPlayerProcess
                     }
                     if (_syncContext != null)
                     {
-                        await _syncContext.InvokeAsync(async () =>
+                        var invokeTask = _syncContext.InvokeAsync(async () =>
                         {
                             await ProcessCommandAsync(line, writer);
                         });
+                        await Task.WhenAny(invokeTask, Task.Delay(4000));
                     }
                 }
             }
+            catch (IOException)
+            {
+                // Client disconnected or timed out; immediately accept next connection.
+            }
             catch
             {
-                await Task.Delay(500);
+                await Task.Delay(100);
             }
         }
     }

@@ -578,8 +578,13 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
         get => _engineService.PerformanceMonitor.Rules.PauseWhenDesktopCovered;
         set
         {
-            _engineService.PerformanceMonitor.Rules.PauseWhenDesktopCovered = value;
-            OnPropertyChanged();
+            if (_engineService.PerformanceMonitor.Rules.PauseWhenDesktopCovered != value)
+            {
+                _engineService.PerformanceMonitor.Rules.PauseWhenDesktopCovered = value;
+                OnPropertyChanged();
+                _engineService.PerformanceMonitor.EvaluateNow();
+                _ = _libraryService.SaveSettingsAsync();
+            }
         }
     }
 
