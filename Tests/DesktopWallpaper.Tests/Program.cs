@@ -1119,6 +1119,160 @@ RunTest(
     }
 );
 
+RunTest(
+    "PureDesktopCoverageEvaluator formats friendly pause reasons and old JSON loads with Balanced defaults",
+    () =>
+    {
+        var mon = new CoverageMonitorInfo("mon1", new CoverageRect(0, 0, 1920, 1080), new CoverageRect(0, 0, 1920, 1032));
+        var w1 = new CoverageWindowInfo(
+            1,
+            "notepad",
+            "Notepad",
+            mon.WorkArea,
+            0,
+            true,
+            false,
+            false,
+            true,
+            0,
+            255,
+            false,
+            false,
+            false,
+            false
+        );
+        var e1 = PureDesktopCoverageEvaluator.Evaluate([w1], [mon]);
+        Assert(
+            PureDesktopCoverageEvaluator.FormatCoveragePauseReason(e1) == "Paused: covered by Notepad",
+            "Expected friendly single-app pause reason"
+        );
+
+        var left = new CoverageWindowInfo(
+            2,
+            "code",
+            "Chrome_WidgetWin_1",
+            new CoverageRect(0, 0, 958, 1032),
+            0,
+            true,
+            false,
+            false,
+            true,
+            0,
+            255,
+            false,
+            false,
+            false,
+            false
+        );
+        var right = new CoverageWindowInfo(
+            3,
+            "chrome",
+            "Chrome_WidgetWin_1",
+            new CoverageRect(962, 0, 1920, 1032),
+            1,
+            true,
+            false,
+            false,
+            true,
+            0,
+            255,
+            false,
+            false,
+            false,
+            false
+        );
+        var e2 = PureDesktopCoverageEvaluator.Evaluate([left, right], [mon]);
+        Assert(
+            PureDesktopCoverageEvaluator.FormatCoveragePauseReason(e2) == "Paused: covered by Code",
+            "Expected dominant-or-top-window reason or windows"
+        );
+
+        // Old JSON without CoverageSensitivity or IgnoreCoverageProcessNames loads cleanly with defaults
+        var oldJson = """{"PerformanceRules":{"PauseWhenDesktopCovered":true}}""";
+        var loaded = JsonSerializer.Deserialize<WallpaperPersistentSettings>(oldJson)!;
+        Assert(loaded.PerformanceRules.PauseWhenDesktopCovered, "PauseWhenDesktopCovered should be true");
+        Assert(loaded.PerformanceRules.CoverageSensitivity == CoverageSensitivity.Balanced, "Sensitivity should default to Balanced");
+        Assert(loaded.PerformanceRules.IgnoreCoverageProcessNames.Count == 0, "Ignore list should default empty");
+    }
+);
+
+RunTest(
+    "PureDesktopCoverageEvaluator formats friendly pause reasons and old JSON loads with Balanced defaults",
+    () =>
+    {
+        var mon = new CoverageMonitorInfo("mon1", new CoverageRect(0, 0, 1920, 1080), new CoverageRect(0, 0, 1920, 1032));
+        var w1 = new CoverageWindowInfo(
+            1,
+            "notepad",
+            "Notepad",
+            mon.WorkArea,
+            0,
+            true,
+            false,
+            false,
+            true,
+            0,
+            255,
+            false,
+            false,
+            false,
+            false
+        );
+        var e1 = PureDesktopCoverageEvaluator.Evaluate([w1], [mon]);
+        Assert(
+            PureDesktopCoverageEvaluator.FormatCoveragePauseReason(e1) == "Paused: covered by Notepad",
+            "Expected friendly single-app pause reason"
+        );
+
+        var left = new CoverageWindowInfo(
+            2,
+            "code",
+            "Chrome_WidgetWin_1",
+            new CoverageRect(0, 0, 958, 1032),
+            0,
+            true,
+            false,
+            false,
+            true,
+            0,
+            255,
+            false,
+            false,
+            false,
+            false
+        );
+        var right = new CoverageWindowInfo(
+            3,
+            "chrome",
+            "Chrome_WidgetWin_1",
+            new CoverageRect(962, 0, 1920, 1032),
+            1,
+            true,
+            false,
+            false,
+            true,
+            0,
+            255,
+            false,
+            false,
+            false,
+            false
+        );
+        var e2 = PureDesktopCoverageEvaluator.Evaluate([left, right], [mon]);
+        Assert(
+            PureDesktopCoverageEvaluator.FormatCoveragePauseReason(e2) == "Paused: covered by Code",
+            "Expected dominant-or-top-window reason or windows"
+        );
+
+        // Old JSON without CoverageSensitivity or IgnoreCoverageProcessNames loads cleanly with defaults
+        var oldJson = """{"PerformanceRules":{"PauseWhenDesktopCovered":true}}""";
+        var loaded = JsonSerializer.Deserialize<WallpaperPersistentSettings>(oldJson)!;
+        Assert(loaded.PerformanceRules.PauseWhenDesktopCovered, "PauseWhenDesktopCovered should be true");
+        Assert(loaded.PerformanceRules.CoverageSensitivity == CoverageSensitivity.Balanced, "Sensitivity should default to Balanced");
+        Assert(loaded.PerformanceRules.IgnoreCoverageProcessNames.Count == 0, "Ignore list should default empty");
+    }
+);
+
 Console.WriteLine($"All {testsRun} desktop wallpaper tests passed.");
 
 file sealed class FakeSingletonHost

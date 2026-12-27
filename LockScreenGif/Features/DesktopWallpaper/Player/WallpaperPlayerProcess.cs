@@ -770,6 +770,36 @@ public static class WallpaperPlayerProcess
                 await responseWriter.WriteLineAsync("OK RESUME");
                 break;
 
+            case "PAUSE_MONITORS":
+                if (!_isPaused && !_isAutoPaused && _renderers.Count > 1)
+                {
+                    var covered = new HashSet<int>();
+                    if (!string.Equals(arg, "none", StringComparison.OrdinalIgnoreCase))
+                    {
+                        foreach (var part in arg.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                        {
+                            if (int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var idx))
+                            {
+                                covered.Add(idx);
+                            }
+                        }
+                    }
+
+                    for (int i = 0; i < _renderers.Count; i++)
+                    {
+                        if (covered.Contains(i))
+                        {
+                            await _renderers[i].PauseAsync();
+                        }
+                        else if (!_renderers[i].IsPlaying)
+                        {
+                            await _renderers[i].ResumeAsync();
+                        }
+                    }
+                }
+                await responseWriter.WriteLineAsync("OK PAUSE_MONITORS");
+                break;
+
             case "VOLUME":
                 if (double.TryParse(arg, NumberStyles.Float, CultureInfo.InvariantCulture, out var vol))
                 {

@@ -49,6 +49,14 @@ public sealed partial class DesktopWallpaperPage : Page
         DispatcherQueue.TryEnqueue(() => sender.StartBringIntoView());
     }
 
+    private void StatusChipBorder_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe)
+        {
+            Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase.ShowAttachedFlyout(fe);
+        }
+    }
+
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;

@@ -182,6 +182,74 @@ public static class PureDesktopCoverageEvaluator
         return new PureCoverageEvaluation(results, allCovered, anyCovered);
     }
 
+    public static string FormatCoveragePauseReason(PureCoverageEvaluation eval)
+    {
+        for (int i = 0; i < eval.Monitors.Count; i++)
+        {
+            var m = eval.Monitors[i];
+            if (!m.Covered || m.TopCoveringWindows.Count == 0)
+            {
+                continue;
+            }
+
+            if (m.TopCoveringWindows.Count == 1)
+            {
+                return $"Paused: covered by {FormatFriendlyAppName(m.TopCoveringWindows[0].ProcessName)}";
+            }
+
+            var top = m.TopCoveringWindows[0];
+            if (m.CoveredFraction > 0 && top.Bounds.Area >= (long)(m.CoveredFraction * 0.5 * top.Bounds.Area))
+            {
+                // Check if top window alone is >= 50% of total covering windows area
+                long totalArea = 0;
+                for (int j = 0; j < m.TopCoveringWindows.Count; j++)
+                {
+                    totalArea += m.TopCoveringWindows[j].Bounds.Area;
+                }
+                if (totalArea > 0 && top.Bounds.Area * 2 >= totalArea)
+                {
+                    return $"Paused: covered by {FormatFriendlyAppName(top.ProcessName)}";
+                }
+            }
+
+            return "Paused: covered by windows";
+        }
+
+        return "Paused: covered by windows";
+    }
+
+    public static string FormatCoverageDetails(PureCoverageEvaluation eval)
+    {
+        var lines = new List<string>();
+        for (int i = 0; i < eval.Monitors.Count; i++)
+        {
+            var m = eval.Monitors[i];
+            lines.Add($"Monitor {i + 1}: {(m.Covered ? "Covered" : "Visible")} ({m.CoveredFraction:P0})");
+            for (int j = 0; j < m.TopCoveringWindows.Count && j < 5; j++)
+            {
+                var w = m.TopCoveringWindows[j];
+                lines.Add($"  • {FormatFriendlyAppName(w.ProcessName)} ({w.Bounds.Width}×{w.Bounds.Height})");
+            }
+        }
+        return lines.Count > 0 ? string.Join(Environment.NewLine, lines) : "No covering windows detected.";
+    }
+
+    private static string FormatFriendlyAppName(string? processName)
+    {
+        if (string.IsNullOrWhiteSpace(processName))
+        {
+            return "window";
+        }
+
+        var clean = NormalizeProcessName(processName);
+        if (clean.Length == 0)
+        {
+            return "window";
+        }
+
+        return char.ToUpperInvariant(clean[0]) + clean[1..];
+    }
+
     public static bool ShouldCountWindow(CoverageWindowInfo w, ISet<string>? ignoreSet, out string ignoreReason)
     {
         if (!w.IsVisible)

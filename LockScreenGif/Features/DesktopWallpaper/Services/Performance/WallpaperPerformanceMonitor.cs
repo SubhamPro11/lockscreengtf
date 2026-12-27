@@ -38,9 +38,15 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
 
     public Func<global::System.Threading.Tasks.Task<string?>>? HwdecQueryCallback { get; set; }
     public Func<int, global::System.Threading.Tasks.Task>? EffectiveFpsChangedCallback { get; set; }
+    public Func<
+        global::System.Collections.Generic.IReadOnlyList<int>,
+        global::System.Threading.Tasks.Task
+    >? MonitorCoverageChangedCallback { get; set; }
     public WallpaperPowerMode EffectivePowerMode { get; private set; } = WallpaperPowerMode.Balanced;
     public int EffectiveTargetFps { get; private set; } = 60;
+    public string CoverageDetailsText { get; private set; } = "Not currently paused by window coverage.";
     private int _lastAppliedTargetFps = -1;
+    private string _lastMonitorMask = string.Empty;
 
     private Thread? _hookThread;
     private uint _hookThreadId;
@@ -424,6 +430,7 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         var isExcludedFromOcclusion = fgProc != null && Rules.NeverPauseProcessNames.Contains(fgProc);
         var isFullscreen = Rules.PauseWhenFullscreenAppActive && !isExcludedFromOcclusion && IsForegroundAppFullscreen();
         var isCovered = false;
+        string? coveragePauseReason = null;
         if (Rules.PauseWhenDesktopCovered && !isExcludedFromOcclusion && !isFullscreen)
         {
             var covSettings = new CoverageSettings(Rules.CoverageSensitivity, Rules.IgnoreCoverageProcessNames, SpanAllMonitors: true);
@@ -435,6 +442,15 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
                 DesktopAttachHelper.LogAttach(
                     $"Coverage state: {eval.OverallState} (monitors={eval.MonitorCount}, opaqueRects={eval.OpaqueWindowCount}, lastHook=0x{_lastHookEventType:X4})"
                 );
+            }
+
+            if (eval.PureEvaluation != null)
+            {
+                CoverageDetailsText = PureDesktopCoverageEvaluator.FormatCoverageDetails(eval.PureEvaluation);
+                if (eval.AllMonitorsCovered)
+                {
+                    coveragePauseReason = PureDesktopCoverageEvaluator.FormatCoveragePauseReason(eval.PureEvaluation);
+                }
             }
 
             var nowUtc = DateTimeOffset.UtcNow;
@@ -449,6 +465,35 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
                 catch { }
             }
 
+            if (!isCovered && eval.PureEvaluation != null && eval.PureEvaluation.Monitors.Count > 1)
+            {
+                var coveredIndices = new List<int>();
+                for (int i = 0; i < eval.PureEvaluation.Monitors.Count; i++)
+                {
+                    if (eval.PureEvaluation.Monitors[i].Covered)
+                    {
+                        coveredIndices.Add(i);
+                    }
+                }
+                var mask = string.Join(",", coveredIndices);
+                if (mask != _lastMonitorMask)
+                {
+                    _lastMonitorMask = mask;
+                    if (MonitorCoverageChangedCallback != null)
+                    {
+                        _ = MonitorCoverageChangedCallback(coveredIndices);
+                    }
+                }
+            }
+            else if (_lastMonitorMask.Length > 0)
+            {
+                _lastMonitorMask = string.Empty;
+                if (MonitorCoverageChangedCallback != null)
+                {
+                    _ = MonitorCoverageChangedCallback([]);
+                }
+            }
+
             WallpaperCoverageTimelineLog.Write(
                 $"trigger=0x{_lastHookEventType:X4} rawCovered={eval.AllMonitorsCovered} debouncedCovered={isCovered} pendingMs={pendingDelay?.ToString() ?? "none"} overall={eval.OverallState} {eval.DiagnosticSummary}"
             );
@@ -456,6 +501,15 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
         else
         {
             _coverageHysteresis.Update(false, Rules.PauseWhenDesktopCovered, DateTimeOffset.UtcNow);
+            CoverageDetailsText = "Not currently paused by window coverage.";
+            if (_lastMonitorMask.Length > 0)
+            {
+                _lastMonitorMask = string.Empty;
+                if (MonitorCoverageChangedCallback != null)
+                {
+                    _ = MonitorCoverageChangedCallback([]);
+                }
+            }
         }
 
         var decision = WallpaperPolicyEvaluator.Evaluate(
@@ -464,7 +518,8 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
             new LockscreenGif.Core.Abstractions.CoverageSnapshot(isFullscreen, isCovered),
             idleMs,
             fgProc,
-            awayThreshold
+            awayThreshold,
+            coveragePauseReason
         );
         EffectivePowerMode = decision.EffectivePowerMode;
         EffectiveTargetFps = decision.EffectiveTargetFps;

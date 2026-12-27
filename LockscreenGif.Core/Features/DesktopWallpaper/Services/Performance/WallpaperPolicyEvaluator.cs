@@ -25,7 +25,8 @@ public static class WallpaperPolicyEvaluator
         CoverageSnapshot coverage,
         uint idleTimeMs,
         string? foregroundProcessName,
-        TimeSpan? awayThreshold
+        TimeSpan? awayThreshold,
+        string? coveragePauseReason = null
     )
     {
         string? triggerReason = null;
@@ -80,7 +81,7 @@ public static class WallpaperPolicyEvaluator
 
         if (triggerReason == null && rules.PauseWhenDesktopCovered && !isExcludedFromOcclusion && coverage.IsDesktopCovered)
         {
-            triggerReason = "Paused: covered by a window";
+            triggerReason = string.IsNullOrWhiteSpace(coveragePauseReason) ? "Paused: covered by a window" : coveragePauseReason;
         }
 
         var effectiveTargetFps = rules.GetEffectiveTargetFps(power.IsOnBattery, power.IsBatterySaverOn);

@@ -21,7 +21,7 @@ internal readonly record struct CoverageEvaluation(
     int MonitorCount,
     int OpaqueWindowCount,
     string? DiagnosticSummary = null,
-    IReadOnlyList<MonitorCoverageResult>? MonitorResults = null
+    PureCoverageEvaluation? PureEvaluation = null
 );
 
 internal static class DesktopCoverageEvaluator
@@ -258,7 +258,7 @@ internal static class DesktopCoverageEvaluator
 
         var overall = pure.AllMonitorsCovered ? CoverageState.Covered : (anyPartial ? CoverageState.Partial : CoverageState.Visible);
         var summary = $"monitors=[{string.Join("; ", monitorSummaries)}] windows=[{string.Join("; ", candidateLogs)}]";
-        return new CoverageEvaluation(overall, pure.AllMonitorsCovered, monitors.Count, countedWindows, summary, pure.Monitors);
+        return new CoverageEvaluation(overall, pure.AllMonitorsCovered, monitors.Count, countedWindows, summary, pure);
     }
 
     private static string TryGetProcessName(uint pid)

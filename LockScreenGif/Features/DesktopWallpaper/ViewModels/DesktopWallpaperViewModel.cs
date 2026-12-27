@@ -573,6 +573,43 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
         }
     }
 
+    public int CoverageSensitivityIndex
+    {
+        get => (int)_engineService.PerformanceMonitor.Rules.CoverageSensitivity;
+        set
+        {
+            var next = (Services.Performance.CoverageSensitivity)Math.Clamp(value, 0, 2);
+            if (_engineService.PerformanceMonitor.Rules.CoverageSensitivity != next)
+            {
+                _engineService.PerformanceMonitor.Rules.CoverageSensitivity = next;
+                OnPropertyChanged();
+                _engineService.PerformanceMonitor.EvaluateNow();
+                _ = _libraryService.SaveSettingsAsync();
+            }
+        }
+    }
+
+    public string IgnoreCoverageAppsText
+    {
+        get => string.Join(", ", _engineService.PerformanceMonitor.Rules.IgnoreCoverageProcessNames);
+        set
+        {
+            var list = value
+                .Split([',', ';', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Trim())
+                .Where(s => !string.IsNullOrEmpty(s))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            _engineService.PerformanceMonitor.Rules.IgnoreCoverageProcessNames.Clear();
+            _engineService.PerformanceMonitor.Rules.IgnoreCoverageProcessNames.AddRange(list);
+            OnPropertyChanged();
+            _engineService.PerformanceMonitor.EvaluateNow();
+            _ = _libraryService.SaveSettingsAsync();
+        }
+    }
+
+    public string CoverageDetailsText => _engineService.PerformanceMonitor.CoverageDetailsText;
+
     public bool PauseWhenDesktopCovered
     {
         get => _engineService.PerformanceMonitor.Rules.PauseWhenDesktopCovered;
@@ -1247,6 +1284,7 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
             IsAutoPaused = e.IsPaused;
             AutoPausedReasonText = e.Reason;
             OnPropertyChanged(nameof(StateBadgeText));
+            OnPropertyChanged(nameof(CoverageDetailsText));
         });
     }
 

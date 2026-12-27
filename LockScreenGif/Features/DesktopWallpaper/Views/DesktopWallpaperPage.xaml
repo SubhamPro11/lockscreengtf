@@ -215,7 +215,19 @@
                                                    Foreground="#F5EDE5" />
                                     </Border>
                                     <Border x:Name="StatusChipBorder" MinWidth="110" Background="#38FFB4A8" BorderBrush="#55FFB4A8" BorderThickness="1"
-                                            CornerRadius="12" Padding="12,4">
+                                            CornerRadius="12" Padding="12,4" Tapped="StatusChipBorder_Tapped"
+                                            ToolTipService.ToolTip="Click to see why it is paused">
+                                        <FlyoutBase.AttachedFlyout>
+                                            <Flyout>
+                                                <StackPanel Spacing="6" MaxWidth="320">
+                                                    <TextBlock Text="Why is it paused?" FontWeight="SemiBold" FontSize="13" />
+                                                    <TextBlock Text="{x:Bind ViewModel.CoverageDetailsText, Mode=OneWay}"
+                                                               FontSize="12"
+                                                               TextWrapping="Wrap"
+                                                               Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                                </StackPanel>
+                                            </Flyout>
+                                        </FlyoutBase.AttachedFlyout>
                                         <TextBlock Text="{x:Bind ViewModel.StateBadgeText, Mode=OneWay}"
                                                    TextAlignment="Center"
                                                    AutomationProperties.LiveSetting="Polite"
@@ -498,9 +510,34 @@
                             </Grid>
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                <TextBlock Text="Pause when desktop is covered" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Pause when desktop is covered" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" TextWrapping="Wrap" />
+                                    <TextBlock Text="Saves battery and GPU while windows hide your wallpaper." FontSize="11" Foreground="{ThemeResource GlassTextSecondaryBrush}" TextWrapping="Wrap" />
+                                </StackPanel>
                                 <ToggleSwitch Grid.Column="1" IsOn="{x:Bind ViewModel.PauseWhenDesktopCovered, Mode=TwoWay}" Style="{StaticResource GlassToggleSwitchStyle}" AutomationProperties.Name="Pause when desktop is fully covered" />
                             </Grid>
+                            <Expander Header="Advanced coverage settings" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0">
+                                <StackPanel Spacing="10" Padding="0,8,0,0">
+                                    <Grid ColumnSpacing="12">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                                        <TextBlock Text="Sensitivity" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                        <ComboBox Grid.Column="1" Width="170"
+                                                  SelectedIndex="{x:Bind ViewModel.CoverageSensitivityIndex, Mode=TwoWay}"
+                                                  Style="{StaticResource GlassComboBoxStyle}"
+                                                  AutomationProperties.Name="Desktop coverage sensitivity">
+                                            <ComboBoxItem Content="Early (90%)" />
+                                            <ComboBoxItem Content="Balanced (95%)" />
+                                            <ComboBoxItem Content="Strict (98%)" />
+                                        </ComboBox>
+                                    </Grid>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="Ignore these apps" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                                        <TextBox Text="{x:Bind ViewModel.IgnoreCoverageAppsText, Mode=TwoWay}"
+                                                 PlaceholderText="e.g. rainmeter, translucenttb"
+                                                 AutomationProperties.Name="Ignore these apps for desktop coverage" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Expander>
                             <Grid ColumnSpacing="12">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="Pause in Energy Saver mode" FontSize="13" Foreground="{ThemeResource GlassTextPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
