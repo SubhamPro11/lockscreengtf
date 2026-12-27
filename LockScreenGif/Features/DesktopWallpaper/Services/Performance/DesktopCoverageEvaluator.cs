@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using LockscreenGif.Features.DesktopWallpaper.Services.Native;
@@ -20,7 +21,8 @@ internal readonly record struct CoverageEvaluation(
     CoverageState OverallState,
     bool AllMonitorsCovered,
     int MonitorCount,
-    int OpaqueWindowCount
+    int OpaqueWindowCount,
+    string? DiagnosticSummary = null
 );
 
 internal static class DesktopCoverageEvaluator
@@ -178,6 +180,7 @@ internal static class DesktopCoverageEvaluator
         }
 
         var opaqueRects = new List<DesktopNativeMethods.RECT>();
+        var candidateLogs = new List<string>();
         bool anyUncertain = false;
 
         DesktopNativeMethods.EnumWindows(
@@ -200,13 +203,19 @@ internal static class DesktopCoverageEvaluator
                 }
 
                 DesktopNativeMethods.GetWindowThreadProcessId(hwnd, out var pid);
+                var procName = TryGetProcessName(pid);
+                var className = TryGetClassName(hwnd);
+                var exStyle = (long)DesktopNativeMethods.GetWindowLongPtr(hwnd, DesktopNativeMethods.GWL_EXSTYLE);
+
                 if (pid == (uint)ownPid)
                 {
+                    candidateLogs.Add($"{procName}/{className}:ignored(ownPid)");
                     return true;
                 }
 
                 if (isExcludedWindow(hwnd))
                 {
+                    candidateLogs.Add($"{procName}/{className}:ignored(shell)");
                     return true;
                 }
 
@@ -217,12 +226,13 @@ internal static class DesktopCoverageEvaluator
                     && cloaked != 0
                 )
                 {
+                    candidateLogs.Add($"{procName}/{className}:ignored(cloaked={cloaked})");
                     return true;
                 }
 
-                var exStyle = (long)DesktopNativeMethods.GetWindowLongPtr(hwnd, DesktopNativeMethods.GWL_EXSTYLE);
                 if ((exStyle & DesktopNativeMethods.WS_EX_TRANSPARENT) != 0)
                 {
+                    candidateLogs.Add($"{procName}/{className}:ignored(transparent)");
                     return true;
                 }
 
@@ -237,12 +247,14 @@ internal static class DesktopCoverageEvaluator
                     )
                 )
                 {
+                    candidateLogs.Add($"{procName}/{className}:ignored(alpha={alpha},flags=0x{lwaFlags:X})");
                     return true;
                 }
 
                 // Skip tiny/tool windows that don't represent real opaque desktop coverage
                 if ((exStyle & DesktopNativeMethods.WS_EX_TOOLWINDOW) != 0)
                 {
+                    candidateLogs.Add($"{procName}/{className}:ignored(toolWindow)");
                     return true;
                 }
 
@@ -267,6 +279,9 @@ internal static class DesktopCoverageEvaluator
                     return true;
                 }
 
+                candidateLogs.Add(
+                    $"{procName}/{className}[{frame.Left},{frame.Top},{frame.Right},{frame.Bottom} ex=0x{exStyle:X}]:counted"
+                );
                 opaqueRects.Add(frame);
                 return true;
             },
@@ -276,10 +291,13 @@ internal static class DesktopCoverageEvaluator
         bool allCovered = true;
         bool anyPartial = false;
         bool anyUnknown = false;
+        var monitorSummaries = new List<string>(monitors.Count);
 
         for (int i = 0; i < monitors.Count; i++)
         {
             var state = Classify(opaqueRects, monitors[i], anyUncertain);
+            var frac = ComputeCoveredFraction(opaqueRects, monitors[i]);
+            monitorSummaries.Add($"mon{i}:covered={(state == CoverageState.Covered)},frac={frac:P1}");
             if (state != CoverageState.Covered)
             {
                 allCovered = false;
@@ -298,6 +316,96 @@ internal static class DesktopCoverageEvaluator
             ? CoverageState.Covered
             : (anyPartial ? CoverageState.Partial : (anyUnknown ? CoverageState.Unknown : CoverageState.Visible));
 
-        return new CoverageEvaluation(overall, allCovered, monitors.Count, opaqueRects.Count);
+        var summary = $"monitors=[{string.Join("; ", monitorSummaries)}] windows=[{string.Join("; ", candidateLogs)}]";
+        return new CoverageEvaluation(overall, allCovered, monitors.Count, opaqueRects.Count, summary);
+    }
+
+    private static double ComputeCoveredFraction(IReadOnlyList<DesktopNativeMethods.RECT> input, DesktopNativeMethods.RECT target)
+    {
+        var targetArea = Area(target);
+        if (targetArea == 0)
+        {
+            return 0;
+        }
+
+        var rects = new List<DesktopNativeMethods.RECT>(input.Count);
+        var edges = new List<int>(input.Count * 2);
+        for (int i = 0; i < input.Count; i++)
+        {
+            var clipped = Clip(input[i], target);
+            if (Area(clipped) == 0)
+            {
+                continue;
+            }
+            rects.Add(clipped);
+            edges.Add(clipped.Left);
+            edges.Add(clipped.Right);
+        }
+
+        if (rects.Count == 0)
+        {
+            return 0;
+        }
+
+        edges.Sort();
+        var uniqueEdges = new List<int>(edges.Count);
+        for (int i = 0; i < edges.Count; i++)
+        {
+            if (i == 0 || edges[i] != edges[i - 1])
+            {
+                uniqueEdges.Add(edges[i]);
+            }
+        }
+
+        ulong coveredArea = 0;
+        var intervals = new List<(int Top, int Bottom)>();
+        for (int i = 1; i < uniqueEdges.Count; i++)
+        {
+            var left = uniqueEdges[i - 1];
+            var right = uniqueEdges[i];
+            intervals.Clear();
+            for (int r = 0; r < rects.Count; r++)
+            {
+                if (rects[r].Left <= left && rects[r].Right >= right)
+                {
+                    intervals.Add((rects[r].Top, rects[r].Bottom));
+                }
+            }
+            intervals.Sort((a, b) => a.Top != b.Top ? a.Top.CompareTo(b.Top) : a.Bottom.CompareTo(b.Bottom));
+            ulong height = 0;
+            int end = target.Top;
+            for (int j = 0; j < intervals.Count; j++)
+            {
+                var top = Math.Max(intervals[j].Top, end);
+                if (intervals[j].Bottom > top)
+                {
+                    height += (ulong)(long)(intervals[j].Bottom - top);
+                }
+                end = Math.Max(end, intervals[j].Bottom);
+            }
+            coveredArea += height * (ulong)(long)(right - left);
+        }
+
+        return (double)coveredArea / targetArea;
+    }
+
+    private static string TryGetProcessName(uint pid)
+    {
+        try
+        {
+            using var p = Process.GetProcessById((int)pid);
+            return p.ProcessName;
+        }
+        catch
+        {
+            return $"pid:{pid}";
+        }
+    }
+
+    private static string TryGetClassName(nint hwnd)
+    {
+        var sb = new StringBuilder(64);
+        DesktopNativeMethods.GetClassName(hwnd, sb, sb.Capacity);
+        return sb.Length > 0 ? sb.ToString() : "?";
     }
 }

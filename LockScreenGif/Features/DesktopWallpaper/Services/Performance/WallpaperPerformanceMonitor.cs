@@ -432,6 +432,10 @@ public sealed class WallpaperPerformanceMonitor : IDisposable
                 {
                     _coverageCertificateExpiresUtc = DateTime.MinValue;
                 }
+
+                WallpaperCoverageTimelineLog.Write(
+                    $"trigger=0x{_lastHookEventType:X4} fg95={isCovered} overall={eval.OverallState} {eval.DiagnosticSummary}"
+                );
             }
             else if (IsForegroundAppMaximized())
             {
