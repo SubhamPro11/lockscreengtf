@@ -62,7 +62,7 @@
             <!-- LEFT COLUMN: DESKTOP PREVIEW STAGE, PLAYBACK TRAY & URL INPUT       -->
             <!-- =================================================================== -->
             <StackPanel Grid.Column="0" Grid.Row="1" Spacing="18">
-                <!-- Development Status Tag -->
+                <!-- Development Status Notice (Compact, Dismissible) -->
                 <InfoBar x:Name="WallpaperDevNotice"
                          IsOpen="True"
                          IsClosable="True"
@@ -108,22 +108,37 @@
                             DragLeave="DropTarget_DragLeave"
                             Drop="DropTarget_Drop"
                             Background="{ThemeResource GlassStageSurfaceBrush}"
-                            CornerRadius="28"
+                            CornerRadius="24"
                             MinHeight="360"
-                            Padding="36,48">
+                            Padding="36,44">
                         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
-                            <FontIcon Glyph="&#xE8B9;" FontSize="44" Foreground="{ThemeResource GlassPrimaryBrush}"
-                                      HorizontalAlignment="Center" Margin="0,0,0,4" />
-                            <TextBlock Text="Drop a video, GIF, or web page"
+                            <Border Width="64"
+                                    Height="64"
+                                    CornerRadius="{StaticResource RadiusCard}"
+                                    Background="{ThemeResource Surface2Brush}"
+                                    BorderBrush="{ThemeResource BorderBrushToken}"
+                                    BorderThickness="1"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,0,0,4">
+                                <FontIcon Glyph="&#xE8B9;" FontSize="28" Foreground="{ThemeResource AccentBrush}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="Your desktop starts here."
                                        Style="{StaticResource PageTitleStyle}"
-                                       FontSize="30" FontWeight="SemiBold"
+                                       FontSize="28" FontWeight="SemiBold"
                                        Foreground="{ThemeResource GlassTextPrimaryBrush}"
                                        TextAlignment="Center" />
+                            <TextBlock Text="Drop a video, GIF, image, or web wallpaper here — or browse to choose a file."
+                                       Style="{StaticResource SettingDescriptionStyle}"
+                                       FontSize="13"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap" />
                             <TextBlock Text="MP4 · WebM · MKV · MOV · GIF · WebP · HTML · Images"
                                        FontFamily="{StaticResource GlassFontMonospace}"
                                        FontSize="12"
                                        Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                       TextAlignment="Center" />
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap" />
                             <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" Margin="0,12,0,0">
                                 <Button x:Name="ChooseFileButton"
                                         Content="Choose file…"
@@ -137,7 +152,9 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
-                    <Rectangle RadiusX="28" RadiusY="28"
+                    <Rectangle x:Name="DropTargetOutline"
+                               Margin="0.75"
+                               RadiusX="23.25" RadiusY="23.25"
                                Stroke="{ThemeResource GlassOutlineVariantBrush}"
                                StrokeThickness="1.5"
                                StrokeDashArray="6,4"
@@ -146,7 +163,7 @@
 
                 <!-- B: Active Media Desktop Preview Stage (Shown when media is loaded) -->
                 <StackPanel Spacing="16" Visibility="{x:Bind ViewModel.MediaSelectedVisibility, Mode=OneWay}">
-                    <Border x:Name="ActivePreviewBorder" MinHeight="360" CornerRadius="28"
+                    <Border x:Name="ActivePreviewBorder" MinHeight="360" CornerRadius="24"
                             BorderBrush="{ThemeResource GlassOutlineVariantBrush}"
                             BorderThickness="1">
                         <Border.Background>
@@ -156,11 +173,27 @@
                                 <GradientStop Color="#120D12" Offset="0.75" />
                             </LinearGradientBrush>
                         </Border.Background>
-                        <Grid>
+                        <Grid CornerRadius="24">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="*" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
+
+                            <!-- Real Media Thumbnail Preview + Readability Scrim -->
+                            <Image Grid.RowSpan="2"
+                                   Source="{x:Bind ViewModel.MediaPreviewThumbnail, Mode=OneWay}"
+                                   Stretch="UniformToFill"
+                                   Opacity="0.48"
+                                   IsHitTestVisible="False" />
+                            <Border Grid.RowSpan="2" IsHitTestVisible="False">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#88120D12" Offset="0.0" />
+                                        <GradientStop Color="#AA120D12" Offset="0.65" />
+                                        <GradientStop Color="#DD120D12" Offset="1.0" />
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
 
                             <!-- Simulated Desktop Icons (Left Edge, Figma 7:618) -->
                             <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="28,28,0,0" Spacing="18" IsHitTestVisible="False" Opacity="0.75">
@@ -206,13 +239,19 @@
                                                TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="480" />
                                 </StackPanel>
 
-                                <!-- Type & Status Badges -->
+                                <!-- Type, Metadata & Status Badges -->
                                 <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
                                     <Border Background="#22FFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1"
                                             CornerRadius="12" Padding="12,4">
                                         <TextBlock Text="{x:Bind ViewModel.WallpaperTypeDescription, Mode=OneWay}"
                                                    FontFamily="{StaticResource GlassFontUi}" FontSize="11" FontWeight="SemiBold"
                                                    Foreground="#F5EDE5" />
+                                    </Border>
+                                    <Border Background="#22FFFFFF" BorderBrush="#33FFFFFF" BorderThickness="1"
+                                            CornerRadius="12" Padding="12,4">
+                                        <TextBlock Text="{x:Bind ViewModel.MediaMetadataSummary, Mode=OneWay}"
+                                                   FontFamily="{StaticResource GlassFontMonospace}" FontSize="11"
+                                                   Foreground="#E8D8D5" />
                                     </Border>
                                     <Border x:Name="StatusChipBorder" MinWidth="110" Background="#38FFB4A8" BorderBrush="#55FFB4A8" BorderThickness="1"
                                             CornerRadius="12" Padding="12,4" Tapped="StatusChipBorder_Tapped"
@@ -303,37 +342,54 @@
                                     Visibility="{x:Bind ViewModel.StopButtonVisibility, Mode=OneWay}"
                                     AutomationProperties.Name="Stop wallpaper and restore Windows wallpaper" />
 
-                            <Button Content="Change file…"
-                                    Style="{StaticResource MaterialTextButtonStyle}"
+                            <Button Content="Replace"
+                                    Style="{StaticResource MaterialTonalButtonStyle}"
                                     Click="ChooseFile_Click"
-                                    AutomationProperties.Name="Choose a different wallpaper file" />
+                                    AutomationProperties.Name="Replace selected wallpaper file" />
+
+                            <Button Content="Remove"
+                                    Style="{StaticResource MaterialTextButtonStyle}"
+                                    Command="{x:Bind ViewModel.ClearSelectionCommand}"
+                                    AutomationProperties.Name="Remove selected wallpaper" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
 
-                <!-- Compact Web Wallpaper URL Bar -->
+                <!-- Dedicated Web Wallpaper URL Import Card -->
                 <Border Background="{ThemeResource GlassRaisedBrush}"
                         BorderBrush="{ThemeResource GlassOutlineVariantBrush}"
                         BorderThickness="1"
                         CornerRadius="18"
-                        Padding="14,10">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBox x:Name="UrlInputBox"
-                                 PlaceholderText="Or paste a web wallpaper URL (https://… or http://localhost:…)"
-                                 Text="{x:Bind ViewModel.WebUrlInput, Mode=TwoWay}"
-                                 Style="{StaticResource GlassTextBoxStyle}"
-                                 VerticalAlignment="Center"
-                                 AutomationProperties.Name="Web wallpaper URL input" />
-                        <Button Grid.Column="1"
-                                Content="Load URL"
-                                Style="{StaticResource MaterialTonalButtonStyle}"
-                                Click="LoadUrl_Click"
-                                AutomationProperties.Name="Load entered web wallpaper URL" />
-                    </Grid>
+                        Padding="18,14">
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE774;" FontSize="14" Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="Load from URL" Style="{StaticResource SettingTitleStyle}" />
+                            <TextBlock Text="WebGL, HTML, or local path" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource GlassTextSecondaryBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="UrlInputBox"
+                                     PlaceholderText="https://… or http://localhost:…"
+                                     Text="{x:Bind ViewModel.WebUrlInput, Mode=TwoWay}"
+                                     Style="{StaticResource GlassTextBoxStyle}"
+                                     VerticalAlignment="Center"
+                                     AutomationProperties.Name="Web wallpaper URL input" />
+                            <Button Grid.Column="1"
+                                    Content="Load URL"
+                                    Style="{StaticResource MaterialTonalButtonStyle}"
+                                    Click="LoadUrl_Click"
+                                    AutomationProperties.Name="Load entered web wallpaper URL" />
+                        </Grid>
+                        <TextBlock Text="{x:Bind ViewModel.UrlValidationMessage, Mode=OneWay}"
+                                   Visibility="{x:Bind ViewModel.UrlValidationVisibility, Mode=OneWay}"
+                                   FontSize="12"
+                                   Foreground="{ThemeResource GlassStatusAlertBrush}"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
                 </Border>
             </StackPanel>
 
@@ -480,8 +536,13 @@
                             <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
                         </Expander.Resources>
                         <Expander.Header>
-                            <TextBlock Text="Performance &amp; power rules" FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="&#xEC4A;" FontSize="15" Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center" />
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Performance &amp; power rules" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                                    <TextBlock Text="Frame rate, battery, idle, and coverage pause" FontSize="11" Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                </StackPanel>
+                            </StackPanel>
                         </Expander.Header>
                         <StackPanel Spacing="12" Margin="0,10,0,4">
                             <Grid ColumnSpacing="12">
@@ -683,8 +744,13 @@
                             <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
                         </Expander.Resources>
                         <Expander.Header>
-                            <TextBlock Text="Appearance" FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="&#xE790;" FontSize="15" Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center" />
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Appearance" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                                    <TextBlock Text="Dim, saturation, speed, and crop focus point" FontSize="11" Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                </StackPanel>
+                            </StackPanel>
                         </Expander.Header>
                         <StackPanel Spacing="12" Margin="0,10,0,4">
                             <Grid ColumnSpacing="8">
@@ -789,8 +855,13 @@
                             <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
                         </Expander.Resources>
                         <Expander.Header>
-                            <TextBlock Text="Displays &amp; layout" FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="&#xE7F4;" FontSize="15" Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center" />
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Displays &amp; layout" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                                    <TextBlock Text="Multi-monitor spanning and target display" FontSize="11" Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                </StackPanel>
+                            </StackPanel>
                         </Expander.Header>
                         <StackPanel Spacing="12" Margin="0,10,0,4">
                             <Grid ColumnSpacing="12">
@@ -840,8 +911,13 @@
                             <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="Transparent" />
                         </Expander.Resources>
                         <Expander.Header>
-                            <TextBlock Text="Advanced &amp; web options" FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <FontIcon Glyph="&#xE90F;" FontSize="15" Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center" />
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Advanced &amp; web options" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource GlassTextPrimaryBrush}" />
+                                    <TextBlock Text="Speed, web input forwarding, and audio reactivity" FontSize="11" Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                </StackPanel>
+                            </StackPanel>
                         </Expander.Header>
                         <StackPanel Spacing="12" Margin="0,10,0,4">
                             <Grid ColumnSpacing="12">

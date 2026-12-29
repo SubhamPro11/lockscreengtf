@@ -238,6 +238,38 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _wallpaperTypeDescription, value);
     }
 
+    private Microsoft.UI.Xaml.Media.ImageSource? _mediaPreviewThumbnail;
+    public Microsoft.UI.Xaml.Media.ImageSource? MediaPreviewThumbnail
+    {
+        get => _mediaPreviewThumbnail;
+        set => SetProperty(ref _mediaPreviewThumbnail, value);
+    }
+
+    private string _mediaMetadataSummary = string.Empty;
+    public string MediaMetadataSummary
+    {
+        get => _mediaMetadataSummary;
+        set => SetProperty(ref _mediaMetadataSummary, value);
+    }
+
+    private string? _urlValidationMessage;
+    public string? UrlValidationMessage
+    {
+        get => _urlValidationMessage;
+        set
+        {
+            if (SetProperty(ref _urlValidationMessage, value))
+            {
+                OnPropertyChanged(nameof(UrlValidationVisibility));
+            }
+        }
+    }
+
+    public Microsoft.UI.Xaml.Visibility UrlValidationVisibility =>
+        string.IsNullOrWhiteSpace(UrlValidationMessage) ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
+
+    private CancellationTokenSource? _previewThumbCts;
+
     private bool _isMediaLoaded;
     public bool IsMediaLoaded
     {
@@ -1204,6 +1236,7 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
     public IAsyncRelayCommand<WallpaperLibraryEntry> DeleteLibraryEntryCommand { get; }
     public IAsyncRelayCommand<WallpaperLibraryEntry> ToggleFavoriteCommand { get; }
     public IAsyncRelayCommand RotateNextCommand { get; }
+    public IAsyncRelayCommand ClearSelectionCommand { get; }
 
     public DesktopWallpaperViewModel(
         IWallpaperEngineService engineService,
@@ -1227,6 +1260,7 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
         DeleteLibraryEntryCommand = new AsyncRelayCommand<WallpaperLibraryEntry>(DeleteLibraryEntryAsync);
         ToggleFavoriteCommand = new AsyncRelayCommand<WallpaperLibraryEntry>(ToggleFavoriteAsync);
         RotateNextCommand = new AsyncRelayCommand(RotateNextAsync);
+        ClearSelectionCommand = new AsyncRelayCommand(ClearSelectionAsync);
 
         _subscriptionBinder = new WallpaperSubscriptionBinder(
             () =>
@@ -1609,16 +1643,96 @@ public sealed class DesktopWallpaperViewModel : ObservableObject, IDisposable
         };
 
         WallpaperTitle = pathOrUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? pathOrUrl : Path.GetFileName(pathOrUrl);
+        MediaMetadataSummary = BuildMetadataSummary(pathOrUrl, type);
+        UrlValidationMessage = null;
 
         IsMediaLoaded = true;
         ApplyWallpaperCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanApplyBoth));
         ApplyBothDesktopAndLockscreenCommand?.NotifyCanExecuteChanged();
 
+        _ = RefreshPreviewThumbnailAsync(pathOrUrl);
+
         if (IsRunning)
         {
             await ApplyWallpaperAsync();
         }
+    }
+
+    private static string BuildMetadataSummary(string pathOrUrl, WallpaperType type)
+    {
+        if (
+            pathOrUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || pathOrUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return "Web URL";
+        }
+
+        try
+        {
+            var ext = Path.GetExtension(pathOrUrl).TrimStart('.').ToUpperInvariant();
+            if (File.Exists(pathOrUrl))
+            {
+                var bytes = new FileInfo(pathOrUrl).Length;
+                var size = bytes switch
+                {
+                    >= 1024 * 1024 => $"{bytes / (1024.0 * 1024.0):0.0} MB",
+                    >= 1024 => $"{bytes / 1024.0:0} KB",
+                    _ => $"{bytes} B",
+                };
+                return string.IsNullOrEmpty(ext) ? size : $"{ext} · {size}";
+            }
+            return ext;
+        }
+        catch
+        {
+            return type.ToString();
+        }
+    }
+
+    private async Task RefreshPreviewThumbnailAsync(string pathOrUrl)
+    {
+        _previewThumbCts?.Cancel();
+        _previewThumbCts?.Dispose();
+        _previewThumbCts = new CancellationTokenSource();
+        var ct = _previewThumbCts.Token;
+
+        MediaPreviewThumbnail = null;
+        if (
+            pathOrUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || pathOrUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return;
+        }
+
+        var thumb = await Helpers.UiThumbnailCache.LoadThumbnailAsync(pathOrUrl, 640, ct);
+        if (!ct.IsCancellationRequested && thumb != null)
+        {
+            _dispatcherQueue.TryEnqueue(() => MediaPreviewThumbnail = thumb);
+        }
+    }
+
+    private async Task ClearSelectionAsync()
+    {
+        if (IsRunning)
+        {
+            await StopAsync();
+        }
+
+        _previewThumbCts?.Cancel();
+        SourceInput = string.Empty;
+        WallpaperTitle = "No wallpaper selected";
+        WallpaperTypeDescription = "None";
+        MediaMetadataSummary = string.Empty;
+        MediaPreviewThumbnail = null;
+        IsMediaLoaded = false;
+        ErrorMessage = null;
+        HasError = false;
+        ApplyWallpaperCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanApplyBoth));
+        ApplyBothDesktopAndLockscreenCommand?.NotifyCanExecuteChanged();
     }
 
     public void LoadSource(string pathOrUrl)

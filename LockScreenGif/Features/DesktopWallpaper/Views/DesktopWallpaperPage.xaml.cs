@@ -172,12 +172,14 @@ public sealed partial class DesktopWallpaperPage : Page
         var text = UrlInputBox.Text?.Trim();
         if (string.IsNullOrWhiteSpace(text))
         {
+            ViewModel.UrlValidationMessage = "Enter a valid http://, https://, or local file path.";
             return;
         }
 
         // If user entered or pasted a local file path, don't prepend https://
         if (File.Exists(text) || Path.IsPathRooted(text) || text.Contains(@":\") || text.StartsWith(@"\\"))
         {
+            ViewModel.UrlValidationMessage = null;
             await ViewModel.LoadSourceAsync(text);
             return;
         }
@@ -189,6 +191,14 @@ public sealed partial class DesktopWallpaperPage : Page
         {
             text = "https://" + text;
         }
+
+        if (!Uri.TryCreate(text, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            ViewModel.UrlValidationMessage = "That URL does not look valid. Use https://example.com or a local file path.";
+            return;
+        }
+
+        ViewModel.UrlValidationMessage = null;
         await ViewModel.LoadSourceAsync(text);
     }
 
@@ -204,27 +214,31 @@ public sealed partial class DesktopWallpaperPage : Page
         e.DragUIOverride.Caption = "Drop media or web file to set as wallpaper";
         e.DragUIOverride.IsCaptionVisible = true;
         e.DragUIOverride.IsGlyphVisible = true;
-
-        if (Application.Current.Resources.TryGetValue("GlassBorderAccentBrush", out var brush))
-        {
-            DropTargetCard.BorderBrush = (Brush)brush;
-        }
+        SetDropZoneHighlight(active: true);
     }
 
     private void DropTarget_DragLeave(object sender, DragEventArgs e)
     {
-        if (Application.Current.Resources.TryGetValue("GlassBorderSubtleBrush", out var brush))
+        SetDropZoneHighlight(active: false);
+    }
+
+    private void SetDropZoneHighlight(bool active)
+    {
+        var strokeKey = active ? "AccentBrush" : "GlassOutlineVariantBrush";
+        if (DropTargetOutline != null && Application.Current.Resources.TryGetValue(strokeKey, out var strokeBrush))
         {
-            DropTargetCard.BorderBrush = (Brush)brush;
+            DropTargetOutline.Stroke = (Brush)strokeBrush;
+        }
+        var bgKey = active ? "Surface2Brush" : "GlassStageSurfaceBrush";
+        if (DropTargetCard != null && Application.Current.Resources.TryGetValue(bgKey, out var bgBrush))
+        {
+            DropTargetCard.Background = (Brush)bgBrush;
         }
     }
 
     private async void DropTarget_Drop(object sender, DragEventArgs e)
     {
-        if (Application.Current.Resources.TryGetValue("GlassBorderSubtleBrush", out var brush))
-        {
-            DropTargetCard.BorderBrush = (Brush)brush;
-        }
+        SetDropZoneHighlight(active: false);
 
         if (e.DataView.Contains(StandardDataFormats.StorageItems))
         {
