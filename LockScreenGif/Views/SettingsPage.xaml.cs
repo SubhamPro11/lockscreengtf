@@ -456,6 +456,8 @@ public sealed partial class SettingsPage : Page
     private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
     {
         CheckUpdatesButton.IsEnabled = false;
+        UpdateCheckProgress.IsActive = true;
+        UpdateCheckProgress.Visibility = Visibility.Visible;
         UpdateStatusInfoBar.IsOpen = false;
         UpdateStatusInfoBar.ActionButton = null;
         UpdateActionsPanel.Visibility = Visibility.Collapsed;
@@ -586,6 +588,8 @@ public sealed partial class SettingsPage : Page
         }
         finally
         {
+            UpdateCheckProgress.IsActive = false;
+            UpdateCheckProgress.Visibility = Visibility.Collapsed;
             CheckUpdatesButton.IsEnabled = true;
         }
     }

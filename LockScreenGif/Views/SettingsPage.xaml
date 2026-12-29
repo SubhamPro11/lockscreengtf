@@ -577,38 +577,44 @@
             </StackPanel>
 
             <!-- 5. About Section -->
-            <StackPanel Spacing="8">
+            <StackPanel Spacing="12">
                 <TextBlock Text="ABOUT" Style="{StaticResource MonoTextStyle}" />
 
+                <!-- 5.1 Application Hero -->
                 <Border Style="{StaticResource FlatRaisedCardStyle}" Padding="24">
-                    <StackPanel Spacing="18">
-                        <!-- Hero Identity Header -->
-                        <Grid ColumnSpacing="16">
+                    <StackPanel Spacing="16">
+                        <Border Height="3"
+                                CornerRadius="2"
+                                Background="{ThemeResource AccentBrush}"
+                                Opacity="0.85"
+                                Margin="-24,-24,-24,0" />
+                        <Grid ColumnSpacing="20">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Border Grid.Column="0"
-                                    Width="56"
-                                    Height="56"
+                                    Width="72"
+                                    Height="72"
                                     CornerRadius="{StaticResource RadiusCard}"
                                     Background="{ThemeResource Surface2Brush}"
                                     BorderBrush="{ThemeResource BorderBrushToken}"
                                     BorderThickness="1"
-                                    VerticalAlignment="Top">
+                                    VerticalAlignment="Center">
                                 <Image Source="ms-appx:///Assets/WindowIcon.png"
-                                       Width="36"
-                                       Height="36"
+                                       Width="48"
+                                       Height="48"
                                        HorizontalAlignment="Center"
                                        VerticalAlignment="Center" />
                             </Border>
 
-                            <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                     <TextBlock Text="LockscreenGif"
                                                Style="{StaticResource SubtitleTextStyle}"
                                                FontFamily="{StaticResource FontDisplay}"
-                                               FontSize="22" />
+                                               FontSize="24"
+                                               FontWeight="SemiBold" />
                                     <Border Style="{StaticResource StatusChipStyle}"
                                             ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}">
                                         <TextBlock Text="{x:Bind AppVersion, Mode=OneTime}"
@@ -628,57 +634,49 @@
                                     </Border>
                                 </StackPanel>
 
-                                <TextBlock Text="Developed and maintained by Subham Kumar (SubhamPro11)"
-                                           Style="{StaticResource CaptionTextStyle}" />
                                 <TextBlock Text="A modern Windows 11 utility for setting animated GIFs and video loops as your lock screen."
                                            Style="{StaticResource BodyTextStyle}"
-                                           Foreground="{ThemeResource TextSecondaryBrush}" />
+                                           Foreground="{ThemeResource TextSecondaryBrush}"
+                                           TextWrapping="Wrap" />
                             </StackPanel>
                         </Grid>
+                    </StackPanel>
+                </Border>
 
-                        <!-- Build Metadata Card -->
-                        <Border Background="{ThemeResource Surface2Brush}"
-                                BorderBrush="{ThemeResource BorderBrushToken}"
-                                BorderThickness="1"
-                                CornerRadius="{StaticResource RadiusSmall}"
-                                Padding="14,10">
-                            <Grid RowSpacing="4" ColumnSpacing="16">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="BUILD" Style="{StaticResource MonoTextStyle}" />
-                                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                    <TextBlock Text="{x:Bind helpers:BuildInfo.ShortCommit, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
-                                    <TextBlock Text="·" Style="{StaticResource MonoTextStyle}" />
-                                    <TextBlock Text="{x:Bind helpers:BuildInfo.GitBranch, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" />
-                                    <TextBlock Text="·" Style="{StaticResource MonoTextStyle}" />
-                                    <TextBlock Text="{x:Bind helpers:BuildInfo.BuildConfiguration, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" />
-                                </StackPanel>
-
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="PATH" Style="{StaticResource MonoTextStyle}" />
-                                <TextBlock Grid.Row="1" Grid.Column="1"
-                                           Text="{x:Bind helpers:BuildInfo.ExecutablePath, Mode=OneTime}"
-                                           ToolTipService.ToolTip="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}"
-                                           Style="{StaticResource MonoTextStyle}"
-                                           TextTrimming="CharacterEllipsis" />
-                            </Grid>
-                        </Border>
-
-                        <!-- Community & Project Links -->
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <HyperlinkButton Style="{StaticResource GlassHyperlinkButtonStyle}"
-                                             NavigateUri="https://lockscreen-gtf-web.morbius.workers.dev"
-                                             AutomationProperties.Name="Visit LockscreenGif website">
+                <!-- 5.2 Developer Profile -->
+                <Border Style="{StaticResource FlatRaisedCardStyle}" Padding="20">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Spacing="4" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <FontIcon Glyph="&#xE77B;" FontSize="15" Foreground="{ThemeResource AccentBrush}" />
+                                <TextBlock Text="Developed and maintained by Subham Kumar"
+                                           Style="{StaticResource SettingTitleStyle}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock Text="Developer" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextSecondaryBrush}" />
                                 <Border Background="{ThemeResource Surface2Brush}"
                                         BorderBrush="{ThemeResource BorderBrushToken}"
                                         BorderThickness="1"
                                         CornerRadius="{StaticResource RadiusSmall}"
-                                        Padding="12,6">
+                                        Padding="6,2">
+                                    <TextBlock Text="SubhamPro11" Style="{StaticResource MonoTextStyle}" FontSize="11" Foreground="{ThemeResource TextPrimaryBrush}" />
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <HyperlinkButton Style="{StaticResource GlassHyperlinkButtonStyle}"
+                                             NavigateUri="https://lockscreen-gtf-web.morbius.workers.dev"
+                                             AutomationProperties.Name="Visit developer website">
+                                <Border Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="12,7">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon Glyph="&#xE774;" FontSize="13" Foreground="{ThemeResource AccentBrush}" />
                                         <TextBlock Text="Website" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
@@ -686,57 +684,122 @@
                                 </Border>
                             </HyperlinkButton>
                             <HyperlinkButton Style="{StaticResource GlassHyperlinkButtonStyle}"
-                                             NavigateUri="https://github.com/SubhamPro11/lockscreengtf"
-                                             AutomationProperties.Name="View source code on GitHub">
+                                             NavigateUri="https://github.com/SubhamPro11"
+                                             AutomationProperties.Name="Open SubhamPro11 GitHub profile">
                                 <Border Background="{ThemeResource Surface2Brush}"
                                         BorderBrush="{ThemeResource BorderBrushToken}"
                                         BorderThickness="1"
                                         CornerRadius="{StaticResource RadiusSmall}"
-                                        Padding="12,6">
+                                        Padding="12,7">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <FontIcon Glyph="&#xE943;" FontSize="13" Foreground="{ThemeResource AccentBrush}" />
-                                        <TextBlock Text="GitHub Repository" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
-                                    </StackPanel>
-                                </Border>
-                            </HyperlinkButton>
-                            <HyperlinkButton Style="{StaticResource GlassHyperlinkButtonStyle}"
-                                             NavigateUri="https://github.com/SubhamPro11/lockscreengtf/issues"
-                                             AutomationProperties.Name="Report an issue on GitHub">
-                                <Border Background="{ThemeResource Surface2Brush}"
-                                        BorderBrush="{ThemeResource BorderBrushToken}"
-                                        BorderThickness="1"
-                                        CornerRadius="{StaticResource RadiusSmall}"
-                                        Padding="12,6">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xE7BA;" FontSize="13" Foreground="{ThemeResource AccentBrush}" />
-                                        <TextBlock Text="Report an Issue" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
+                                        <TextBlock Text="GitHub Profile" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
                                     </StackPanel>
                                 </Border>
                             </HyperlinkButton>
                         </StackPanel>
+                    </Grid>
+                </Border>
 
-                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" Margin="0,2,0,2" />
+                <!-- 5.3 Application Information Grid -->
+                <Border Style="{StaticResource FlatRaisedCardStyle}" Padding="20">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Application information" Style="{StaticResource SettingTitleStyle}" />
+                        <Grid ColumnSpacing="12" RowSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-                        <!-- Updates & Release Channel Row -->
+                            <Border Grid.Row="0" Grid.Column="0"
+                                    Background="{ThemeResource Surface2Brush}"
+                                    BorderBrush="{ThemeResource BorderBrushToken}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource RadiusSmall}"
+                                    Padding="14,10">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="VERSION" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="{x:Bind AppVersion, Mode=OneTime}"
+                                               Style="{StaticResource BodyTextStyle}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{ThemeResource TextPrimaryBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="0" Grid.Column="1"
+                                    Background="{ThemeResource Surface2Brush}"
+                                    BorderBrush="{ThemeResource BorderBrushToken}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource RadiusSmall}"
+                                    Padding="14,10">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="COMPATIBILITY" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="Windows 11 (x64)"
+                                               Style="{StaticResource BodyTextStyle}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{ThemeResource TextPrimaryBrush}" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="1" Grid.Column="0"
+                                    Background="{ThemeResource Surface2Brush}"
+                                    BorderBrush="{ThemeResource BorderBrushToken}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource RadiusSmall}"
+                                    Padding="14,10">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="BUILD IDENTIFIER" Style="{StaticResource MonoTextStyle}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="{x:Bind helpers:BuildInfo.ShortCommit, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                                        <TextBlock Text="·" Style="{StaticResource MonoTextStyle}" />
+                                        <TextBlock Text="{x:Bind helpers:BuildInfo.BuildConfiguration, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Row="1" Grid.Column="1"
+                                    Background="{ThemeResource Surface2Brush}"
+                                    BorderBrush="{ThemeResource BorderBrushToken}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource RadiusSmall}"
+                                    Padding="14,10">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="LICENSE" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="MIT License (Open Source)"
+                                               Style="{StaticResource BodyTextStyle}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{ThemeResource TextPrimaryBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 5.4 Application Updates -->
+                <Border Style="{StaticResource FlatRaisedCardStyle}" Padding="20">
+                    <StackPanel Spacing="14">
                         <Grid ColumnSpacing="16" MinHeight="44">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Application updates"
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="14"
-                                           FontWeight="Medium"
-                                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                <TextBlock Text="Check for newer releases or switch release channels."
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                <TextBlock Text="Application updates" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Check for newer releases or switch release channels." Style="{StaticResource SettingDescriptionStyle}" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <ProgressRing x:Name="UpdateCheckProgress"
+                                              Width="18"
+                                              Height="18"
+                                              IsActive="False"
+                                              Visibility="Collapsed"
+                                              VerticalAlignment="Center" />
                                 <ComboBox x:Name="ReleaseChannelComboBox"
-                                          Width="110"
+                                          Width="115"
                                           SelectedIndex="0"
                                           Style="{StaticResource GlassComboBoxStyle}"
                                           AutomationProperties.Name="Select update release channel">
@@ -764,18 +827,156 @@
                                     Style="{StaticResource MaterialTonalButtonStyle}"
                                     AutomationProperties.Name="View release notes on GitHub" />
                         </StackPanel>
-
-                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" Margin="0,2,0,2" />
-
-                        <!-- Open-Source Licenses Action -->
-                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                            <Button x:Name="ViewLicensesButton"
-                                    Click="ViewLicenses_Click"
-                                    Style="{StaticResource MaterialTonalButtonStyle}"
-                                    Content="Licenses and components"
-                                    AutomationProperties.Name="View licenses and bundled components" />
-                        </StackPanel>
                     </StackPanel>
+                </Border>
+
+                <!-- 5.5 Resources and Community -->
+                <Border Style="{StaticResource FlatRaisedCardStyle}" Padding="20">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Resources and community" Style="{StaticResource SettingTitleStyle}" />
+                        <Grid ColumnSpacing="10" RowSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <HyperlinkButton Grid.Row="0" Grid.Column="0"
+                                             HorizontalAlignment="Stretch"
+                                             HorizontalContentAlignment="Stretch"
+                                             Style="{StaticResource GlassHyperlinkButtonStyle}"
+                                             NavigateUri="https://lockscreen-gtf-web.morbius.workers.dev"
+                                             AutomationProperties.Name="Visit LockscreenGif website">
+                                <Border Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="14,10">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xE774;" FontSize="15" Foreground="{ThemeResource AccentBrush}" />
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="Official Website" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
+                                            <TextBlock Text="Downloads and documentation" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </HyperlinkButton>
+
+                            <HyperlinkButton Grid.Row="0" Grid.Column="1"
+                                             HorizontalAlignment="Stretch"
+                                             HorizontalContentAlignment="Stretch"
+                                             Style="{StaticResource GlassHyperlinkButtonStyle}"
+                                             NavigateUri="https://github.com/SubhamPro11/lockscreengtf"
+                                             AutomationProperties.Name="View source code on GitHub">
+                                <Border Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="14,10">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xE943;" FontSize="15" Foreground="{ThemeResource AccentBrush}" />
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="GitHub Repository" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
+                                            <TextBlock Text="Source code and releases" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </HyperlinkButton>
+
+                            <HyperlinkButton Grid.Row="1" Grid.Column="0"
+                                             HorizontalAlignment="Stretch"
+                                             HorizontalContentAlignment="Stretch"
+                                             Style="{StaticResource GlassHyperlinkButtonStyle}"
+                                             NavigateUri="https://github.com/SubhamPro11/lockscreengtf/issues"
+                                             AutomationProperties.Name="Report an issue on GitHub">
+                                <Border Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="14,10">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xE7BA;" FontSize="15" Foreground="{ThemeResource AccentBrush}" />
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="Report an Issue" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
+                                            <TextBlock Text="Bug reports and feedback" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </HyperlinkButton>
+
+                            <Button x:Name="ViewLicensesButton"
+                                    Grid.Row="1" Grid.Column="1"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
+                                    Click="ViewLicenses_Click"
+                                    Padding="0"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    AutomationProperties.Name="View licenses and bundled components">
+                                <Border Background="{ThemeResource Surface2Brush}"
+                                        BorderBrush="{ThemeResource BorderBrushToken}"
+                                        BorderThickness="1"
+                                        CornerRadius="{StaticResource RadiusSmall}"
+                                        Padding="14,10">
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <FontIcon Glyph="&#xE8F1;" FontSize="15" Foreground="{ThemeResource AccentBrush}" />
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="Licenses and Components" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextPrimaryBrush}" FontWeight="SemiBold" />
+                                            <TextBlock Text="Third-party notices and versions" Style="{StaticResource CaptionTextStyle}" Foreground="{ThemeResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 5.6 Advanced Information -->
+                <Border Style="{StaticResource FlatRaisedCardStyle}" Padding="20">
+                    <Expander Header="Advanced information"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch"
+                              IsExpanded="False"
+                              Padding="0"
+                              AutomationProperties.Name="Advanced build and installation details">
+                        <StackPanel Spacing="10" Padding="0,12,0,0">
+                            <Grid RowSpacing="8" ColumnSpacing="16">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="BRANCH" Style="{StaticResource MonoTextStyle}" />
+                                <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="{x:Bind helpers:BuildInfo.ShortCommit, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" FontWeight="SemiBold" Foreground="{ThemeResource TextPrimaryBrush}" />
+                                    <TextBlock Text="·" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="{x:Bind helpers:BuildInfo.GitBranch, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="·" Style="{StaticResource MonoTextStyle}" />
+                                    <TextBlock Text="{x:Bind helpers:BuildInfo.BuildConfiguration, Mode=OneTime}" Style="{StaticResource MonoTextStyle}" />
+                                </StackPanel>
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="STAMP" Style="{StaticResource MonoTextStyle}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1"
+                                           Text="{x:Bind helpers:BuildInfo.BuildStamp, Mode=OneTime}"
+                                           Style="{StaticResource MonoTextStyle}"
+                                           TextWrapping="Wrap" />
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="PATH" Style="{StaticResource MonoTextStyle}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1"
+                                           Text="{x:Bind helpers:BuildInfo.ExecutablePath, Mode=OneTime}"
+                                           Style="{StaticResource MonoTextStyle}"
+                                           TextWrapping="Wrap" />
+                            </Grid>
+                        </StackPanel>
+                    </Expander>
                 </Border>
             </StackPanel>
 
