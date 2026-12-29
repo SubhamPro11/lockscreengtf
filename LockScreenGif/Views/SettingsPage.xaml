@@ -108,8 +108,17 @@
                                 <ComboBoxItem Content="Off" Tag="Disabled" />
                             </ComboBox>
                         </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
 
-                        <!-- Optional Accent from Active Media (OFF by default) -->
+            <!-- 2. Application Behaviour -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="APPLICATION BEHAVIOUR" Style="{StaticResource MonoTextStyle}" />
+
+                <Border Style="{StaticResource FlatRaisedCardStyle}">
+                    <StackPanel Spacing="14">
+                        <!-- Optional Accent from Active Media -->
                         <Grid ColumnSpacing="16" MinHeight="48">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -127,6 +136,8 @@
                                           Toggled="AccentFromMediaToggle_Toggled"
                                           AutomationProperties.Name="Accent from active wallpaper or lockscreen" />
                         </Grid>
+
+                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
 
                         <!-- Unfocused Toast Notifications -->
                         <Grid ColumnSpacing="16" MinHeight="48">
@@ -146,6 +157,56 @@
                                           Toggled="NotifyUnfocusedToggle_Toggled"
                                           AutomationProperties.Name="Background notifications when unfocused" />
                         </Grid>
+
+                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
+
+                        <!-- Close Window Behavior -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="220" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="When I close the window" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Keep LockscreenGif running in the system tray so live wallpapers continue playing." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                      Style="{StaticResource GlassComboBoxStyle}"
+                                      SelectedIndex="{x:Bind ViewModel.CloseBehaviorIndex, Mode=TwoWay}"
+                                      AutomationProperties.Name="When I close the window">
+                                <ComboBoxItem Content="Minimize to tray" />
+                                <ComboBoxItem Content="Exit the app" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
+
+                        <!-- Cloud Gallery Visibility & Cache -->
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Show Cloud gallery section" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock x:Name="CloudCacheSummaryText"
+                                           Text="Browse and download curated animated lockscreens."
+                                           Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Button x:Name="ClearCloudCacheButton"
+                                        Content="Clear cloud cache"
+                                        Click="ClearCloudCache_Click"
+                                        Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                        AutomationProperties.Name="Clear downloaded cloud gallery cache" />
+                                <ToggleSwitch x:Name="ShowCloudSectionToggle"
+                                              Style="{StaticResource GlassToggleSwitchStyle}"
+                                              Toggled="ShowCloudSectionToggle_Toggled"
+                                              AutomationProperties.Name="Show Cloud gallery section" />
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
 
                         <!-- Show Welcome Again -->
                         <Grid ColumnSpacing="16" MinHeight="48">
@@ -168,40 +229,63 @@
                 </Border>
             </StackPanel>
 
-            <!-- 3. Lock Screen Behavior & System Integration -->
+            <!-- 3. System Integration -->
             <StackPanel Spacing="8">
-                <TextBlock Text="LOCK SCREEN"
-                           FontFamily="{StaticResource GlassFontMonospace}"
-                           FontSize="11"
-                           FontWeight="SemiBold"
-                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                <TextBlock Text="SYSTEM INTEGRATION" Style="{StaticResource MonoTextStyle}" />
 
-                <Border Background="{ThemeResource GlassRaisedBrush}"
-                        BorderBrush="{ThemeResource GlassHairlineBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource GlassRadiusControl}"
-                        Padding="20,12">
-                    <StackPanel Spacing="12">
-                        <!-- Windows API Setting Row (48px) -->
+                <Border Style="{StaticResource FlatRaisedCardStyle}">
+                    <StackPanel Spacing="14">
                         <Grid ColumnSpacing="16" MinHeight="48">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="240" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Set lock screen through Windows API"
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="14"
-                                           FontWeight="Medium"
-                                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                <TextBlock Text="Asks Windows to apply an image before LockscreenGif writes animation files, helping Windows detect file changes."
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                           TextWrapping="Wrap" />
+                                <TextBlock Text="Run at Windows startup" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Automatically launches LockscreenGif in the background and restores your active wallpaper when signing into Windows." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ToggleSwitch Grid.Column="1" VerticalAlignment="Center"
+                                          Style="{StaticResource GlassToggleSwitchStyle}"
+                                          IsOn="{x:Bind ViewModel.IsRunAtStartup, Mode=TwoWay}"
+                                          AutomationProperties.Name="Run at Windows startup" />
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
+
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="220" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Startup delay" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Delay before loading wallpaper to let desktop icons and shell settle without contention." Style="{StaticResource SettingDescriptionStyle}" />
+                            </StackPanel>
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                                      Style="{StaticResource GlassComboBoxStyle}"
+                                      SelectedIndex="{x:Bind ViewModel.StartupDelayIndex, Mode=TwoWay}"
+                                      IsEnabled="{x:Bind ViewModel.IsRunAtStartup, Mode=OneWay}"
+                                      AutomationProperties.Name="Startup delay duration">
+                                <ComboBoxItem Content="None (0s)" />
+                                <ComboBoxItem Content="5 seconds" />
+                                <ComboBoxItem Content="10 seconds" />
+                                <ComboBoxItem Content="30 seconds" />
+                            </ComboBox>
+                        </Grid>
+
+                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
+
+                        <Grid ColumnSpacing="16" MinHeight="48">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Set lock screen through Windows API" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Asks Windows to apply an image before LockscreenGif writes animation files, helping Windows detect file changes." Style="{StaticResource SettingDescriptionStyle}" />
                             </StackPanel>
                             <ToggleSwitch x:Name="WindowsApiToggle"
-                                          Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Grid.Column="1" VerticalAlignment="Center"
                                           Style="{StaticResource GlassToggleSwitchStyle}"
                                           IsOn="{x:Bind ViewModel.Preferences.UseWindowsApi, Mode=TwoWay}"
                                           AutomationProperties.Name="Set lock screen through Windows API" />
@@ -211,96 +295,9 @@
                                  IsClosable="False" Severity="Warning" Title="Could not save preference"
                                  Message="The setting applies for this session, but could not be saved to disk." />
 
-                        <!-- Hairline Divider -->
                         <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
 
-                        <!-- Lock-screen Feature ID Row (48px) -->
-                        <StackPanel Spacing="10">
-                            <Grid ColumnSpacing="16" MinHeight="48">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Text="Lock-screen feature ID"
-                                               FontFamily="{StaticResource GlassFontUi}"
-                                               FontSize="14"
-                                               FontWeight="Medium"
-                                               Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                    <TextBlock Text="Controls which Windows 11 internal feature is monitored. Only change if recommended for your Windows build."
-                                               FontFamily="{StaticResource GlassFontUi}"
-                                               FontSize="12"
-                                               Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <TextBox x:Name="FeatureIdInput"
-                                             PlaceholderText="Feature ID"
-                                             InputScope="Number"
-                                             Style="{StaticResource GlassTextBoxStyle}"
-                                             Width="120"
-                                             AutomationProperties.Name="Windows lock-screen feature ID input" />
-                                    <Button x:Name="SaveFeatureIdButton"
-                                            Content="Save ID"
-                                            Click="SaveFeatureId_Click"
-                                            Style="{StaticResource GlassButtonStyle}"
-                                            AutomationProperties.Name="Save Windows lock-screen feature ID" />
-                                    <Button x:Name="ResetFeatureIdButton"
-                                            Content="Reset"
-                                            Click="ResetFeatureId_Click"
-                                            Style="{StaticResource GlassButtonStyle}"
-                                            AutomationProperties.Name="Reset Windows lock-screen feature ID to default" />
-                                </StackPanel>
-                            </Grid>
-                            <TextBlock x:Name="DefaultFeatureIdText"
-                                       FontFamily="{StaticResource GlassFontMonospace}"
-                                       FontSize="11"
-                                       Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-                            <InfoBar x:Name="FeatureIdStatus" IsOpen="False" />
-                        </StackPanel>
-
-                        <!-- Hairline Divider -->
-                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
-
-                        <!-- Windows 11 Image Feature Override Row (48px) -->
-                        <StackPanel Spacing="8">
-                            <Grid ColumnSpacing="16" MinHeight="48">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Spacing="2" VerticalAlignment="Center">
-                                    <TextBlock Text="Windows 11 image feature override"
-                                               FontFamily="{StaticResource GlassFontUi}"
-                                               FontSize="14"
-                                               FontWeight="Medium"
-                                               Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                    <TextBlock Text="Controls internal feature (ID 38943831). Keeping it enabled forces static picture rendering and blocks animations."
-                                               FontFamily="{StaticResource GlassFontUi}"
-                                               FontSize="12"
-                                               Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                                <Button x:Name="EnableWindowsImageFeatureButton"
-                                        Grid.Column="1"
-                                        Content="Enable feature"
-                                        Click="EnableWindowsImageFeature_Click"
-                                        IsEnabled="False"
-                                        Style="{StaticResource GlassButtonStyle}"
-                                        VerticalAlignment="Center"
-                                        AutomationProperties.Name="Enable Windows lock-screen feature" />
-                            </Grid>
-                            <TextBlock x:Name="FeatureStateText"
-                                       FontFamily="{StaticResource GlassFontMonospace}"
-                                       FontSize="11"
-                                       Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-                            <InfoBar x:Name="FeatureActionStatus" IsOpen="False" />
-                        </StackPanel>
-
-                        <!-- Hairline Divider -->
-                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
-
-                        <!-- Remove Animated Lockscreen (Destructive Reset) Row (48px) -->
+                        <!-- Remove Animated Lockscreen -->
                         <StackPanel Spacing="8">
                             <Grid ColumnSpacing="16" MinHeight="48">
                                 <Grid.ColumnDefinitions>
@@ -309,22 +306,15 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Spacing="2" VerticalAlignment="Center">
                                     <TextBlock Text="Remove animated lock screen"
-                                               FontFamily="{StaticResource GlassFontUi}"
-                                               FontSize="14"
-                                               FontWeight="Medium"
+                                               Style="{StaticResource SettingTitleStyle}"
                                                Foreground="{ThemeResource GlassStatusAlertBrush}" />
-                                    <TextBlock Text="Clears all animated GIF files from the Windows cache and restores your default Windows static lock screen."
-                                               FontFamily="{StaticResource GlassFontUi}"
-                                               FontSize="12"
-                                               Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                               TextWrapping="Wrap" />
+                                    <TextBlock Text="Clears all animated GIF files from the Windows cache and restores your default Windows static lock screen." Style="{StaticResource SettingDescriptionStyle}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                    <Button
-                                        Content="Restore Windows lock screen"
-                                        Click="RestoreWizard_Click"
-                                        Style="{StaticResource MaterialOutlinedButtonStyle}"
-                                        AutomationProperties.Name="Open restore lock screen and wallpaper dialog" />
+                                    <Button Content="Restore Windows lock screen"
+                                            Click="RestoreWizard_Click"
+                                            Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                            AutomationProperties.Name="Open restore lock screen and wallpaper dialog" />
                                     <Button x:Name="RemoveLockscreenButton"
                                             Content="Restore"
                                             Click="RemoveLockscreen_Click"
@@ -339,142 +329,20 @@
                 </Border>
             </StackPanel>
 
-            <!-- 3. System Startup & Wallpaper -->
-            <StackPanel Spacing="8">
-                <TextBlock Text="DESKTOP WALLPAPER &amp; STARTUP"
-                           FontFamily="{StaticResource GlassFontMonospace}"
-                           FontSize="11"
-                           FontWeight="SemiBold"
-                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
-
-                <Border Background="{ThemeResource GlassRaisedBrush}"
-                        BorderBrush="{ThemeResource GlassHairlineBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource GlassRadiusControl}"
-                        Padding="20,12">
-                    <StackPanel Spacing="12">
-                        <Grid ColumnSpacing="16" MinHeight="48">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="240" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Run at Windows startup"
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="14"
-                                           FontWeight="Medium"
-                                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                <TextBlock Text="Automatically launches LockscreenGif in the background and restores your active wallpaper when signing into Windows."
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                           TextWrapping="Wrap" />
-                            </StackPanel>
-                            <ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                          Style="{StaticResource GlassToggleSwitchStyle}"
-                                          IsOn="{x:Bind ViewModel.IsRunAtStartup, Mode=TwoWay}"
-                                          AutomationProperties.Name="Run at Windows startup" />
-                        </Grid>
-
-                        <!-- Hairline Divider -->
-                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
-
-                        <!-- Startup Delay Row (44px) -->
-                        <Grid ColumnSpacing="16" MinHeight="44">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="240" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Startup delay"
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="14"
-                                           FontWeight="Medium"
-                                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                <TextBlock Text="Delay before loading wallpaper to let desktop icons and shell settle without contention."
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                           TextWrapping="Wrap" />
-                            </StackPanel>
-                            <ComboBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                      Width="140"
-                                      Style="{StaticResource GlassComboBoxStyle}"
-                                      SelectedIndex="{x:Bind ViewModel.StartupDelayIndex, Mode=TwoWay}"
-                                      IsEnabled="{x:Bind ViewModel.IsRunAtStartup, Mode=OneWay}"
-                                      AutomationProperties.Name="Startup delay duration">
-                                <ComboBoxItem Content="None (0s)" />
-                                <ComboBoxItem Content="5 seconds" />
-                                <ComboBoxItem Content="10 seconds" />
-                                <ComboBoxItem Content="30 seconds" />
-                            </ComboBox>
-                        </Grid>
-
-                        <!-- Hairline Divider -->
-                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
-
-                        <!-- Close Window Behavior Row (48px) -->
-                        <Grid ColumnSpacing="16" MinHeight="48">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="240" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="When I close the window"
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="14"
-                                           FontWeight="Medium"
-                                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                <TextBlock Text="Keep LockscreenGif running in the system tray so live wallpapers continue playing."
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                           TextWrapping="Wrap" />
-                            </StackPanel>
-                            <ComboBox Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                      Width="180"
-                                      Style="{StaticResource GlassComboBoxStyle}"
-                                      SelectedIndex="{x:Bind ViewModel.CloseBehaviorIndex, Mode=TwoWay}"
-                                      AutomationProperties.Name="When I close the window">
-                                <ComboBoxItem Content="Minimize to tray" />
-                                <ComboBoxItem Content="Exit the app" />
-                            </ComboBox>
-                        </Grid>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-
             <!-- 4. Diagnostics, Logs & Privacy -->
             <StackPanel Spacing="8">
-                <TextBlock Text="DIAGNOSTICS &amp; PRIVACY"
-                           FontFamily="{StaticResource GlassFontMonospace}"
-                           FontSize="11"
-                           FontWeight="SemiBold"
-                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                <TextBlock Text="DIAGNOSTICS &amp; PRIVACY" Style="{StaticResource MonoTextStyle}" />
 
-                <Border Background="{ThemeResource GlassRaisedBrush}"
-                        BorderBrush="{ThemeResource GlassHairlineBrush}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource GlassRadiusControl}"
-                        Padding="20,12">
-                    <StackPanel Spacing="12">
-                        <!-- Application Logs Row (48px) -->
+                <Border Style="{StaticResource FlatRaisedCardStyle}">
+                    <StackPanel Spacing="14">
                         <Grid ColumnSpacing="16" MinHeight="48">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Application logs"
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="14"
-                                           FontWeight="Medium"
-                                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                <TextBlock Text="Open the log folder in File Explorer or export a ZIP copy for troubleshooting."
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                           TextWrapping="Wrap" />
+                                <TextBlock Text="Application logs" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Open the log folder in File Explorer or export a ZIP copy for troubleshooting." Style="{StaticResource SettingDescriptionStyle}" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                 <Button x:Name="OpenLogFolderButton"
@@ -506,29 +374,19 @@
                         </StackPanel>
                         <InfoBar x:Name="LogsStatus" IsOpen="False" IsClosable="True" />
 
-                        <!-- Hairline Divider -->
                         <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
 
-                        <!-- Analytics Row (48px) -->
                         <Grid ColumnSpacing="16" MinHeight="48">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="240" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Share anonymous usage analytics"
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="14"
-                                           FontWeight="Medium"
-                                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                <TextBlock Text="Shares feature usage and error outcomes with PostHog in the EU to help improve LockscreenGif. Personal paths, media, and logs are never sent."
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                           TextWrapping="Wrap" />
+                                <TextBlock Text="Share anonymous usage analytics" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Text="Shares feature usage and error outcomes with PostHog in the EU to help improve LockscreenGif. Personal paths, media, and logs are never sent." Style="{StaticResource SettingDescriptionStyle}" />
                             </StackPanel>
                             <ToggleSwitch x:Name="AnalyticsToggle"
-                                          Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                          Grid.Column="1" VerticalAlignment="Center"
                                           Style="{StaticResource GlassToggleSwitchStyle}"
                                           Toggled="AnalyticsToggle_Toggled"
                                           AutomationProperties.Name="Share anonymous usage analytics" />
@@ -537,42 +395,87 @@
                         <InfoBar x:Name="AnalyticsSettingsError" IsOpen="False" Severity="Warning"
                                  Title="Could not save preference"
                                  Message="Analytics is off for this session, but the preference could not be saved to disk." />
-
-                        <!-- Hairline Divider -->
-                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
-
-                        <!-- Cloud Gallery Visibility & Cache Row -->
-                        <Grid ColumnSpacing="16" MinHeight="48">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Spacing="2" VerticalAlignment="Center">
-                                <TextBlock Text="Show Cloud gallery section"
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="14"
-                                           FontWeight="Medium"
-                                           Foreground="{ThemeResource GlassTextPrimaryBrush}" />
-                                <TextBlock x:Name="CloudCacheSummaryText"
-                                           Text="Browse and download curated animated lockscreens."
-                                           FontFamily="{StaticResource GlassFontUi}"
-                                           FontSize="12"
-                                           Foreground="{ThemeResource GlassTextSecondaryBrush}"
-                                           TextWrapping="Wrap" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                <Button x:Name="ClearCloudCacheButton"
-                                        Content="Clear cloud cache"
-                                        Click="ClearCloudCache_Click"
-                                        Style="{StaticResource MaterialOutlinedButtonStyle}"
-                                        AutomationProperties.Name="Clear downloaded cloud gallery cache" />
-                                <ToggleSwitch x:Name="ShowCloudSectionToggle"
-                                              Style="{StaticResource GlassToggleSwitchStyle}"
-                                              Toggled="ShowCloudSectionToggle_Toggled"
-                                              AutomationProperties.Name="Show Cloud gallery section" />
-                            </StackPanel>
-                        </Grid>
                     </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- 4b. Advanced Settings (Collapsible) -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="ADVANCED SETTINGS" Style="{StaticResource MonoTextStyle}" />
+
+                <Border Style="{StaticResource FlatRaisedCardStyle}">
+                    <Expander Header="Windows build overrides"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch"
+                              IsExpanded="False"
+                              Padding="0"
+                              AutomationProperties.Name="Advanced Windows build override settings">
+                        <StackPanel Spacing="14" Padding="0,12,0,0">
+                            <StackPanel Spacing="10">
+                                <Grid ColumnSpacing="16" MinHeight="48">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="Lock-screen feature ID" Style="{StaticResource SettingTitleStyle}" />
+                                        <TextBlock Text="Controls which Windows 11 internal feature is monitored. Only change if recommended for your Windows build." Style="{StaticResource SettingDescriptionStyle}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <TextBox x:Name="FeatureIdInput"
+                                                 PlaceholderText="Feature ID"
+                                                 InputScope="Number"
+                                                 Style="{StaticResource GlassTextBoxStyle}"
+                                                 Width="120"
+                                                 AutomationProperties.Name="Windows lock-screen feature ID input" />
+                                        <Button x:Name="SaveFeatureIdButton"
+                                                Content="Save ID"
+                                                Click="SaveFeatureId_Click"
+                                                Style="{StaticResource GlassButtonStyle}"
+                                                AutomationProperties.Name="Save Windows lock-screen feature ID" />
+                                        <Button x:Name="ResetFeatureIdButton"
+                                                Content="Reset"
+                                                Click="ResetFeatureId_Click"
+                                                Style="{StaticResource GlassButtonStyle}"
+                                                AutomationProperties.Name="Reset Windows lock-screen feature ID to default" />
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock x:Name="DefaultFeatureIdText"
+                                           FontFamily="{StaticResource GlassFontMonospace}"
+                                           FontSize="11"
+                                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                <InfoBar x:Name="FeatureIdStatus" IsOpen="False" />
+                            </StackPanel>
+
+                            <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" />
+
+                            <StackPanel Spacing="8">
+                                <Grid ColumnSpacing="16" MinHeight="48">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="Windows 11 image feature override" Style="{StaticResource SettingTitleStyle}" />
+                                        <TextBlock Text="Controls internal feature (ID 38943831). Keeping it enabled forces static picture rendering and blocks animations." Style="{StaticResource SettingDescriptionStyle}" />
+                                    </StackPanel>
+                                    <Button x:Name="EnableWindowsImageFeatureButton"
+                                            Grid.Column="1"
+                                            Content="Enable feature"
+                                            Click="EnableWindowsImageFeature_Click"
+                                            IsEnabled="False"
+                                            Style="{StaticResource GlassButtonStyle}"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="Enable Windows lock-screen feature" />
+                                </Grid>
+                                <TextBlock x:Name="FeatureStateText"
+                                           FontFamily="{StaticResource GlassFontMonospace}"
+                                           FontSize="11"
+                                           Foreground="{ThemeResource GlassTextSecondaryBrush}" />
+                                <InfoBar x:Name="FeatureActionStatus" IsOpen="False" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Expander>
                 </Border>
             </StackPanel>
 

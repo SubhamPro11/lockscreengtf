@@ -132,22 +132,31 @@
                         <!-- STAGE 1: CHOOSE / DROP TARGET CARD -->
                         <StackPanel x:Name="ChooseStagePanel" Spacing="16">
                             <Grid>
-                                <!-- Figma Surface Container Lowest + Dashed Outline -->
+                                <!-- Material Surface + Dashed Outline with Drag Feedback -->
                                 <Border x:Name="DropTargetCard"
                                         Background="{ThemeResource GlassStageSurfaceBrush}"
-                                        CornerRadius="28"
+                                        CornerRadius="24"
                                         MinHeight="360"
                                         AllowDrop="True" DragOver="DropTarget_DragOver" DragLeave="DropTarget_DragLeave" Drop="DropTarget_Drop"
                                         AutomationProperties.Name="Drop zone for video or GIF file"
-                                        Padding="36,48" HorizontalAlignment="Stretch">
+                                        Padding="36,44" HorizontalAlignment="Stretch">
                                     <StackPanel Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                        <FontIcon Glyph="&#xE714;" FontSize="44" Foreground="{ThemeResource GlassPrimaryBrush}"
-                                                  HorizontalAlignment="Center" Margin="0,0,0,4" />
+                                        <Border Width="64"
+                                                Height="64"
+                                                CornerRadius="{StaticResource RadiusCard}"
+                                                Background="{ThemeResource Surface2Brush}"
+                                                BorderBrush="{ThemeResource BorderBrushToken}"
+                                                BorderThickness="1"
+                                                HorizontalAlignment="Center"
+                                                Margin="0,0,0,4">
+                                            <FontIcon Glyph="&#xE714;" FontSize="28" Foreground="{ThemeResource AccentBrush}"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
                                         <TextBlock Text="Drop a video or GIF here"
                                                    Style="{StaticResource PageTitleStyle}"
-                                                   FontSize="30" FontWeight="SemiBold"
+                                                   FontSize="28" FontWeight="SemiBold"
                                                    Foreground="{ThemeResource GlassTextPrimaryBrush}" TextAlignment="Center" />
-                                        <TextBlock Text="MP4 · WebM · MOV · MKV · AVI · GIF — up to 4K"
+                                        <TextBlock Text="MP4 · WebM · MOV · MKV · AVI · GIF — up to 4K · Recommended 10–15 s"
                                                    FontFamily="{StaticResource GlassFontMonospace}"
                                                    Foreground="{ThemeResource GlassTextSecondaryBrush}" TextAlignment="Center" TextWrapping="Wrap" FontSize="12" />
                                         <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center" Margin="0,12,0,0">
@@ -176,8 +185,9 @@
                                         </StackPanel>
                                     </StackPanel>
                                 </Border>
-                                <Rectangle Margin="0.75"
-                                           RadiusX="27.25" RadiusY="27.25"
+                                <Rectangle x:Name="DropTargetOutline"
+                                           Margin="0.75"
+                                           RadiusX="23.25" RadiusY="23.25"
                                            Stroke="{ThemeResource ControlBorderBrush}"
                                            StrokeThickness="1.5"
                                            StrokeDashArray="6,4"
@@ -776,17 +786,18 @@
                                     <DataTemplate>
                                         <Button Click="RecentFileButton_Click" Tag="{Binding Path}"
                                                 Style="{StaticResource GlassCardButtonStyle}"
-                                                Height="98" CornerRadius="14"
+                                                Height="106" CornerRadius="14"
                                                 AutomationProperties.Name="{Binding FileName}"
                                                 ToolTipService.ToolTip="{Binding FileName}">
-                                            <StackPanel Spacing="6" Width="116">
-                                                <Border Height="72" CornerRadius="14"
-                                                        Background="{ThemeResource GlassSubtleBrush}"
-                                                        BorderBrush="{ThemeResource GlassOutlineVariantBrush}"
-                                                        BorderThickness="1">
+                                            <StackPanel Spacing="6" Width="136">
+                                                <Grid Height="76" CornerRadius="12"
+                                                      Background="{ThemeResource GlassSubtleBrush}"
+                                                      BorderBrush="{ThemeResource GlassOutlineVariantBrush}"
+                                                      BorderThickness="1">
                                                     <FontIcon Glyph="&#xE714;" FontSize="20" Foreground="{ThemeResource GlassPrimaryBrush}"
                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
+                                                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                                </Grid>
                                                 <TextBlock Text="{Binding DisplayName}"
                                                            ToolTipService.ToolTip="{Binding FileName}"
                                                            Style="{StaticResource CaptionTextStyle}"
@@ -875,14 +886,20 @@
                         </Border>
 
                         <!-- 7. Footer: Put Windows Lock Screen Back -->
-                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Left">
-                            <FontIcon Glyph="&#xE777;" FontSize="13" Foreground="{ThemeResource GlassPrimaryBrush}" VerticalAlignment="Center" />
-                            <HyperlinkButton x:Name="RemoveAnimationLink" Content="Put the Windows lock screen back"
-                                             Style="{StaticResource GlassHyperlinkButtonStyle}"
-                                             Foreground="{ThemeResource GlassPrimaryBrush}"
-                                             AutomationProperties.Name="Put the Windows lock screen back"
-                                             Click="RestoreDefaultLockscreen_Click" />
-                        </StackPanel>
+                        <Border Background="{ThemeResource Surface2Brush}"
+                                BorderBrush="{ThemeResource BorderBrushToken}"
+                                BorderThickness="1"
+                                CornerRadius="{StaticResource RadiusSmall}"
+                                Padding="12,8">
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                                <FontIcon Glyph="&#xE777;" FontSize="13" Foreground="{ThemeResource AccentBrush}" VerticalAlignment="Center" />
+                                <HyperlinkButton x:Name="RemoveAnimationLink" Content="Put the Windows lock screen back"
+                                                 Style="{StaticResource GlassHyperlinkButtonStyle}"
+                                                 Foreground="{ThemeResource TextPrimaryBrush}"
+                                                 AutomationProperties.Name="Put the Windows lock screen back"
+                                                 Click="RestoreDefaultLockscreen_Click" />
+                            </StackPanel>
+                        </Border>
 
                     </StackPanel>
                 </Grid>

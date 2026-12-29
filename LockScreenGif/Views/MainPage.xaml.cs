@@ -115,17 +115,54 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private CancellationTokenSource? _recentThumbCts;
+
+    private sealed class LockscreenRecentItem : System.ComponentModel.INotifyPropertyChanged
+    {
+        public string Path { get; init; } = string.Empty;
+        public string FileName { get; init; } = string.Empty;
+        public string DisplayName { get; init; } = string.Empty;
+        private Microsoft.UI.Xaml.Media.ImageSource? _thumbnail;
+        public Microsoft.UI.Xaml.Media.ImageSource? Thumbnail
+        {
+            get => _thumbnail;
+            set
+            {
+                if (!ReferenceEquals(_thumbnail, value))
+                {
+                    _thumbnail = value;
+                    PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Thumbnail)));
+                }
+            }
+        }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
     public void LoadRecentFiles()
     {
         try
         {
+            _recentThumbCts?.Cancel();
+            _recentThumbCts?.Dispose();
+            _recentThumbCts = new CancellationTokenSource();
+            var ct = _recentThumbCts.Token;
+
             var recent = App.GetService<RecentFilesService>().GetRecentFiles();
             if (RecentFilesItemsControl != null && RecentFilesSection != null)
             {
                 if (recent.Count > 0)
                 {
-                    RecentFilesItemsControl.ItemsSource = recent;
+                    var items = recent
+                        .Select(r => new LockscreenRecentItem
+                        {
+                            Path = r.Path,
+                            FileName = r.FileName,
+                            DisplayName = r.DisplayName,
+                        })
+                        .ToList();
+                    RecentFilesItemsControl.ItemsSource = items;
                     RecentFilesSection.Visibility = Visibility.Visible;
+                    _ = LoadRecentThumbnailsAsync(items, ct);
                 }
                 else
                 {
@@ -136,6 +173,22 @@ public sealed partial class MainPage : Page
         catch (Exception ex)
         {
             Logger.Error("Failed to load recent files list", ex);
+        }
+    }
+
+    private static async Task LoadRecentThumbnailsAsync(List<LockscreenRecentItem> items, CancellationToken ct)
+    {
+        foreach (var item in items)
+        {
+            if (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            var thumb = await Helpers.UiThumbnailCache.LoadThumbnailAsync(item.Path, 192, ct);
+            if (!ct.IsCancellationRequested && thumb != null)
+            {
+                item.Thumbnail = thumb;
+            }
         }
     }
 
@@ -163,44 +216,31 @@ public sealed partial class MainPage : Page
         e.DragUIOverride.IsCaptionVisible = true;
         e.DragUIOverride.IsContentVisible = true;
         e.DragUIOverride.IsGlyphVisible = true;
-        if (
-            DropTargetCard != null
-            && (
-                Application.Current.Resources.TryGetValue("GlassAccentBrassBrush", out var brush)
-                || Application.Current.Resources.TryGetValue("InstrumentAccentBrassBrush", out brush)
-            )
-        )
-        {
-            DropTargetCard.BorderBrush = (Microsoft.UI.Xaml.Media.Brush)brush;
-        }
+        SetDropZoneHighlight(active: true);
     }
 
     private void DropTarget_DragLeave(object sender, DragEventArgs e)
     {
-        if (
-            DropTargetCard != null
-            && (
-                Application.Current.Resources.TryGetValue("GlassBorderRimBrush", out var brush)
-                || Application.Current.Resources.TryGetValue("InstrumentBorderBrush", out brush)
-            )
-        )
+        SetDropZoneHighlight(active: false);
+    }
+
+    private void SetDropZoneHighlight(bool active)
+    {
+        var strokeKey = active ? "AccentBrush" : "ControlBorderBrush";
+        if (DropTargetOutline != null && Application.Current.Resources.TryGetValue(strokeKey, out var strokeBrush))
         {
-            DropTargetCard.BorderBrush = (Microsoft.UI.Xaml.Media.Brush)brush;
+            DropTargetOutline.Stroke = (Microsoft.UI.Xaml.Media.Brush)strokeBrush;
+        }
+        var bgKey = active ? "Surface2Brush" : "GlassStageSurfaceBrush";
+        if (DropTargetCard != null && Application.Current.Resources.TryGetValue(bgKey, out var bgBrush))
+        {
+            DropTargetCard.Background = (Microsoft.UI.Xaml.Media.Brush)bgBrush;
         }
     }
 
     private async void DropTarget_Drop(object sender, DragEventArgs e)
     {
-        if (
-            DropTargetCard != null
-            && (
-                Application.Current.Resources.TryGetValue("GlassBorderRimBrush", out var brush)
-                || Application.Current.Resources.TryGetValue("InstrumentBorderBrush", out brush)
-            )
-        )
-        {
-            DropTargetCard.BorderBrush = (Microsoft.UI.Xaml.Media.Brush)brush;
-        }
+        SetDropZoneHighlight(active: false);
 
         if (e.DataView.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.StorageItems))
         {
