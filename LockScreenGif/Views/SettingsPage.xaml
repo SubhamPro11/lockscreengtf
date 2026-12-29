@@ -572,6 +572,32 @@
                                               AutomationProperties.Name="Show Cloud gallery section" />
                             </StackPanel>
                         </Grid>
+
+                        <Border Height="1" Background="{ThemeResource GlassHairlineBrush}" Margin="0,2,0,2" />
+
+                        <!-- Video Processing Result Cache -->
+                        <Grid ColumnSpacing="16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Video processing cache" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock x:Name="VideoCacheSummaryText"
+                                           Text="Reuses preprocessed video results up to 2 GB."
+                                           Style="{StaticResource BodyTextStyle}"
+                                           FontSize="12"
+                                           Foreground="{ThemeResource GlassTextSecondaryBrush}"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="1"
+                                    x:Name="ClearVideoCacheButton"
+                                    Content="Clear cache"
+                                    Click="ClearVideoCache_Click"
+                                    Style="{StaticResource MaterialOutlinedButtonStyle}"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="Clear video processing cache" />
+                        </Grid>
                     </StackPanel>
                 </Border>
             </StackPanel>

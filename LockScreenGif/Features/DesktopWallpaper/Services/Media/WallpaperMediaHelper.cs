@@ -284,45 +284,75 @@ public static class WallpaperMediaHelper
         var tempOut = Path.Combine(jobDir, $"{cacheTag}.mp4");
         try
         {
-            var psi = new ProcessStartInfo
-            {
-                FileName = ffmpegPath,
-                Arguments = VideoOptimizerCalculator.BuildFfmpegOptimizeArguments(sourcePath, tempOut, vfArgs, rateArgs, keepAudio),
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardError = true,
-            };
+            var encoderDetector = new LockscreenGif.Core.Services.Encoding.HardwareEncoderDetector(ffmpegPath);
+            var selectedEncoder = await encoderDetector.DetectEncoderAsync(cancellationToken);
 
-            using var proc = Process.Start(psi);
-            if (proc == null)
+            async Task<(int ExitCode, string UsedEncoder)> RunOptimizeEncodeAsync(string encoder)
             {
-                return sourcePath;
-            }
-            try
-            {
-                proc.PriorityClass = ProcessPriorityClass.BelowNormal;
-            }
-            catch { }
+                var psi = new ProcessStartInfo
+                {
+                    FileName = ffmpegPath,
+                    Arguments = VideoOptimizerCalculator.BuildFfmpegOptimizeArguments(
+                        sourcePath,
+                        tempOut,
+                        vfArgs,
+                        rateArgs,
+                        keepAudio,
+                        encoder
+                    ),
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardError = true,
+                };
 
-            using var reg = cancellationToken.Register(() =>
-            {
+                using var p = Process.Start(psi);
+                if (p == null)
+                {
+                    return (-1, encoder);
+                }
                 try
                 {
-                    if (!proc.HasExited)
-                    {
-                        proc.Kill(true);
-                    }
+                    p.PriorityClass = ProcessPriorityClass.BelowNormal;
                 }
                 catch { }
-            });
 
-            _ = proc.StandardError.ReadToEndAsync(cancellationToken);
-            await proc.WaitForExitAsync(cancellationToken);
+                using var reg = cancellationToken.Register(() =>
+                {
+                    try
+                    {
+                        if (!p.HasExited)
+                        {
+                            p.Kill(true);
+                        }
+                    }
+                    catch { }
+                });
 
-            if (proc.ExitCode == 0 && File.Exists(tempOut) && new FileInfo(tempOut).Length > 0)
+                _ = p.StandardError.ReadToEndAsync(cancellationToken);
+                await p.WaitForExitAsync(cancellationToken);
+                return (p.ExitCode, encoder);
+            }
+
+            var (exitCode, usedEncoder) = await RunOptimizeEncodeAsync(selectedEncoder);
+            if (
+                exitCode != 0
+                && !string.Equals(
+                    selectedEncoder,
+                    LockscreenGif.Core.Services.Encoding.HardwareEncoderDetector.SoftwareEncoder,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+            {
+                Logger.Warn($"Hardware encoder '{selectedEncoder}' failed (exit {exitCode}); falling back to libx264.");
+                (exitCode, usedEncoder) = await RunOptimizeEncodeAsync(
+                    LockscreenGif.Core.Services.Encoding.HardwareEncoderDetector.SoftwareEncoder
+                );
+            }
+
+            if (exitCode == 0 && File.Exists(tempOut) && new FileInfo(tempOut).Length > 0)
             {
                 File.Move(tempOut, cachedOptPath, overwrite: true);
-                Logger.Info($"Created optimized H.264 wallpaper cache copy: {cachedOptPath}");
+                Logger.Info($"Created optimized H.264 wallpaper cache copy ({usedEncoder}): {cachedOptPath}");
                 EnforceWallpaperCacheQuota(cachedOptPath);
                 return cachedOptPath;
             }
